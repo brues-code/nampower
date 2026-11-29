@@ -30,7 +30,7 @@ Grab the latest nampower.dll from https://gitea.com/avitasia/nampower/releases a
 
 <b>You will need launch the game with a launcher like Vanillafixes https://github.com/hannesmann/vanillafixes or Unitxp https://github.com/allfoxwy/UnitXP_SP3</b> to actually have the nampower dll get loaded.
 
-If you would prefer to compile yourself you will need Visual Studio 2022 with the C++ x86 build tools, CMake 3.21+, git, python and tar.  From the repository root:
+If you would prefer to compile yourself you will need Visual Studio 2022 or newer with the C++ x86 build tools, CMake 3.21+, git, python and tar.  From the repository root:
 ```
 powershell -ExecutionPolicy Bypass -File scripts/setup-deps.ps1
 cmake --preset release

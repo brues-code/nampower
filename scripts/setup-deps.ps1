@@ -2,7 +2,7 @@
 #   deps/hadesmem-v142-Release-Win32  hadesmem v1.7.0, with asmjit/udis86 rebuilt with /MT
 #   deps/boost_1_80_0                 Boost 1.80 headers + static filesystem/program_options (stage/lib)
 # Each dependency is skipped when its folder already exists; delete the folder to rebuild it.
-# Requires git, python and tar on PATH, and Visual Studio 2022 with the C++ x86 tools.
+# Requires git, python and tar on PATH, and Visual Studio 2022 or newer with the C++ x86 tools.
 # CMakePresets.json points the build at these folders.
 
 $ErrorActionPreference = 'Stop'
@@ -35,8 +35,9 @@ function Enter-X86DevShell {
     if ($env:VSCMD_ARG_TGT_ARCH -eq 'x86') { return } # already in an x86 developer environment (CI)
 
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-    $vsPath = & $vswhere -products * -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -latest -property installationPath
-    if (-not $vsPath) { throw 'Visual Studio 2022 with the C++ x86/x64 build tools was not found' }
+    # the newest Visual Studio, the one CMake's default generator also picks
+    $vsPath = & $vswhere -products * -version '[17.0,' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -latest -property installationPath
+    if (-not $vsPath) { throw 'Visual Studio 2022 or newer with the C++ x86/x64 build tools was not found' }
 
     $env:PATH = "$(Split-Path $vswhere);$env:PATH" # VsDevCmd calls vswhere.exe by name
     Import-Module (Join-Path $vsPath 'Common7\Tools\Microsoft.VisualStudio.DevShell.dll')
@@ -108,6 +109,9 @@ function Install-Boost {
     Invoke-WebRequest "https://archives.boost.io/release/$BoostVersion/source/$BoostDir.tar.gz" -OutFile boost.tar.gz
     Invoke-Checked 'boost extract' { tar -xzf boost.tar.gz }
 
+    # Boost 1.80's build system knows MSVC toolsets only up to 14.3, so a newer compiler is driven as
+    # 14.3 and its libs carry the vc143 tag. MSVC 14.x is binary compatible, and CMake's FindBoost
+    # accepts vc143 libs for any 14.x toolset.
     Push-Location $BoostDir
     Write-Host 'boost: building b2'
     Push-Location tools/build/src/engine

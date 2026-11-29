@@ -5,9 +5,7 @@
       "name": "release",
       "displayName": "Release (Win32)",
       "description": "Builds against the dependencies scripts/setup-deps.ps1 installs into deps/",
-      "generator": "Visual Studio 17 2022",
       "architecture": "Win32",
-      "toolset": "v143",
       "binaryDir": "${sourceDir}/build",
       "installDir": "${sourceDir}/artifact",
       "cacheVariables": {
