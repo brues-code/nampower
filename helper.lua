@@ -471,7 +471,7 @@ if not Nampower:HasMinimumVersion(2, 26, 0) then
 	return
 end
 
--- Spell Heal Events (gated behind NP_EnableSpellHealEvents CVar, default 0)
+-- Spell Heal Events
 -- SPELL_HEAL_BY_SELF - Fires when the active player is the caster (you healed someone)
 -- SPELL_HEAL_BY_OTHER - Fires when someone other than the active player is the caster (someone else healed someone)
 -- SPELL_HEAL_ON_SELF - Fires when the active player is the target (you received a heal)
@@ -489,7 +489,7 @@ local function createSpellHealHandler(eventName)
 	end
 end
 
--- Spell Energize Events (gated behind NP_EnableSpellEnergizeEvents CVar, default 0)
+-- Spell Energize Events
 -- SPELL_ENERGIZE_BY_SELF - Fires when the active player is the caster (you restored power to someone)
 -- SPELL_ENERGIZE_BY_OTHER - Fires when someone other than the active player is the caster (someone else restored power)
 -- SPELL_ENERGIZE_ON_SELF - Fires when the active player is the target (you received power)

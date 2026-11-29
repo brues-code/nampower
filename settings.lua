@@ -19,12 +19,6 @@ Nampower:RegisterDefaults("profile", {
 Nampower.frame = CreateFrame("Frame", "Nampower", UIParent)
 
 local DISPLAY_ONLY_SETTINGS = {
-	NP_EnableAuraCastEvents = true,
-	NP_EnableAutoAttackEvents = true,
-	NP_EnableSpellStartEvents = true,
-	NP_EnableSpellGoEvents = true,
-	NP_EnableSpellHealEvents = true,
-	NP_EnableSpellEnergizeEvents = true,
 	NP_EnableUnitEventsPet = true,
 	NP_EnableUnitEventsParty = true,
 	NP_EnableUnitEventsRaid = true,
@@ -689,14 +683,6 @@ Nampower.cmdtable = {
 						SetCVar("NP_ChannelLatencyReductionPercentage", v)
 					end,
 				},
-				spell_events = {
-					type = "group",
-					name = L["Spell Events"],
-					desc = L["Controls optional spell and combat event CVars."],
-					order = 150,
-					args = {
-					},
-				},
 			},
 		},
 		spacerc = {
@@ -900,114 +886,6 @@ if Nampower:HasMinimumVersion(2, 20, 0) then
 				SetCVar("NP_PreventMountingWhenBuffCapped", "1")
 			else
 				SetCVar("NP_PreventMountingWhenBuffCapped", "0")
-			end
-		end,
-	}
-
-	Nampower.cmdtable.args.advanced_options.args.spell_events.args.NP_EnableAuraCastEvents = {
-		type = "toggle",
-		name = L["Enable Aura Cast Events"],
-		desc = L["Whether to enable AURA_CAST_ON_SELF and AURA_CAST_ON_OTHER events."],
-		order = 155,
-		get = function()
-			return GetCVar("NP_EnableAuraCastEvents") == "1"
-		end,
-		set = function(v)
-			if v == true then
-				SetCVar("NP_EnableAuraCastEvents", "1")
-			else
-				SetCVar("NP_EnableAuraCastEvents", "0")
-			end
-		end,
-	}
-end
-
-if Nampower:HasMinimumVersion(2, 24, 0) then
-	Nampower.cmdtable.args.advanced_options.args.spell_events.args.NP_EnableAutoAttackEvents = {
-		type = "toggle",
-		name = L["Enable Auto Attack Events"],
-		desc = L["Whether to enable AUTO_ATTACK_SELF and AUTO_ATTACK_OTHER events."],
-		order = 160,
-		get = function()
-			return GetCVar("NP_EnableAutoAttackEvents") == "1"
-		end,
-		set = function(v)
-			if v == true then
-				SetCVar("NP_EnableAutoAttackEvents", "1")
-			else
-				SetCVar("NP_EnableAutoAttackEvents", "0")
-			end
-		end,
-	}
-end
-
-if Nampower:HasMinimumVersion(2, 25, 0) then
-	Nampower.cmdtable.args.advanced_options.args.spell_events.args.NP_EnableSpellStartEvents = {
-		type = "toggle",
-		name = L["Enable Spell Start Events"],
-		desc = L["Whether to enable SPELL_START_SELF and SPELL_START_OTHER events."],
-		order = 165,
-		get = function()
-			return GetCVar("NP_EnableSpellStartEvents") == "1"
-		end,
-		set = function(v)
-			if v == true then
-				SetCVar("NP_EnableSpellStartEvents", "1")
-			else
-				SetCVar("NP_EnableSpellStartEvents", "0")
-			end
-		end,
-	}
-
-	Nampower.cmdtable.args.advanced_options.args.spell_events.args.NP_EnableSpellGoEvents = {
-		type = "toggle",
-		name = L["Enable Spell Go Events"],
-		desc = L["Whether to enable SPELL_GO_SELF and SPELL_GO_OTHER events."],
-		order = 170,
-		get = function()
-			return GetCVar("NP_EnableSpellGoEvents") == "1"
-		end,
-		set = function(v)
-			if v == true then
-				SetCVar("NP_EnableSpellGoEvents", "1")
-			else
-				SetCVar("NP_EnableSpellGoEvents", "0")
-			end
-		end,
-	}
-end
-
-if Nampower:HasMinimumVersion(2, 26, 0) then
-	Nampower.cmdtable.args.advanced_options.args.spell_events.args.NP_EnableSpellHealEvents = {
-		type = "toggle",
-		name = L["Enable Spell Heal Events"],
-		desc = L["Whether to enable SPELL_HEAL_BY_SELF, SPELL_HEAL_BY_OTHER, and SPELL_HEAL_ON_SELF events."],
-		order = 175,
-		get = function()
-			return GetCVar("NP_EnableSpellHealEvents") == "1"
-		end,
-		set = function(v)
-			if v == true then
-				SetCVar("NP_EnableSpellHealEvents", "1")
-			else
-				SetCVar("NP_EnableSpellHealEvents", "0")
-			end
-		end,
-	}
-
-	Nampower.cmdtable.args.advanced_options.args.spell_events.args.NP_EnableSpellEnergizeEvents = {
-		type = "toggle",
-		name = L["Enable Spell Energize Events"],
-		desc = L["Whether to enable SPELL_ENERGIZE_BY_SELF, SPELL_ENERGIZE_BY_OTHER, and SPELL_ENERGIZE_ON_SELF events."],
-		order = 180,
-		get = function()
-			return GetCVar("NP_EnableSpellEnergizeEvents") == "1"
-		end,
-		set = function(v)
-			if v == true then
-				SetCVar("NP_EnableSpellEnergizeEvents", "1")
-			else
-				SetCVar("NP_EnableSpellEnergizeEvents", "0")
 			end
 		end,
 	}

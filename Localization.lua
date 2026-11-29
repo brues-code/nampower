@@ -69,8 +69,6 @@ L:RegisterTranslations("enUS", function()
 
         ["Advanced options"] = true,
         ["Collection of various advanced options"] = true,
-        ["Spell Events"] = true,
-        ["Controls optional spell and combat event CVars."] = true,
 
         ["Double Cast to End Channel Early"] = true,
         ["Whether to allow double casting a spell within 350ms to end channeling on the next tick.  Takes into account your ChannelLatencyReductionPercentage."] = true,
@@ -140,24 +138,6 @@ L:RegisterTranslations("enUS", function()
 
         ["Enable Enhanced Tooltips"] = true,
         ["Whether to enable nampower's tooltip additions such as spell proc chance, ICD, and item cooldown text."] = true,
-
-        ["Enable Aura Cast Events"] = true,
-        ["Whether to enable AURA_CAST_ON_SELF and AURA_CAST_ON_OTHER events."] = true,
-
-        ["Enable Auto Attack Events"] = true,
-        ["Whether to enable AUTO_ATTACK_SELF and AUTO_ATTACK_OTHER events."] = true,
-
-        ["Enable Spell Start Events"] = true,
-        ["Whether to enable SPELL_START_SELF and SPELL_START_OTHER events."] = true,
-
-        ["Enable Spell Go Events"] = true,
-        ["Whether to enable SPELL_GO_SELF and SPELL_GO_OTHER events."] = true,
-
-        ["Enable Spell Heal Events"] = true,
-        ["Whether to enable SPELL_HEAL_BY_SELF, SPELL_HEAL_BY_OTHER, and SPELL_HEAL_ON_SELF events."] = true,
-
-        ["Enable Spell Energize Events"] = true,
-        ["Whether to enable SPELL_ENERGIZE_BY_SELF, SPELL_ENERGIZE_BY_OTHER, and SPELL_ENERGIZE_ON_SELF events."] = true,
 
         ["Unit Event Filters"] = true,
         ["Controls which unit identifiers trigger unit events (UNIT_HEALTH, UNIT_COMBAT, etc.). In the base game the same event can fire multiple times for the same unit, once per identifying string (e.g. 'party1', 'raid1', 'mouseover'). Disabling unused identifiers reduces redundant event calls. Note: 'player', 'target', and 'pet' (your own pet) always trigger regardless of these settings, as they are critical."] = true,
@@ -254,8 +234,6 @@ L:RegisterTranslations("zhCN", function()
 
         ["Advanced options"] = "高级选项",
         ["Collection of various advanced options"] = "各类高级选项集合",
-        ["Spell Events"] = "法术事件",
-        ["Controls optional spell and combat event CVars."] = "控制可选的法术和战斗事件 CVar。",
 
         ["Double Cast to End Channel Early"] = "双重施法提前结束引导",
         ["Whether to allow double casting a spell within 350ms to end channeling on the next tick.  Takes into account your ChannelLatencyReductionPercentage."] = "是否允许350毫秒内双重施法以在下一个伤害周期提前结束引导。受引导延迟削减比例影响。",
@@ -325,24 +303,6 @@ L:RegisterTranslations("zhCN", function()
 
         ["Enable Enhanced Tooltips"] = "启用增强工具提示",
         ["Whether to enable nampower's tooltip additions such as spell proc chance, ICD, and item cooldown text."] = "是否启用 nampower 的工具提示增强内容，例如法术触发几率、内置冷却时间（ICD）和物品冷却文本。",
-
-        ["Enable Aura Cast Events"] = "启用光环施放事件",
-        ["Whether to enable AURA_CAST_ON_SELF and AURA_CAST_ON_OTHER events."] = "是否启用 AURA_CAST_ON_SELF 和 AURA_CAST_ON_OTHER 事件。",
-
-        ["Enable Auto Attack Events"] = "启用自动攻击事件",
-        ["Whether to enable AUTO_ATTACK_SELF and AUTO_ATTACK_OTHER events."] = "是否启用 AUTO_ATTACK_SELF 和 AUTO_ATTACK_OTHER 事件。",
-
-        ["Enable Spell Start Events"] = "启用法术开始事件",
-        ["Whether to enable SPELL_START_SELF and SPELL_START_OTHER events."] = "是否启用 SPELL_START_SELF 和 SPELL_START_OTHER 事件。",
-
-        ["Enable Spell Go Events"] = "启用法术释放事件",
-        ["Whether to enable SPELL_GO_SELF and SPELL_GO_OTHER events."] = "是否启用 SPELL_GO_SELF 和 SPELL_GO_OTHER 事件。",
-
-        ["Enable Spell Heal Events"] = "启用法术治疗事件",
-        ["Whether to enable SPELL_HEAL_BY_SELF, SPELL_HEAL_BY_OTHER, and SPELL_HEAL_ON_SELF events."] = "是否启用 SPELL_HEAL_BY_SELF、SPELL_HEAL_BY_OTHER 和 SPELL_HEAL_ON_SELF 事件。",
-
-        ["Enable Spell Energize Events"] = "启用法术回能事件",
-        ["Whether to enable SPELL_ENERGIZE_BY_SELF, SPELL_ENERGIZE_BY_OTHER, and SPELL_ENERGIZE_ON_SELF events."] = "是否启用 SPELL_ENERGIZE_BY_SELF、SPELL_ENERGIZE_BY_OTHER 和 SPELL_ENERGIZE_ON_SELF 事件。",
 
         ["Unit Event Filters"] = "单位事件过滤器",
         ["Controls which unit identifiers trigger unit events (UNIT_HEALTH, UNIT_COMBAT, etc.). In the base game the same event can fire multiple times for the same unit, once per identifying string (e.g. 'party1', 'raid1', 'mouseover'). Disabling unused identifiers reduces redundant event calls. Note: 'player', 'target', and 'pet' (your own pet) always trigger regardless of these settings, as they are critical."] = "控制哪些单位标识符触发单位事件（UNIT_HEALTH、UNIT_COMBAT 等）。在原版游戏中，同一单位可能因多个标识符（如 'party1'、'raid1'、'mouseover'）重复触发同一事件。禁用不需要的标识符可减少冗余事件调用。注意：'player'（自身）、'target'（目标）和 'pet'（自己的宠物）始终会触发，不受此处设置影响，因为它们是关键标识符。",
