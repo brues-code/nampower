@@ -20,9 +20,18 @@ namespace Nampower {
 
     bool IsAuraHiddenForLua(uint32_t spellId);
 
-    void CGUnit_C_OnAuraRemovedHook(hadesmem::PatchDetourBase *detour, uintptr_t *unit, void *dummy_edx, uint32_t slot, uint32_t spellId);
-    void CGUnit_C_OnAuraAddedHook(hadesmem::PatchDetourBase *detour, uintptr_t *unit, void *dummy_edx, uint32_t slot, uint32_t spellId);
-    void CGUnit_C_OnAuraStacksChangedHook(hadesmem::PatchDetourBase *detour, uintptr_t *unit, void *dummy_edx, int slot, uint8_t stackCount);
-    void UnitCombatLogUnitDeadHook(hadesmem::PatchDetourBase *detour, uint64_t guid);
-    void CGBuffBar_UpdateDurationHook(hadesmem::PatchDetourBase *detour, uint8_t auraSlot, int durationMs);
+    extern CGUnit_C_OnAuraRemovedT CGUnit_C_OnAuraRemovedOriginal;
+    void __fastcall CGUnit_C_OnAuraRemovedHook(uintptr_t *unit, void *dummy_edx, uint32_t slot, uint32_t spellId);
+
+    extern CGUnit_C_OnAuraAddedT CGUnit_C_OnAuraAddedOriginal;
+    void __fastcall CGUnit_C_OnAuraAddedHook(uintptr_t *unit, void *dummy_edx, uint32_t slot, uint32_t spellId);
+
+    extern CGUnit_C_OnAuraStacksChangedT CGUnit_C_OnAuraStacksChangedOriginal;
+    void __fastcall CGUnit_C_OnAuraStacksChangedHook(uintptr_t *unit, void *dummy_edx, int slot, uint8_t stackCount);
+
+    extern UnitCombatLogUnitDeadT UnitCombatLogUnitDeadOriginal;
+    void __fastcall UnitCombatLogUnitDeadHook(uint64_t guid);
+
+    extern CGBuffBar_UpdateDurationT CGBuffBar_UpdateDurationOriginal;
+    void __fastcall CGBuffBar_UpdateDurationHook(uint8_t auraSlot, int durationMs);
 }

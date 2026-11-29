@@ -8,6 +8,8 @@
 #include <windows.h>
 
 namespace Nampower {
+    CGUnit_C_AddChatBubbleT CGUnit_C_AddChatBubbleOriginal = nullptr;
+
     // Server-side context for why this patch exists:
     // The packet builder sends senderGuid twice for a subset of message types:
     //   case CHAT_MSG_SAY:
@@ -86,8 +88,7 @@ namespace Nampower {
             << std::dec);
     }
 
-    void CGUnit_C_AddChatBubbleHook(hadesmem::PatchDetourBase *detour,
-                                    uintptr_t *unitPtr,
+    void __fastcall CGUnit_C_AddChatBubbleHook(uintptr_t *unitPtr,
                                     void *dummy_edx,
                                     game::CHAT_COMMAND_ID chatType,
                                     char *msg) {
@@ -119,7 +120,7 @@ namespace Nampower {
 
         if (bubbleEnabledCvar) {
             // Check if the bubble cvar is enabled.
-            auto const cvarLookup = hadesmem::detail::AliasCast<CVarLookupT>(Offsets::CVarLookup);
+            auto const cvarLookup = reinterpret_cast<CVarLookupT>(Offsets::CVarLookup);
             auto *cvar = cvarLookup(bubbleEnabledCvar);
             if (!cvar || cvar->m_intValue == 0) return;
 
@@ -140,18 +141,18 @@ namespace Nampower {
 
             // Get chat color.
             uint32_t color = 0;
-            auto const getChatColor = hadesmem::detail::AliasCast<CGChat_GetChatColorT>(Offsets::CGChat_GetChatColor);
+            auto const getChatColor = reinterpret_cast<CGChat_GetChatColorT>(Offsets::CGChat_GetChatColor);
             getChatColor(&color, chatType);
 
             // Remove any existing bubble on this unit.
-            auto const removeBubble = hadesmem::detail::AliasCast<CGUnit_RemoveChatBubbleT>(Offsets::CGUnit_RemoveChatBubble);
+            auto const removeBubble = reinterpret_cast<CGUnit_RemoveChatBubbleT>(Offsets::CGUnit_RemoveChatBubble);
             removeBubble(unitPtr, nullptr);
 
             // Get a new bubble frame from the current frame.
             auto *currentFrame = *reinterpret_cast<void **>(Offsets::CurrentFramePointer);
             if (!currentFrame) return;
 
-            auto const getNewBubble = hadesmem::detail::AliasCast<CGChatBubbleFrame_GetNewChatBubbleT>(Offsets::CGChatBubbleFrame_GetNewChatBubble);
+            auto const getNewBubble = reinterpret_cast<CGChatBubbleFrame_GetNewChatBubbleT>(Offsets::CGChatBubbleFrame_GetNewChatBubble);
             uintptr_t *bubbleFrame = getNewBubble(currentFrame);
             if (!bubbleFrame) return;
             unitPtr[0x399] = reinterpret_cast<uintptr_t>(bubbleFrame); // store bubble frame pointer in unit
@@ -161,11 +162,11 @@ namespace Nampower {
             if (unitGuid == 0) return;
 
             // Initialize the bubble with the unit GUID, message, and color.
-            auto const initBubble = hadesmem::detail::AliasCast<CGChatBubbleFrame_InitializeT>(Offsets::CGChatBubbleFrame_Initialize);
+            auto const initBubble = reinterpret_cast<CGChatBubbleFrame_InitializeT>(Offsets::CGChatBubbleFrame_Initialize);
             initBubble(bubbleFrame, &unitGuid, msg, &color);
         } else {
             // Just call original.
-            auto const orig = detour->GetTrampolineT<CGUnit_C_AddChatBubbleT>();
+            auto const orig = CGUnit_C_AddChatBubbleOriginal;
             orig(unitPtr, dummy_edx, chatType, msg);
         }
     }

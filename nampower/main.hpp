@@ -4,9 +4,10 @@
 
 #pragma once
 
-#include <hadesmem/patcher.hpp>
+#include <windows.h>
 
 #include <fstream>
+#include <mutex>
 #include <string>
 
 #include "game.hpp"
@@ -50,8 +51,6 @@ namespace Nampower {
 
     extern uint32_t gRunningAverageLatencyMs;
     extern uint32_t gLastServerSpellDelayMs;
-
-    extern hadesmem::PatchDetourBase *castSpellDetour;
 
     /* Configurable settings set by user */
     extern UserSettings gUserSettings;

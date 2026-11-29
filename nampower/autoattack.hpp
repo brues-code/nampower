@@ -24,5 +24,6 @@ namespace Nampower {
                                 uint32_t hitInfo, uint32_t victimState, uint8_t subDamageCount,
                                 uint32_t blockedAmount, uint32_t totalAbsorb, uint32_t totalResist);
 
-    void AttackRoundInfo_ReadPacketHook(hadesmem::PatchDetourBase *detour, void *thisptr, void *dummy_edx, CDataStore *param_2);
+    extern AttackRoundInfo_ReadPacketT AttackRoundInfo_ReadPacketOriginal;
+    void __fastcall AttackRoundInfo_ReadPacketHook(void *thisptr, void *dummy_edx, CDataStore *param_2);
 }

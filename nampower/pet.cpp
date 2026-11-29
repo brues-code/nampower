@@ -15,6 +15,11 @@
 #include <string>
 
 namespace Nampower {
+    CGPetInfo_SetPetT CGPetInfo_SetPetOriginal = nullptr;
+    TogglePetSlotAutocastT TogglePetSlotAutocastOriginal = nullptr;
+    CGPetInfo_GetPetSpellActionT CGPetInfo_GetPetSpellActionOriginal = nullptr;
+    CGPetInfo_SendPetActionT CGPetInfo_SendPetActionOriginal = nullptr;
+
     constexpr uint32_t kAutocastEnabledType = 0xC1;
     constexpr uint32_t kAutocastDisabledType = 0x81;
     constexpr uint32_t kReactStateAggressive = 0x06000002; // REACT_AGGRESSIVE = 2
@@ -243,11 +248,11 @@ namespace Nampower {
             << " packetsSent=" << packetsSent);
     }
 
-    void CGPetInfo_SetPetHook(hadesmem::PatchDetourBase *detour, void *thisptr, void *dummy_edx,
+    void __fastcall CGPetInfo_SetPetHook(void *thisptr, void *dummy_edx,
                               uint32_t guid1, uint32_t guid2) {
         auto activePetGuid = *reinterpret_cast<uint64_t *>(Offsets::ActivePetGuid);
 
-        auto const origSetPet = detour->GetTrampolineT<CGPetInfo_SetPetT>();
+        auto const origSetPet = CGPetInfo_SetPetOriginal;
         origSetPet(thisptr, dummy_edx, guid1, guid2);
 
         uint64_t newPetGuid = *reinterpret_cast<uint64_t *>(Offsets::ActivePetGuid);
@@ -261,15 +266,15 @@ namespace Nampower {
         }
     }
 
-    void TogglePetSlotAutocastHook(hadesmem::PatchDetourBase *detour, uint32_t slot) {
-        auto const orig = detour->GetTrampolineT<TogglePetSlotAutocastT>();
+    void __fastcall TogglePetSlotAutocastHook(uint32_t slot) {
+        auto const orig = TogglePetSlotAutocastOriginal;
         gPendingToggleAutocastSlot = slot;
         orig(slot);
         gPendingToggleAutocastSlot = 0;
     }
 
-    void CGPetInfo_GetPetSpellActionHook(hadesmem::PatchDetourBase *detour, uint32_t *action) {
-        auto const orig = detour->GetTrampolineT<CGPetInfo_GetPetSpellActionT>();
+    void __fastcall CGPetInfo_GetPetSpellActionHook(uint32_t *action) {
+        auto const orig = CGPetInfo_GetPetSpellActionOriginal;
         orig(action);
 
         if (!action) return;
@@ -285,8 +290,8 @@ namespace Nampower {
         }
     }
 
-    void CGPetInfo_SendPetActionHook(hadesmem::PatchDetourBase *detour, uint32_t *action, uint64_t *target) {
-        auto const orig = detour->GetTrampolineT<CGPetInfo_SendPetActionT>();
+    void __fastcall CGPetInfo_SendPetActionHook(uint32_t *action, uint64_t *target) {
+        auto const orig = CGPetInfo_SendPetActionOriginal;
         orig(action, target);
 
         if (!action) return;

@@ -18,7 +18,8 @@ namespace Nampower {
 
     uint32_t Script_CastSpellNoQueue(uintptr_t *luaState);
 
-    uint32_t Script_CastSpellByNameHook(hadesmem::PatchDetourBase *detour, uintptr_t *luaState);
+    extern LuaScriptT Script_CastSpellByNameOriginal;
+    uint32_t __fastcall Script_CastSpellByNameHook(uintptr_t *luaState);
 
     uint32_t Script_QueueSpellByName(uintptr_t *luaState);
 
@@ -26,7 +27,8 @@ namespace Nampower {
 
     uint32_t Script_IsSpellUsable(uintptr_t *luaState);
 
-    uint32_t Script_SpellStopCastingHook(hadesmem::PatchDetourBase *detour, uintptr_t *luaState);
+    extern LuaScriptT Script_SpellStopCastingOriginal;
+    uint32_t __fastcall Script_SpellStopCastingHook(uintptr_t *luaState);
 
     uint32_t Script_GetSpellIdForName(uintptr_t *luaState);
 
@@ -48,5 +50,6 @@ namespace Nampower {
 
     uint32_t Script_GetSpellRangeData(uintptr_t *luaState);
 
-    uint32_t GetSpellSlotFromLuaHook(hadesmem::PatchDetourBase *detour, uintptr_t *luaState, uint32_t *slot, uint32_t *type);
+    extern GetSpellSlotFromLuaT GetSpellSlotFromLuaOriginal;
+    uint32_t __fastcall GetSpellSlotFromLuaHook(uintptr_t *luaState, uint32_t *slot, uint32_t *type);
 }

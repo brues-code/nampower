@@ -16,6 +16,10 @@
 #include <unordered_map>
 
 namespace Nampower {
+    GetGUIDFromNameT GetGUIDFromNameOriginal = nullptr;
+    LuaScriptT Script_SetRaidTargetOriginal = nullptr;
+    LuaScriptT CSimpleFrame_GetNameOriginal = nullptr;
+
     // Reusable table references to reduce memory allocations
     static int unitDataTableRef = LUA_REFNIL;
 
@@ -340,7 +344,7 @@ namespace Nampower {
         return 1;
     }
 
-    uint32_t Script_SetRaidTargetHook(hadesmem::PatchDetourBase *detour, uintptr_t *luaState) {
+    uint32_t __fastcall Script_SetRaidTargetHook(uintptr_t *luaState) {
         auto activePlayerGuid = game::ClntObjMgrGetActivePlayerGuid();
         auto const numRaidMembers =
             *reinterpret_cast<uint32_t *>(static_cast<uint32_t>(Offsets::CGRaidInfo_m_numRaidMembers));
@@ -356,7 +360,7 @@ namespace Nampower {
             return Script_SetLocalRaidTargetIndex(luaState);
         }
 
-        auto const original = detour->GetTrampolineT<LuaScriptT>();
+        auto const original = Script_SetRaidTargetOriginal;
         return original(luaState);
     }
 
@@ -385,8 +389,8 @@ namespace Nampower {
         return 1;
     }
 
-    uint64_t GetGUIDFromNameHook(hadesmem::PatchDetourBase *detour, const char *nameStr) {
-        auto const original = detour->GetTrampolineT<GetGUIDFromNameT>();
+    uint64_t __fastcall GetGUIDFromNameHook(const char *nameStr) {
+        auto const original = GetGUIDFromNameOriginal;
 
         if (!nameStr || nameStr[0] == '\0') {
             return 0;
@@ -473,7 +477,7 @@ namespace Nampower {
         return 0;
     }
 
-    uint32_t CSimpleFrame_GetNameHook(hadesmem::PatchDetourBase *detour, uintptr_t *luaState) {
+    uint32_t __fastcall CSimpleFrame_GetNameHook(uintptr_t *luaState) {
         luaState = GetLuaStatePtr();
 
         static auto typeIdCounter = reinterpret_cast<uint32_t *>(0x00CEEF6C);

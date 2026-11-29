@@ -63,9 +63,21 @@
 #include <cstdio>
 #include <cstring>
 #include <windows.h>
+#include <MinHook.h>
 #include <sys/stat.h>
 
 namespace Nampower {
+    SetCVarT Script_SetCVarOriginal = nullptr;
+    OnSpriteRightClickT OnSpriteRightClickOriginal = nullptr;
+    ISceneEndT ISceneEndOriginal = nullptr;
+    InvalidFunctionPtrCheckT InvalidFunctionPtrCheckOriginal = nullptr;
+    LoadScriptFunctionsT Player_LoadScriptFunctionsOriginal = nullptr;
+    LoadScriptFunctionsT Glue_LoadScriptFunctionsOriginal = nullptr;
+    FrameScript_CreateEventsT FrameScript_CreateEventsOriginal = nullptr;
+    FrameScript_Object_RegisterScriptEventT FrameScript_Object_RegisterScriptEventOriginal = nullptr;
+    FramescriptSetEventCountT Framescript_SetEventCountOriginal = nullptr;
+    WowSysMessageOutputInitializeT SysMsgInitializeOriginal = nullptr;
+
     uint32_t gLastErrorTimeMs;
     uint32_t gLastBufferIncreaseTimeMs;
     uint32_t gLastBufferDecreaseTimeMs;
@@ -88,8 +100,6 @@ namespace Nampower {
     uint32_t gRunningAverageLatencyMs;
     uint32_t gLastServerSpellDelayMs;
 
-    hadesmem::PatchDetourBase *castSpellDetour;
-
     UserSettings gUserSettings;
 
     LastCastData gLastCastData;
@@ -103,125 +113,20 @@ namespace Nampower {
     CastQueue gCastHistory = CastQueue(30);
 
 
-    // Set by DllMain when the process is exiting: DLL_PROCESS_DETACH with a
-    // non-null reserved pointer. A FreeLibrary unload leaves it false.
-    bool gProcessExiting = false;
-
-    // Owns a patch like std::unique_ptr, but keeps it applied and alive when the
-    // process exits. Removing a hadesmem patch suspends the process and walks
-    // every thread on the system three times (SuspendedProcess and two
-    // VerifyPatchThreads), so removing all of them one by one held the exit for
-    // about 10 seconds. At exit Windows frees everything, and code that still
-    // runs may call a patched function, so nothing is removed or freed then.
-    template<typename T>
-    struct ExitKeptPatch : std::unique_ptr<T> {
-        using std::unique_ptr<T>::unique_ptr;
-        using std::unique_ptr<T>::operator=;
-
-        ~ExitKeptPatch() {
-            if (gProcessExiting) {
-                this->release();
-            }
-        }
-    };
-
-    ExitKeptPatch<hadesmem::PatchDetour<WowSysMessageOutputInitializeT> > gSysMsgInitDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<LoadScriptFunctionsT> > gLoadScriptFunctionsDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<FrameScript_CreateEventsT> > gCreateEventsDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<FramescriptSetEventCountT> > gSetEventCountDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<FrameScript_Object_RegisterScriptEventT> > gRegisterScriptEventDetour;
-
-    ExitKeptPatch<hadesmem::PatchDetour<SetCVarT> > gSetCVarDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<CGSpellBook_CastSpellT> > gCGSpellBook_CastSpellDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<Spell_C_CastSpellT> > gCastDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<SendCastT> > gSendCastDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<CancelSpellT> > gCancelSpellDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<SignalEventT> > gSignalEventDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<Spell_C_SpellFailedT> > gSpellFailedDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<Spell_C_GetSpellModifiersT> > gSpell_C_GetSpellModifiersDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<Spell_C_GetSpellRadiusT> > gSpell_C_GetSpellRadiusDetour;
-    ExitKeptPatch<hadesmem::PatchRaw> gCastbarPatch;
-    ExitKeptPatch<hadesmem::PatchDetour<ISceneEndT> > gIEndSceneDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<Spell_C_GetAutoRepeatingSpellT> > gSpell_C_GetAutoRepeatingSpellDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<Spell_C_CooldownEventTriggeredT> > gSpell_C_CooldownEventTriggeredDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<SpellGoT> > gSpellGoDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<LuaScriptT> > gSpellTargetUnitDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<LuaScriptT> > gSpellStopCastingDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<OnSpriteRightClickT> > gOnSpriteRightClickDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<Spell_C_HandleSpriteClickT> > gSpell_C_HandleSpriteClickDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<Spell_C_HandleTerrainClickT> > gSpell_C_HandleTerrainClickDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<CGWorldFrame_OnLayerTrackTerrainT> > gCGWorldFrame_OnLayerTrackTerrainDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<Spell_C_TargetSpellT> > gSpell_C_TargetSpellDetour;
-
-    ExitKeptPatch<hadesmem::PatchDetour<PacketHandlerT> > gSpellCooldownDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<PacketHandlerT> > gSpellDelayedDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<PacketHandlerT> > gCastResultHandlerDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<PacketHandlerT> > gSpellFailedOtherHandlerDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<PacketHandlerT> > gSpellChannelStartHandlerDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<PacketHandlerT> > gSpellChannelUpdateHandlerDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<PacketHandlerT> > gPlaySpellVisualHandlerDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<PacketHandlerT> > gSpellHealingLogHandlerDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<PacketHandlerT> > gSpellEnergizeLogHandlerDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<PacketHandlerT> > gProcResistHandlerDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<PacketHandlerT> > gSpellLogMissHandlerDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<PacketHandlerT> > gSpellOrDamageImmuneHandlerDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<UnitCombatLogDispelledT> > gUnitCombatLogDispelledDetour;
-
-    ExitKeptPatch<hadesmem::PatchDetour<FastCallPacketHandlerT> > gSpellStartHandlerDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<FastCallPacketHandlerT> > gPeriodicAuraLogHandlerDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<FastCallPacketHandlerT> > gSpellNonMeleeDmgLogHandlerDetour;
-
-    ExitKeptPatch<hadesmem::PatchDetour<CGPlayer_C_OnAttackIconPressedT> > gCGPlayer_C_OnAttackIconPressedDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<AttackRoundInfo_ReadPacketT> > gAttackRoundInfo_ReadPacketDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<CGActionBar_UseActionT> > gCGActionBar_UseActionDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<CGUnit_C_OnAuraRemovedT> > gCGUnit_C_OnAuraRemovedDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<CGUnit_C_OnAuraAddedT> > gCGUnit_C_OnAuraAddedDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<CGUnit_C_OnAuraStacksChangedT> > gCGUnit_C_OnAuraStacksChangedDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<UnitCombatLogUnitDeadT> > gUnitCombatLogUnitDeadDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<CGBuffBar_UpdateDurationT> > gCGBuffBar_UpdateDurationDetour;
-
-    ExitKeptPatch<hadesmem::PatchDetour<InvalidFunctionPtrCheckT> > gInvalidFunctionPtrCheckDetour;
-
-    ExitKeptPatch<hadesmem::PatchDetour<GetSpellSlotFromLuaT> > gGetSpellSlotFromLuaDetour;
-
-    ExitKeptPatch<hadesmem::PatchDetour<LuaScriptT> > gCSimpleFrame_GetNameDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<CGUnit_C_AddChatBubbleT> > gCGUnit_C_AddChatBubbleDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<CSimpleTop_OnKeyDownT> > gCSimpleTop_OnKeyDownDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<CSimpleTop_OnKeyUpT> > gCSimpleTop_OnKeyUpDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<GetGUIDFromNameT> > gGetGUIDFromNameDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<LuaScriptT> > gCastSpellByNameDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<LuaScriptT> > gSetRaidTargetDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<SendUnitSignalT> > gSendUnitSignalDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<CGPetInfo_SetPetT> > gCGPetInfo_SetPetDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<TogglePetSlotAutocastT> > gTogglePetSlotAutocastDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<CGPetInfo_GetPetSpellActionT> > gCGPetInfo_GetPetSpellActionDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<CGPetInfo_SendPetActionT> > gCGPetInfo_SendPetActionDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<CGGameUI_ShowCombatFeedbackT> > gCGGameUI_ShowCombatFeedbackDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<CGUnit_C_HandleEnvironmentDamageT> > gCGUnit_C_HandleEnvironmentDamageDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<UnitCombatLogDamageShieldT> > gUnitCombatLogDamageShieldDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<LoadScriptFunctionsT> > gGlueLoadScriptFunctionsDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<CGTooltip_SetItemT> > gCGTooltip_SetItemDetour;
-    ExitKeptPatch<hadesmem::PatchDetour<SpellParserParseTextT> > gSpellParserParseTextDetour;
-
     // Flags for one-time initialization
-    std::once_flag loadFlag;
     std::once_flag initHooksFlag;
 
     // Forward declarations for hook functions
-    void Player_LoadScriptFunctionsHook(hadesmem::PatchDetourBase *detour);
+    void __stdcall Player_LoadScriptFunctionsHook();
 
-    void Glue_LoadScriptFunctionsHook(hadesmem::PatchDetourBase *detour);
+    void __stdcall Glue_LoadScriptFunctionsHook();
 
-    void FrameScript_CreateEventsHook(hadesmem::PatchDetourBase *detour, int param_1, uint32_t maxEventId);
+    void __fastcall FrameScript_CreateEventsHook(int param_1, uint32_t maxEventId);
 
-    uint32_t FrameScript_Object_RegisterScriptEventHook(hadesmem::PatchDetourBase *detour, void *thisPtr,
+    uint32_t __fastcall FrameScript_Object_RegisterScriptEventHook(void *thisPtr,
                                                         void *dummy_edx, char *eventName);
 
-    bool CSimpleTop_OnKeyDownHook(hadesmem::PatchDetourBase *detour, EVENT_DATA_KEY *keyData, int param_2);
-
-    bool CSimpleTop_OnKeyUpHook(hadesmem::PatchDetourBase *detour, EVENT_DATA_KEY *keyData, int param_2);
-
-    void Framescript_SetEventCountHook(hadesmem::PatchDetourBase *detour, void *thisPtr, void *dummy_edx,
+    void __fastcall Framescript_SetEventCountHook(void *thisPtr, void *dummy_edx,
                                        uint32_t count);
 
     uint32_t GetTime() {
@@ -620,8 +525,8 @@ namespace Nampower {
         return false;
     }
 
-    int OnSpriteRightClickHook(hadesmem::PatchDetourBase *detour, uint64_t objectGUID) {
-        auto const onSpriteRightClick = detour->GetTrampolineT<OnSpriteRightClickT>();
+    int __fastcall OnSpriteRightClickHook(uint64_t objectGUID) {
+        auto const onSpriteRightClick = OnSpriteRightClickOriginal;
 
         auto const currentTargetGuid = game::GetCurrentTargetGuid();
 
@@ -657,8 +562,8 @@ namespace Nampower {
         return onSpriteRightClick(objectGUID);
     }
 
-    int *ISceneEndHook(hadesmem::PatchDetourBase *detour, uintptr_t *ptr) {
-        auto const iSceneEnd = detour->GetTrampolineT<ISceneEndT>();
+    int *__fastcall ISceneEndHook(uintptr_t *ptr) {
+        auto const iSceneEnd = ISceneEndOriginal;
 
         // check if it's time to end channeling
         if (gCastData.channeling) {
@@ -673,15 +578,8 @@ namespace Nampower {
         return iSceneEnd(ptr);
     }
 
-    void InvalidFunctionPtrCheckHook(hadesmem::PatchDetourBase *detour, uint32_t param_1) {
+    void __fastcall InvalidFunctionPtrCheckHook(uint32_t param_1) {
         // remove original call to allow registering lua functions at any address range
-    }
-
-    void
-    Spell_C_GetSpellModifiersHook(hadesmem::PatchDetourBase *detour, const game::SpellRec *spellRec, int *returnVal,
-                                  game::SpellModOp modOp) {
-        auto const getSpellModifiers = detour->GetTrampolineT<Spell_C_GetSpellModifiersT>();
-        getSpellModifiers(spellRec, returnVal, modOp);
     }
 
     void updateFromCvar(const char *cvar, const char *value) {
@@ -823,8 +721,8 @@ namespace Nampower {
         }
     }
 
-    int Script_SetCVarHook(hadesmem::PatchDetourBase *detour, uintptr_t *luaState) {
-        auto const cvarSetOrig = gSetCVarDetour->GetTrampolineT<SetCVarT>();
+    int __fastcall Script_SetCVarHook(uintptr_t *luaState) {
+        auto const cvarSetOrig = Script_SetCVarOriginal;
 
         auto const lua_isstring = reinterpret_cast<lua_isstringT>(Offsets::lua_isstring);
         if (lua_isstring(luaState, 1)) {
@@ -841,7 +739,7 @@ namespace Nampower {
     }
 
     int *GetIntCVar(const char *cvar) {
-        auto const cvarLookup = hadesmem::detail::AliasCast<CVarLookupT>(Offsets::CVarLookup);
+        auto const cvarLookup = reinterpret_cast<CVarLookupT>(Offsets::CVarLookup);
         auto *cvarPtr = cvarLookup(cvar);
 
         if (cvarPtr) {
@@ -851,7 +749,7 @@ namespace Nampower {
     }
 
     const char *GetStringCvar(const char *cvar) {
-        auto const cvarLookup = hadesmem::detail::AliasCast<CVarLookupT>(Offsets::CVarLookup);
+        auto const cvarLookup = reinterpret_cast<CVarLookupT>(Offsets::CVarLookup);
         auto *cvarPtr = cvarLookup(cvar);
         if (!cvarPtr) {
             return nullptr;
@@ -945,7 +843,7 @@ namespace Nampower {
         DEBUG_LOG("Registering/Loading CVars");
 
         // register cvars
-        auto const CVarRegister = hadesmem::detail::AliasCast<CVarRegisterT>(Offsets::RegisterCVar);
+        auto const CVarRegister = reinterpret_cast<CVarRegisterT>(Offsets::RegisterCVar);
 
         char NP_QueueCastTimeSpells[] = "NP_QueueCastTimeSpells";
         CVarRegister(NP_QueueCastTimeSpells, // name
@@ -1467,226 +1365,107 @@ namespace Nampower {
         gBufferTimeMs = gUserSettings.minBufferTimeMs;
     }
 
-    // Template function to simplify hook initialization with specific storage
-    template<typename FuncT, typename HookT>
-    std::unique_ptr<hadesmem::PatchDetour<FuncT> >
-    createHook(const hadesmem::Process &process, Offsets offset, HookT hookFunc) {
-        auto const originalFunc = hadesmem::detail::AliasCast<FuncT>(offset);
+    // Creates a hook on the function at offset and queues it for MH_ApplyQueued. FuncT is deduced from
+    // both the hook and the variable that receives the original, so a hook whose signature or calling
+    // convention differs from its target's typedef does not compile.
+    template<typename FuncT>
+    bool createHook(Offsets offset, FuncT hook, FuncT *original) {
+        auto const target = reinterpret_cast<LPVOID>(static_cast<uintptr_t>(offset));
 
-        const int maxRetries = 10;
-        std::string lastError;
-
-        for (int attempt = 0; attempt < maxRetries; ++attempt) {
-            try {
-                auto detour = std::make_unique<hadesmem::PatchDetour<FuncT> >(process, originalFunc, hookFunc);
-                detour->Apply();
-
-                if (attempt > 0) {
-                    DEBUG_LOG("  Hook succeeded after " << (attempt + 1) << " attempts (offset 0x"
-                        << std::hex << static_cast<uint32_t>(offset) << std::dec << ")");
-                }
-
-                return detour;
-            } catch (const hadesmem::Error &e) {
-                lastError = e.what();
-
-                if (attempt == 0) {
-                    DEBUG_LOG("  Hook failed on offset 0x" << std::hex << static_cast<uint32_t>(offset)
-                        << std::dec << ": " << lastError << " - retrying...");
-                }
-
-                if (attempt < maxRetries - 1) {
-                    Sleep(10); // Wait 10ms before retry
-                    continue;
-                } else {
-                    // Out of retries
-                    DEBUG_LOG("  FAILED after " << maxRetries << " attempts (offset 0x"
-                        << std::hex << static_cast<uint32_t>(offset) << std::dec
-                        << "): " << lastError);
-                    throw;
-                }
-            } catch (const std::exception &e) {
-                lastError = e.what();
-
-                if (attempt == 0) {
-                    DEBUG_LOG("  Hook failed with std::exception on offset 0x"
-                        << std::hex << static_cast<uint32_t>(offset) << std::dec
-                        << ": " << lastError << " - retrying...");
-                }
-
-                if (attempt < maxRetries - 1) {
-                    Sleep(10); // Wait 10ms before retry
-                    continue;
-                } else {
-                    DEBUG_LOG("  FAILED after " << maxRetries << " attempts (offset 0x"
-                        << std::hex << static_cast<uint32_t>(offset) << std::dec
-                        << "): " << lastError);
-                    throw;
-                }
-            } catch (...) {
-                lastError = "Unknown exception";
-
-                if (attempt == 0) {
-                    DEBUG_LOG("  Hook failed with unknown exception on offset 0x"
-                        << std::hex << static_cast<uint32_t>(offset) << std::dec << " - retrying...");
-
-                    // Try to get more info about the memory at this address
-                    MEMORY_BASIC_INFORMATION mbi;
-                    if (VirtualQuery(reinterpret_cast<LPCVOID>(offset), &mbi, sizeof(mbi))) {
-                        DEBUG_LOG("  Memory info - Base: 0x" << std::hex << mbi.BaseAddress
-                            << " Size: " << mbi.RegionSize
-                            << " State: " << mbi.State
-                            << " Protect: " << mbi.Protect
-                            << " Type: " << mbi.Type << std::dec);
-                    }
-                }
-
-                if (attempt < maxRetries - 1) {
-                    Sleep(10); // Wait 10ms before retry
-                    continue;
-                } else {
-                    DEBUG_LOG("  FAILED after " << maxRetries << " attempts (offset 0x"
-                        << std::hex << static_cast<uint32_t>(offset) << std::dec
-                        << "): " << lastError);
-                    throw;
-                }
-            }
+        auto status = MH_CreateHook(target, reinterpret_cast<LPVOID>(hook), reinterpret_cast<LPVOID *>(original));
+        if (status == MH_OK) {
+            status = MH_QueueEnableHook(target);
         }
 
-        // Shouldn't reach here, but just in case
-        HADESMEM_DETAIL_THROW_EXCEPTION(
-            hadesmem::Error{} << hadesmem::ErrorString{"Failed to create hook after all retry attempts"});
+        if (status != MH_OK) {
+            DEBUG_LOG("Failed to hook 0x" << std::hex << static_cast<uint32_t>(offset) << std::dec << ": "
+                << MH_StatusToString(status));
+            return false;
+        }
+        return true;
     }
 
+    // Runs on the game's main thread during startup (from SysMsgInitializeHook). Every hook is created and
+    // queued first and then applied together, so a failure leaves the client without any of them.
     void initHooks() {
-        const hadesmem::Process process(::GetCurrentProcessId());
-
         DEBUG_LOG("=== Starting hook initialization ===");
 
-        gSetCVarDetour = createHook<SetCVarT>(process, Offsets::Script_SetCVar, &Script_SetCVarHook);
-        gCGSpellBook_CastSpellDetour = createHook<CGSpellBook_CastSpellT>(
-            process, Offsets::CGSpellBook_CastSpell, &CGSpellBook_CastSpellHook);
-        gCGActionBar_UseActionDetour = createHook<CGActionBar_UseActionT>(
-            process, Offsets::CGActionBar_UseAction, &CGActionBar_UseActionHook);
-        gCastDetour = createHook<Spell_C_CastSpellT>(process, Offsets::Spell_C_CastSpell, &Spell_C_CastSpellHook);
-        gSendCastDetour = createHook<SendCastT>(process, Offsets::SendCast, &SendCastHook);
-        gCancelSpellDetour = createHook<CancelSpellT>(process, Offsets::CancelSpell, &CancelSpellHook);
-        gCastResultHandlerDetour = createHook<PacketHandlerT>(process, Offsets::CastResultHandler,
-                                                              &CastResultHandlerHook);
-        gSpellStartHandlerDetour = createHook<FastCallPacketHandlerT>(process, Offsets::SpellStartHandler,
-                                                                      &SpellStartHandlerHook);
-        gPeriodicAuraLogHandlerDetour = createHook<FastCallPacketHandlerT>(process, Offsets::PeriodicAuraLogHandler,
-                                                                           &PeriodicAuraLogHandlerHook);
-        gSpellNonMeleeDmgLogHandlerDetour = createHook<FastCallPacketHandlerT>(process,
-                                                                               Offsets::SpellNonMeleeDmgLogHandler,
-                                                                               &SpellNonMeleeDmgLogHandlerHook);
-        gSpellChannelStartHandlerDetour = createHook<PacketHandlerT>(process, Offsets::SpellChannelStartHandler,
-                                                                     &SpellChannelStartHandlerHook);
-        gSpellChannelUpdateHandlerDetour = createHook<PacketHandlerT>(process, Offsets::SpellChannelUpdateHandler,
-                                                                      &SpellChannelUpdateHandlerHook);
-        gSpellHealingLogHandlerDetour = createHook<PacketHandlerT>(process, Offsets::SpellHealingLogHandler,
-                                                                   &SpellHealingLogHandlerHook);
-        gSpellEnergizeLogHandlerDetour = createHook<PacketHandlerT>(process, Offsets::SpellEnergizeLogHandler,
-                                                                    &SpellEnergizeLogHandlerHook);
-        gProcResistHandlerDetour = createHook<PacketHandlerT>(process, Offsets::ProcResistHandler,
-                                                              &ProcResistHandlerHook);
-        gSpellLogMissHandlerDetour = createHook<PacketHandlerT>(process, Offsets::SpellLogMissHandler,
-                                                                &SpellLogMissHandlerHook);
-        gSpellOrDamageImmuneHandlerDetour = createHook<PacketHandlerT>(process, Offsets::SpellOrDamageImmuneHandler,
-                                                                       &SpellOrDamageImmuneHandlerHook);
-        gUnitCombatLogDispelledDetour = createHook<UnitCombatLogDispelledT>(process, Offsets::UnitCombatLogDispelled,
-                                                                            &UnitCombatLogDispelledHook);
-        gSpellFailedOtherHandlerDetour = createHook<PacketHandlerT>(process, Offsets::SpellFailedOtherHandler,
-                                                                    &SpellFailedOtherHandlerHook);
-        gSpellFailedDetour = createHook<Spell_C_SpellFailedT>(process, Offsets::Spell_C_SpellFailed,
-                                                              &Spell_C_SpellFailedHook);
-        gSpellGoDetour = createHook<SpellGoT>(process, Offsets::SpellGo, &SpellGoHook);
-        gSpellDelayedDetour = createHook<PacketHandlerT>(process, Offsets::SpellDelayed, &SpellDelayedHook);
-        gGetGUIDFromNameDetour = createHook<GetGUIDFromNameT>(process, Offsets::GetGUIDFromName,
-                                                              &GetGUIDFromNameHook);
-        gCastSpellByNameDetour = createHook<LuaScriptT>(process, Offsets::Script_CastSpellByName,
-                                                        &Script_CastSpellByNameHook);
-        gSetRaidTargetDetour = createHook<LuaScriptT>(process, Offsets::Script_SetRaidTarget,
-                                                      &Script_SetRaidTargetHook);
-        gSpellTargetUnitDetour = createHook<LuaScriptT>(process, Offsets::Script_SpellTargetUnit,
-                                                        &Script_SpellTargetUnitHook);
-        gSpellStopCastingDetour = createHook<LuaScriptT>(process, Offsets::Script_SpellStopCasting,
-                                                         &Script_SpellStopCastingHook);
-        gSpell_C_TargetSpellDetour = createHook<Spell_C_TargetSpellT>(process, Offsets::Spell_C_TargetSpell,
-                                                                      &Spell_C_TargetSpellHook);
-        gSpell_C_HandleTerrainClickDetour = createHook<Spell_C_HandleTerrainClickT>(
-            process, Offsets::Spell_C_HandleTerrainClick,
-            &Spell_C_HandleTerrainClickHook);
-        gCGWorldFrame_OnLayerTrackTerrainDetour = createHook<CGWorldFrame_OnLayerTrackTerrainT>(
-            process, Offsets::CGWorldFrame_OnLayerTrackTerrain,
-            &CGWorldFrame_OnLayerTrackTerrainHook);
-        gOnSpriteRightClickDetour = createHook<OnSpriteRightClickT>(process, Offsets::OnSpriteRightClick,
-                                                                    OnSpriteRightClickHook);
-        gIEndSceneDetour = createHook<ISceneEndT>(process, Offsets::ISceneEndPtr, &ISceneEndHook);
-        gInvalidFunctionPtrCheckDetour = createHook<InvalidFunctionPtrCheckT>(process, Offsets::InvalidFunctionPtrCheck,
-                                                                              &InvalidFunctionPtrCheckHook);
-        gGetSpellSlotFromLuaDetour = createHook<GetSpellSlotFromLuaT>(process, Offsets::GetSpellSlotFromLua,
-                                                                      &GetSpellSlotFromLuaHook);
-        gCGUnit_C_OnAuraRemovedDetour = createHook<CGUnit_C_OnAuraRemovedT>(process, Offsets::CGUnit_C_OnAuraRemoved,
-                                                                            &CGUnit_C_OnAuraRemovedHook);
-        gCGUnit_C_OnAuraAddedDetour = createHook<CGUnit_C_OnAuraAddedT>(process, Offsets::CGUnit_C_OnAuraAdded,
-                                                                        &CGUnit_C_OnAuraAddedHook);
-        gCGUnit_C_OnAuraStacksChangedDetour = createHook<CGUnit_C_OnAuraStacksChangedT>(
-            process, Offsets::CGUnit_C_OnAuraStacksChanged,
-            &CGUnit_C_OnAuraStacksChangedHook);
-        gUnitCombatLogUnitDeadDetour = createHook<UnitCombatLogUnitDeadT>(process, Offsets::UnitCombatLogUnitDead,
-                                                                          &UnitCombatLogUnitDeadHook);
-        gCGBuffBar_UpdateDurationDetour = createHook<CGBuffBar_UpdateDurationT>(
-            process, Offsets::CGBuffBar_UpdateDuration,
-            &CGBuffBar_UpdateDurationHook);
-        gAttackRoundInfo_ReadPacketDetour = createHook<AttackRoundInfo_ReadPacketT>(
-            process, Offsets::AttackRoundInfo_ReadPacket,
-            &AttackRoundInfo_ReadPacketHook);
-        gCSimpleFrame_GetNameDetour = createHook<LuaScriptT>(process, Offsets::CSimpleFrame_GetName,
-                                                             &CSimpleFrame_GetNameHook);
-        gCGUnit_C_AddChatBubbleDetour = createHook<CGUnit_C_AddChatBubbleT>(
-            process, Offsets::CGUnit_C_AddChatBubble, &CGUnit_C_AddChatBubbleHook);
-        gCSimpleTop_OnKeyDownDetour = createHook<CSimpleTop_OnKeyDownT>(
-            process, Offsets::CSimpleTop_OnKeyDown, &CSimpleTop_OnKeyDownHook);
-        gCSimpleTop_OnKeyUpDetour = createHook<CSimpleTop_OnKeyUpT>(
-            process, Offsets::CSimpleTop_OnKeyUp, &CSimpleTop_OnKeyUpHook);
-        gSendUnitSignalDetour = createHook<SendUnitSignalT>(process, Offsets::SendUnitSignal,
-                                                            &SendUnitSignalHook);
-        gCGPetInfo_SetPetDetour = createHook<CGPetInfo_SetPetT>(process, Offsets::CGPetInfo_SetPet,
-                                                                &CGPetInfo_SetPetHook);
-        gTogglePetSlotAutocastDetour = createHook<TogglePetSlotAutocastT>(
-            process, Offsets::TogglePetSlotAutocast, &TogglePetSlotAutocastHook);
-        gCGPetInfo_GetPetSpellActionDetour = createHook<CGPetInfo_GetPetSpellActionT>(
-            process, Offsets::CGPetInfo_GetPetSpellAction, &CGPetInfo_GetPetSpellActionHook);
-        gCGPetInfo_SendPetActionDetour = createHook<CGPetInfo_SendPetActionT>(
-            process, Offsets::CGPetInfo_SendPetAction, &CGPetInfo_SendPetActionHook);
-        gCGGameUI_ShowCombatFeedbackDetour = createHook<CGGameUI_ShowCombatFeedbackT>(
-            process, Offsets::CGGameUI_ShowCombatFeedback, &CGGameUI_ShowCombatFeedbackHook);
-        gCGUnit_C_HandleEnvironmentDamageDetour = createHook<CGUnit_C_HandleEnvironmentDamageT>(
-            process, Offsets::CGUnit_C_HandleEnvironmentDamage, &CGUnit_C_HandleEnvironmentDamageHook);
-        gUnitCombatLogDamageShieldDetour = createHook<UnitCombatLogDamageShieldT>(
-            process, Offsets::UnitCombatLogDamageShield, &UnitCombatLogDamageShieldHook);
-        gCGTooltip_SetItemDetour = createHook<CGTooltip_SetItemT>(
-            process, Offsets::CGTooltip_SetItem, &CGTooltip_SetItemHook);
-        gSpellParserParseTextDetour = createHook<SpellParserParseTextT>(
-            process, Offsets::SpellParserParseText, &SpellParserParseTextHook);
-        gLoadScriptFunctionsDetour = createHook<LoadScriptFunctionsT>(process, Offsets::Player_LoadScriptFunctions,
-                                                                      &Player_LoadScriptFunctionsHook);
-        gGlueLoadScriptFunctionsDetour = createHook<LoadScriptFunctionsT>(process, Offsets::Glue_LoadScriptFunctions,
-                                                                          &Glue_LoadScriptFunctionsHook);
-        gCreateEventsDetour = createHook<FrameScript_CreateEventsT>(process, Offsets::FrameScript_CreateEvents,
-                                                                    &FrameScript_CreateEventsHook);
-        gRegisterScriptEventDetour = createHook<FrameScript_Object_RegisterScriptEventT>(
-            process, Offsets::FrameScript_Object_RegisterScriptEvent, &FrameScript_Object_RegisterScriptEventHook);
-        gSetEventCountDetour = createHook<FramescriptSetEventCountT>(process, Offsets::Framescript_SetEventCount,
-                                                                     &Framescript_SetEventCountHook);
+        bool ok = true;
+        ok &= createHook(Offsets::Script_SetCVar, &Script_SetCVarHook, &Script_SetCVarOriginal);
+        ok &= createHook(Offsets::CGSpellBook_CastSpell, &CGSpellBook_CastSpellHook, &CGSpellBook_CastSpellOriginal);
+        ok &= createHook(Offsets::CGActionBar_UseAction, &CGActionBar_UseActionHook, &CGActionBar_UseActionOriginal);
+        ok &= createHook(Offsets::Spell_C_CastSpell, &Spell_C_CastSpellHook, &Spell_C_CastSpellOriginal);
+        ok &= createHook(Offsets::SendCast, &SendCastHook, &SendCastOriginal);
+        ok &= createHook(Offsets::CancelSpell, &CancelSpellHook, &CancelSpellOriginal);
+        ok &= createHook(Offsets::CastResultHandler, &CastResultHandlerHook, &CastResultHandlerOriginal);
+        ok &= createHook(Offsets::SpellStartHandler, &SpellStartHandlerHook, &SpellStartHandlerOriginal);
+        ok &= createHook(Offsets::PeriodicAuraLogHandler, &PeriodicAuraLogHandlerHook, &PeriodicAuraLogHandlerOriginal);
+        ok &= createHook(Offsets::SpellNonMeleeDmgLogHandler, &SpellNonMeleeDmgLogHandlerHook, &SpellNonMeleeDmgLogHandlerOriginal);
+        ok &= createHook(Offsets::SpellChannelStartHandler, &SpellChannelStartHandlerHook, &SpellChannelStartHandlerOriginal);
+        ok &= createHook(Offsets::SpellChannelUpdateHandler, &SpellChannelUpdateHandlerHook, &SpellChannelUpdateHandlerOriginal);
+        ok &= createHook(Offsets::SpellHealingLogHandler, &SpellHealingLogHandlerHook, &SpellHealingLogHandlerOriginal);
+        ok &= createHook(Offsets::SpellEnergizeLogHandler, &SpellEnergizeLogHandlerHook, &SpellEnergizeLogHandlerOriginal);
+        ok &= createHook(Offsets::ProcResistHandler, &ProcResistHandlerHook, &ProcResistHandlerOriginal);
+        ok &= createHook(Offsets::SpellLogMissHandler, &SpellLogMissHandlerHook, &SpellLogMissHandlerOriginal);
+        ok &= createHook(Offsets::SpellOrDamageImmuneHandler, &SpellOrDamageImmuneHandlerHook, &SpellOrDamageImmuneHandlerOriginal);
+        ok &= createHook(Offsets::UnitCombatLogDispelled, &UnitCombatLogDispelledHook, &UnitCombatLogDispelledOriginal);
+        ok &= createHook(Offsets::SpellFailedOtherHandler, &SpellFailedOtherHandlerHook, &SpellFailedOtherHandlerOriginal);
+        ok &= createHook(Offsets::Spell_C_SpellFailed, &Spell_C_SpellFailedHook, &Spell_C_SpellFailedOriginal);
+        ok &= createHook(Offsets::SpellGo, &SpellGoHook, &SpellGoOriginal);
+        ok &= createHook(Offsets::SpellDelayed, &SpellDelayedHook, &SpellDelayedOriginal);
+        ok &= createHook(Offsets::GetGUIDFromName, &GetGUIDFromNameHook, &GetGUIDFromNameOriginal);
+        ok &= createHook(Offsets::Script_CastSpellByName, &Script_CastSpellByNameHook, &Script_CastSpellByNameOriginal);
+        ok &= createHook(Offsets::Script_SetRaidTarget, &Script_SetRaidTargetHook, &Script_SetRaidTargetOriginal);
+        ok &= createHook(Offsets::Script_SpellTargetUnit, &Script_SpellTargetUnitHook, &Script_SpellTargetUnitOriginal);
+        ok &= createHook(Offsets::Script_SpellStopCasting, &Script_SpellStopCastingHook, &Script_SpellStopCastingOriginal);
+        ok &= createHook(Offsets::Spell_C_TargetSpell, &Spell_C_TargetSpellHook, &Spell_C_TargetSpellOriginal);
+        ok &= createHook(Offsets::Spell_C_HandleTerrainClick, &Spell_C_HandleTerrainClickHook, &Spell_C_HandleTerrainClickOriginal);
+        ok &= createHook(Offsets::CGWorldFrame_OnLayerTrackTerrain, &CGWorldFrame_OnLayerTrackTerrainHook, &CGWorldFrame_OnLayerTrackTerrainOriginal);
+        ok &= createHook(Offsets::OnSpriteRightClick, &OnSpriteRightClickHook, &OnSpriteRightClickOriginal);
+        ok &= createHook(Offsets::ISceneEndPtr, &ISceneEndHook, &ISceneEndOriginal);
+        ok &= createHook(Offsets::InvalidFunctionPtrCheck, &InvalidFunctionPtrCheckHook, &InvalidFunctionPtrCheckOriginal);
+        ok &= createHook(Offsets::GetSpellSlotFromLua, &GetSpellSlotFromLuaHook, &GetSpellSlotFromLuaOriginal);
+        ok &= createHook(Offsets::CGUnit_C_OnAuraRemoved, &CGUnit_C_OnAuraRemovedHook, &CGUnit_C_OnAuraRemovedOriginal);
+        ok &= createHook(Offsets::CGUnit_C_OnAuraAdded, &CGUnit_C_OnAuraAddedHook, &CGUnit_C_OnAuraAddedOriginal);
+        ok &= createHook(Offsets::CGUnit_C_OnAuraStacksChanged, &CGUnit_C_OnAuraStacksChangedHook, &CGUnit_C_OnAuraStacksChangedOriginal);
+        ok &= createHook(Offsets::UnitCombatLogUnitDead, &UnitCombatLogUnitDeadHook, &UnitCombatLogUnitDeadOriginal);
+        ok &= createHook(Offsets::CGBuffBar_UpdateDuration, &CGBuffBar_UpdateDurationHook, &CGBuffBar_UpdateDurationOriginal);
+        ok &= createHook(Offsets::AttackRoundInfo_ReadPacket, &AttackRoundInfo_ReadPacketHook, &AttackRoundInfo_ReadPacketOriginal);
+        ok &= createHook(Offsets::CSimpleFrame_GetName, &CSimpleFrame_GetNameHook, &CSimpleFrame_GetNameOriginal);
+        ok &= createHook(Offsets::CGUnit_C_AddChatBubble, &CGUnit_C_AddChatBubbleHook, &CGUnit_C_AddChatBubbleOriginal);
+        ok &= createHook(Offsets::CSimpleTop_OnKeyDown, &CSimpleTop_OnKeyDownHook, &CSimpleTop_OnKeyDownOriginal);
+        ok &= createHook(Offsets::CSimpleTop_OnKeyUp, &CSimpleTop_OnKeyUpHook, &CSimpleTop_OnKeyUpOriginal);
+        ok &= createHook(Offsets::SendUnitSignal, &SendUnitSignalHook, &SendUnitSignalOriginal);
+        ok &= createHook(Offsets::CGPetInfo_SetPet, &CGPetInfo_SetPetHook, &CGPetInfo_SetPetOriginal);
+        ok &= createHook(Offsets::TogglePetSlotAutocast, &TogglePetSlotAutocastHook, &TogglePetSlotAutocastOriginal);
+        ok &= createHook(Offsets::CGPetInfo_GetPetSpellAction, &CGPetInfo_GetPetSpellActionHook, &CGPetInfo_GetPetSpellActionOriginal);
+        ok &= createHook(Offsets::CGPetInfo_SendPetAction, &CGPetInfo_SendPetActionHook, &CGPetInfo_SendPetActionOriginal);
+        ok &= createHook(Offsets::CGGameUI_ShowCombatFeedback, &CGGameUI_ShowCombatFeedbackHook, &CGGameUI_ShowCombatFeedbackOriginal);
+        ok &= createHook(Offsets::CGUnit_C_HandleEnvironmentDamage, &CGUnit_C_HandleEnvironmentDamageHook, &CGUnit_C_HandleEnvironmentDamageOriginal);
+        ok &= createHook(Offsets::UnitCombatLogDamageShield, &UnitCombatLogDamageShieldHook, &UnitCombatLogDamageShieldOriginal);
+        ok &= createHook(Offsets::CGTooltip_SetItem, &CGTooltip_SetItemHook, &CGTooltip_SetItemOriginal);
+        ok &= createHook(Offsets::SpellParserParseText, &SpellParserParseTextHook, &SpellParserParseTextOriginal);
+        ok &= createHook(Offsets::Player_LoadScriptFunctions, &Player_LoadScriptFunctionsHook, &Player_LoadScriptFunctionsOriginal);
+        ok &= createHook(Offsets::Glue_LoadScriptFunctions, &Glue_LoadScriptFunctionsHook, &Glue_LoadScriptFunctionsOriginal);
+        ok &= createHook(Offsets::FrameScript_CreateEvents, &FrameScript_CreateEventsHook, &FrameScript_CreateEventsOriginal);
+        ok &= createHook(Offsets::FrameScript_Object_RegisterScriptEvent, &FrameScript_Object_RegisterScriptEventHook, &FrameScript_Object_RegisterScriptEventOriginal);
+        ok &= createHook(Offsets::Framescript_SetEventCount, &Framescript_SetEventCountHook, &Framescript_SetEventCountOriginal);
+
+        auto const applied = ok ? MH_ApplyQueued() : MH_UNKNOWN;
+        if (applied != MH_OK) {
+            DEBUG_LOG("Hook initialization failed, no hooks were applied: " << MH_StatusToString(applied));
+            MessageBoxA(nullptr, "Nampower failed to install its hooks and is disabled. See the nampower debug log.",
+                        "Nampower Error", MB_OK | MB_ICONERROR);
+            return;
+        }
+
         ApplyOnChatMessagePatch();
 
         DEBUG_LOG("=== All hooks initialized successfully ===");
     }
 
-    void SysMsgInitializeHook(hadesmem::PatchDetourBase *detour) {
-        auto const sysMsgInitialize = detour->GetTrampolineT<WowSysMessageOutputInitializeT>();
+    void __fastcall SysMsgInitializeHook() {
+        auto const sysMsgInitialize = SysMsgInitializeOriginal;
         sysMsgInitialize();
         std::call_once(initHooksFlag, []() {
             loadConfig();
@@ -1883,8 +1662,8 @@ namespace Nampower {
         addCustomEvent(game::SPELL_DISPEL_BY_OTHER, SPELL_DISPEL_BY_OTHER);
     }
 
-    void FrameScript_CreateEventsHook(hadesmem::PatchDetourBase *detour, int param_1, uint32_t maxEventId) {
-        auto const createEvents = detour->GetTrampolineT<FrameScript_CreateEventsT>();
+    void __fastcall FrameScript_CreateEventsHook(int param_1, uint32_t maxEventId) {
+        auto const createEvents = FrameScript_CreateEventsOriginal;
         createEvents(param_1, maxEventId);
 
         if (maxEventId > 200) {
@@ -1942,17 +1721,17 @@ namespace Nampower {
     }
 
 
-    uint32_t FrameScript_Object_RegisterScriptEventHook(hadesmem::PatchDetourBase *detour, void *thisPtr,
+    uint32_t __fastcall FrameScript_Object_RegisterScriptEventHook(void *thisPtr,
                                                         void *dummy_edx, char *eventName) {
-        auto const registerScriptEvent = detour->GetTrampolineT<FrameScript_Object_RegisterScriptEventT>();
+        auto const registerScriptEvent = FrameScript_Object_RegisterScriptEventOriginal;
         auto const result = registerScriptEvent(thisPtr, dummy_edx, eventName);
         EnableEvents(thisPtr, eventName);
         return result;
     }
 
-    void Framescript_SetEventCountHook(hadesmem::PatchDetourBase *detour, void *thisPtr, void *dummy_edx,
+    void __fastcall Framescript_SetEventCountHook(void *thisPtr, void *dummy_edx,
                                        uint32_t count) {
-        auto const setEventCount = detour->GetTrampolineT<FramescriptSetEventCountT>();
+        auto const setEventCount = Framescript_SetEventCountOriginal;
 
         if (count > 200) {
             DEBUG_LOG("Increasing event count from " << count << " to 700");
@@ -1962,8 +1741,8 @@ namespace Nampower {
         setEventCount(thisPtr, dummy_edx, count);
     }
 
-    void Player_LoadScriptFunctionsHook(hadesmem::PatchDetourBase *detour) {
-        auto const loadScriptFunctions = detour->GetTrampolineT<LoadScriptFunctionsT>();
+    void __stdcall Player_LoadScriptFunctionsHook() {
+        auto const loadScriptFunctions = Player_LoadScriptFunctionsOriginal;
         loadScriptFunctions();
 
         CleanupAllLuaTableRefs();
@@ -2161,8 +1940,8 @@ namespace Nampower {
         RegisterLuaFunction(getQuestDialogQuestId, reinterpret_cast<uintptr_t *>(Script_GetQuestDialogQuestId));
     }
 
-    void Glue_LoadScriptFunctionsHook(hadesmem::PatchDetourBase *detour) {
-        auto const loadScriptFunctions = detour->GetTrampolineT<LoadScriptFunctionsT>();
+    void __stdcall Glue_LoadScriptFunctionsHook() {
+        auto const loadScriptFunctions = Glue_LoadScriptFunctionsOriginal;
         loadScriptFunctions();
 
         DEBUG_LOG("Registering Glue Lua functions");
@@ -2192,41 +1971,32 @@ namespace Nampower {
         RegisterLuaFunction(encryptedServerLogin, reinterpret_cast<uintptr_t *>(Script_EncryptedServerLogin));
     }
 
-    void load() {
-        std::call_once(loadFlag, []() {
-                           // hook WowSysMessageOutput::Initialize (bootstrap hook)
-                           const hadesmem::Process process(::GetCurrentProcessId());
-
-                           auto const sysMsgInitOrig = hadesmem::detail::AliasCast<WowSysMessageOutputInitializeT>(
-                               Offsets::WowSysMessageOutputInitialize);
-                           gSysMsgInitDetour = std::make_unique<hadesmem::PatchDetour<WowSysMessageOutputInitializeT> >(
-                               process,
-                               sysMsgInitOrig,
-                               &SysMsgInitializeHook);
-                           gSysMsgInitDetour->Apply();
-                       }
-        );
+    // Hooks WowSysMessageOutput::Initialize, which the client calls early in startup on its main thread;
+    // SysMsgInitializeHook then opens the debug log and installs every other hook.
+    bool load() {
+        return MH_Initialize() == MH_OK &&
+               createHook(Offsets::WowSysMessageOutputInitialize, &SysMsgInitializeHook, &SysMsgInitializeOriginal) &&
+               MH_ApplyQueued() == MH_OK;
     }
 }
 
+// Called by VanillaFixes on the game's main thread after injection, outside the loader lock.
 extern "C" __declspec(dllexport) uint32_t Load() {
-    try {
-        Nampower::load();
-    } catch (const std::exception &e) {
-        std::string errorMsg = "Exception in Nampower::load(): ";
-        errorMsg += e.what();
-        MessageBoxA(nullptr, errorMsg.c_str(), "Nampower Error", MB_OK | MB_ICONERROR);
-        return EXIT_FAILURE;
-    } catch (...) {
-        MessageBoxA(nullptr, "Unknown exception in Nampower::load()", "Nampower Error", MB_OK | MB_ICONERROR);
+    static const bool loaded = Nampower::load();
+    if (!loaded) {
+        MessageBoxA(nullptr, "Nampower failed to install its startup hook and is disabled.", "Nampower Error",
+                    MB_OK | MB_ICONERROR);
         return EXIT_FAILURE;
     }
     return EXIT_SUCCESS;
 }
 
+// Hooks stay in place when the process exits: removing them freezes every thread, and code that still
+// runs during exit may call a hooked function. An unload by FreeLibrary (reserved == nullptr) removes
+// them, because their code goes away with the DLL.
 extern "C" BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID reserved) {
-    if (reason == DLL_PROCESS_DETACH && reserved != nullptr) {
-        Nampower::gProcessExiting = true;
+    if (reason == DLL_PROCESS_DETACH && reserved == nullptr) {
+        MH_Uninitialize();
     }
     return TRUE;
 }

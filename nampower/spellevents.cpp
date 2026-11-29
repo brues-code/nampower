@@ -8,8 +8,25 @@
 #include "spellcast.hpp"
 #include "helper.hpp"
 #include "cooldown.hpp"
+#include <sstream>
 
 namespace Nampower {
+    PacketHandlerT CastResultHandlerOriginal = nullptr;
+    FastCallPacketHandlerT SpellStartHandlerOriginal = nullptr;
+    FastCallPacketHandlerT PeriodicAuraLogHandlerOriginal = nullptr;
+    FastCallPacketHandlerT SpellNonMeleeDmgLogHandlerOriginal = nullptr;
+    PacketHandlerT SpellHealingLogHandlerOriginal = nullptr;
+    PacketHandlerT SpellEnergizeLogHandlerOriginal = nullptr;
+    PacketHandlerT ProcResistHandlerOriginal = nullptr;
+    PacketHandlerT SpellLogMissHandlerOriginal = nullptr;
+    PacketHandlerT SpellOrDamageImmuneHandlerOriginal = nullptr;
+    UnitCombatLogDispelledT UnitCombatLogDispelledOriginal = nullptr;
+    PacketHandlerT SpellFailedOtherHandlerOriginal = nullptr;
+    Spell_C_SpellFailedT Spell_C_SpellFailedOriginal = nullptr;
+    SpellGoT SpellGoOriginal = nullptr;
+    PacketHandlerT SpellDelayedOriginal = nullptr;
+    LuaScriptT Script_SpellTargetUnitOriginal = nullptr;
+
     uint32_t lastCastResultTimeMs;
     constexpr int MAX_ALLOWED_SPELL_TARGETS = 100;
 
@@ -19,14 +36,8 @@ namespace Nampower {
         SPELL_TYPE_AUTOREPEATING = 2,
     };
 
-
-    void SignalEventHook(hadesmem::PatchDetourBase *detour, game::Events eventId) {
-        auto const signalEvent = detour->GetTrampolineT<SignalEventT>();
-        signalEvent(eventId);
-    }
-
-    uint32_t Script_SpellTargetUnitHook(hadesmem::PatchDetourBase *detour, uintptr_t *luaState) {
-        auto const spellTargetUnit = detour->GetTrampolineT<LuaScriptT>();
+    uint32_t __fastcall Script_SpellTargetUnitHook(uintptr_t *luaState) {
+        auto const spellTargetUnit = Script_SpellTargetUnitOriginal;
 
         // check if valid string
         auto const lua_isstring = reinterpret_cast<lua_isstringT>(Offsets::lua_isstring);
@@ -209,9 +220,9 @@ namespace Nampower {
         FreeGuidString(casterGuidStr);
     }
 
-    void Spell_C_SpellFailedHook(hadesmem::PatchDetourBase *detour, uint32_t spellId,
+    void __fastcall Spell_C_SpellFailedHook(uint32_t spellId,
                                  game::SpellCastResult spellResult, int unk1, int unk2, bool failedByServer) {
-        auto const spellFailed = detour->GetTrampolineT<Spell_C_SpellFailedT>();
+        auto const spellFailed = Spell_C_SpellFailedOriginal;
         spellFailed(spellId, spellResult, unk1, unk2, failedByServer);
 
         // ignore fake failure (used by Unleashed Potential and not sure what else)
@@ -403,31 +414,6 @@ namespace Nampower {
         }
     }
 
-    int SpellCooldownHandlerHook(hadesmem::PatchDetourBase *detour, uint32_t *opCode, CDataStore *packet) {
-        auto const spellCooldownHandler = detour->GetTrampolineT<PacketHandlerT>();
-
-        auto const rpos = packet->m_read;
-
-        if (packet->m_size == 16) {
-            uint64_t targetGuid;
-            packet->Get(targetGuid);
-
-            uint32_t spellId;
-            packet->Get(spellId);
-
-            uint32_t cooldown;
-            packet->Get(cooldown);
-
-            packet->m_read = rpos;
-
-            DEBUG_LOG("Spell cooldown opcode:" << opCode << " for " << game::GetSpellName(spellId) << " cooldown "
-                << cooldown);
-        }
-
-        return spellCooldownHandler(opCode, packet);
-    }
-
-
     void TriggerSpellDelayedEvent(uint64_t casterGuid,
                                   uint32_t delayMs) {
         static char format[] = "%s%d";
@@ -451,20 +437,8 @@ namespace Nampower {
         FreeGuidString(casterGuidStr);
     }
 
-    void Spell_C_CooldownEventTriggeredHook(hadesmem::PatchDetourBase *detour,
-                                            uint32_t spellId,
-                                            uint64_t *targetGUID,
-                                            int param_3,
-                                            int clearCooldowns) {
-        DEBUG_LOG("Cooldown event triggered for " << game::GetSpellName(spellId) << " " <<
-            targetGUID << " " << param_3 << " " << clearCooldowns);
-
-        auto const cooldownEventTriggered = detour->GetTrampolineT<Spell_C_CooldownEventTriggeredT>();
-        cooldownEventTriggered(spellId, targetGUID, param_3, clearCooldowns);
-    }
-
-    int SpellDelayedHook(hadesmem::PatchDetourBase *detour, uint32_t *opCode, CDataStore *packet) {
-        auto const spellDelayed = detour->GetTrampolineT<PacketHandlerT>();
+    int __stdcall SpellDelayedHook(uint32_t *opCode, CDataStore *packet) {
+        auto const spellDelayed = SpellDelayedOriginal;
 
         auto const rpos = packet->m_read;
 
@@ -499,8 +473,8 @@ namespace Nampower {
         return spellDelayed(opCode, packet);
     }
 
-    int CastResultHandlerHook(hadesmem::PatchDetourBase *detour, uint32_t *opCode, CDataStore *packet) {
-        auto const castResultHandler = detour->GetTrampolineT<PacketHandlerT>();
+    int __stdcall CastResultHandlerHook(uint32_t *opCode, CDataStore *packet) {
+        auto const castResultHandler = CastResultHandlerOriginal;
 
         auto const rpos = packet->m_read;
 
@@ -592,8 +566,8 @@ namespace Nampower {
         return castResultHandler(opCode, packet);
     }
 
-    int SpellFailedOtherHandlerHook(hadesmem::PatchDetourBase *detour, uint32_t *opCode, CDataStore *packet) {
-        auto const spellFailedOtherHandler = detour->GetTrampolineT<PacketHandlerT>();
+    int __stdcall SpellFailedOtherHandlerHook(uint32_t *opCode, CDataStore *packet) {
+        auto const spellFailedOtherHandler = SpellFailedOtherHandlerOriginal;
 
         auto const rpos = packet->m_read;
 
@@ -916,7 +890,7 @@ namespace Nampower {
         FreeGuidString(targetGuidStr);
     }
 
-    void SpellGoHook(hadesmem::PatchDetourBase *detour, uint64_t *itemGUID, uint64_t *casterGUID,
+    void __fastcall SpellGoHook(uint64_t *itemGUID, uint64_t *casterGUID,
                      uint32_t spellId, CDataStore *packet) {
         auto const rpos = packet->m_read;
 
@@ -990,7 +964,7 @@ namespace Nampower {
         // reset read pointer
         packet->m_read = rpos;
 
-        auto const spellGo = detour->GetTrampolineT<SpellGoT>();
+        auto const spellGo = SpellGoOriginal;
         // if this wasn't triggered by an item, itemGUID will just be the casterGUID duplicated
         spellGo(itemGUID, casterGUID, spellId, packet);
 
@@ -1032,9 +1006,9 @@ namespace Nampower {
         }
     }
 
-    int SpellStartHandlerHook(hadesmem::PatchDetourBase *detour, uint32_t unk, uint32_t opCode, uint32_t unk2,
+    int __fastcall SpellStartHandlerHook(uint32_t unk, uint32_t opCode, uint32_t unk2,
                               CDataStore *packet) {
-        auto const spellStartHandler = detour->GetTrampolineT<FastCallPacketHandlerT>();
+        auto const spellStartHandler = SpellStartHandlerOriginal;
 
         auto const rpos = packet->m_read;
 
@@ -1251,7 +1225,7 @@ namespace Nampower {
         FreeGuidString(casterGuidStr);
     }
 
-    int PeriodicAuraLogHandlerHook(hadesmem::PatchDetourBase *detour, uint32_t unk, uint32_t opCode, uint32_t unk2,
+    int __fastcall PeriodicAuraLogHandlerHook(uint32_t unk, uint32_t opCode, uint32_t unk2,
                                    CDataStore *packet) {
         auto const rpos = packet->m_read;
 
@@ -1324,11 +1298,11 @@ namespace Nampower {
 
         packet->m_read = rpos;
 
-        auto const periodicAuraLogHandler = detour->GetTrampolineT<FastCallPacketHandlerT>();
+        auto const periodicAuraLogHandler = PeriodicAuraLogHandlerOriginal;
         return periodicAuraLogHandler(unk, opCode, unk2, packet);
     }
 
-    int SpellNonMeleeDmgLogHandlerHook(hadesmem::PatchDetourBase *detour, uint32_t unk, uint32_t opCode, uint32_t unk2,
+    int __fastcall SpellNonMeleeDmgLogHandlerHook(uint32_t unk, uint32_t opCode, uint32_t unk2,
                                        CDataStore *packet) {
         auto const rpos = packet->m_read;
 
@@ -1372,32 +1346,12 @@ namespace Nampower {
 
         TriggerSpellDamageEvent(targetGuid, casterGuid, spellId, damage, school, absorb, blocked, resist, 0, hitInfo);
 
-        auto const spellNonMeleeDmgLogHandler = detour->GetTrampolineT<FastCallPacketHandlerT>();
+        auto const spellNonMeleeDmgLogHandler = SpellNonMeleeDmgLogHandlerOriginal;
         return spellNonMeleeDmgLogHandler(unk, opCode, unk2, packet);
     }
 
-    int PlaySpellVisualHandlerHook(hadesmem::PatchDetourBase *detour, uint32_t *opCode, CDataStore *packet) {
-        auto const playSpellVisualHandler = detour->GetTrampolineT<PacketHandlerT>();
-
-        auto const rpos = packet->m_read;
-
-        uint64_t targetGuid;
-        packet->GetPackedGuid(targetGuid);
-
-        uint32_t spellVisualKitIndex;
-        packet->Get(spellVisualKitIndex);
-
-        packet->m_read = rpos;
-
-        DEBUG_LOG("Play spell visual id " << spellVisualKitIndex << " for guid " << targetGuid);
-
-        //        return playSpellVisualHandler(opCode, packet);
-
-        return 1;
-    }
-
-    int SpellHealingLogHandlerHook(hadesmem::PatchDetourBase *detour, uint32_t *opCode, CDataStore *packet) {
-        auto const spellHealingLogHandler = detour->GetTrampolineT<PacketHandlerT>();
+    int __stdcall SpellHealingLogHandlerHook(uint32_t *opCode, CDataStore *packet) {
+        auto const spellHealingLogHandler = SpellHealingLogHandlerOriginal;
 
         auto const rpos = packet->m_read;
 
@@ -1425,8 +1379,8 @@ namespace Nampower {
         return spellHealingLogHandler(opCode, packet);
     }
 
-    int SpellEnergizeLogHandlerHook(hadesmem::PatchDetourBase *detour, uint32_t *opCode, CDataStore *packet) {
-        auto const spellEnergizeLogHandler = detour->GetTrampolineT<PacketHandlerT>();
+    int __stdcall SpellEnergizeLogHandlerHook(uint32_t *opCode, CDataStore *packet) {
+        auto const spellEnergizeLogHandler = SpellEnergizeLogHandlerOriginal;
 
         auto const rpos = packet->m_read;
 
@@ -1454,8 +1408,8 @@ namespace Nampower {
         return spellEnergizeLogHandler(opCode, packet);
     }
 
-    int ProcResistHandlerHook(hadesmem::PatchDetourBase *detour, uint32_t *opCode, CDataStore *packet) {
-        auto const procResistHandler = detour->GetTrampolineT<PacketHandlerT>();
+    int __stdcall ProcResistHandlerHook(uint32_t *opCode, CDataStore *packet) {
+        auto const procResistHandler = ProcResistHandlerOriginal;
 
         auto const rpos = packet->m_read;
 
@@ -1479,8 +1433,8 @@ namespace Nampower {
         return procResistHandler(opCode, packet);
     }
 
-    int SpellLogMissHandlerHook(hadesmem::PatchDetourBase *detour, uint32_t *opCode, CDataStore *packet) {
-        auto const spellLogMissHandler = detour->GetTrampolineT<PacketHandlerT>();
+    int __stdcall SpellLogMissHandlerHook(uint32_t *opCode, CDataStore *packet) {
+        auto const spellLogMissHandler = SpellLogMissHandlerOriginal;
 
         auto const rpos = packet->m_read;
 
@@ -1509,8 +1463,8 @@ namespace Nampower {
         return spellLogMissHandler(opCode, packet);
     }
 
-    int SpellOrDamageImmuneHandlerHook(hadesmem::PatchDetourBase *detour, uint32_t *opCode, CDataStore *packet) {
-        auto const spellOrDamageImmuneHandler = detour->GetTrampolineT<PacketHandlerT>();
+    int __stdcall SpellOrDamageImmuneHandlerHook(uint32_t *opCode, CDataStore *packet) {
+        auto const spellOrDamageImmuneHandler = SpellOrDamageImmuneHandlerOriginal;
 
         auto const rpos = packet->m_read;
 
@@ -1534,9 +1488,9 @@ namespace Nampower {
         return spellOrDamageImmuneHandler(opCode, packet);
     }
 
-    void UnitCombatLogDispelledHook(hadesmem::PatchDetourBase *detour, uint64_t *casterGuid, uint64_t *targetGuid,
+    void __fastcall UnitCombatLogDispelledHook(uint64_t *casterGuid, uint64_t *targetGuid,
                                     uint32_t spellId) {
-        auto const original = detour->GetTrampolineT<UnitCombatLogDispelledT>();
+        auto const original = UnitCombatLogDispelledOriginal;
         original(casterGuid, targetGuid, spellId);
 
         if (!casterGuid || *casterGuid == 0) return;

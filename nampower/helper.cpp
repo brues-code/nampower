@@ -7,6 +7,7 @@
 #include "main.hpp"
 #include "dbc_fields.hpp"
 #include <cstdlib>
+#include <algorithm>
 #include <cstring>
 #include <unordered_map>
 #include <string>

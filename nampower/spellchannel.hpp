@@ -7,7 +7,9 @@
 #include "main.hpp"
 
 namespace Nampower {
-    int SpellChannelStartHandlerHook(hadesmem::PatchDetourBase *detour, uint32_t *opCode, CDataStore *packet);
+    extern PacketHandlerT SpellChannelStartHandlerOriginal;
+    int __stdcall SpellChannelStartHandlerHook(uint32_t *opCode, CDataStore *packet);
 
-    int SpellChannelUpdateHandlerHook(hadesmem::PatchDetourBase *detour, uint32_t *opCode, CDataStore *packet);
+    extern PacketHandlerT SpellChannelUpdateHandlerOriginal;
+    int __stdcall SpellChannelUpdateHandlerHook(uint32_t *opCode, CDataStore *packet);
 }

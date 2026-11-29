@@ -30,13 +30,13 @@ Grab the latest nampower.dll from https://gitea.com/avitasia/nampower/releases a
 
 <b>You will need launch the game with a launcher like Vanillafixes https://github.com/hannesmann/vanillafixes or Unitxp https://github.com/allfoxwy/UnitXP_SP3</b> to actually have the nampower dll get loaded.
 
-If you would prefer to compile yourself you will need Visual Studio 2022 or newer with the C++ x86 build tools, CMake 3.21+, git, python and tar.  From the repository root:
+If you would prefer to compile yourself you will need Visual Studio 2022 or newer with the C++ x86 build tools and CMake 3.21+.  From the repository root:
 ```
-powershell -ExecutionPolicy Bypass -File scripts/setup-deps.ps1
+git submodule update --init
 cmake --preset release
 cmake --build --preset release
 ```
-`setup-deps.ps1` downloads and builds boost 1.80 and [hadesmem](https://github.com/namreeb/hadesmem) into `deps/` (once; delete a folder there to rebuild it).  The dll is written to `build/nampower/Release/nampower.dll`.
+The dll is written to `build/nampower/Release/nampower.dll`.  Hooks use [MinHook](https://github.com/TsudaKageyu/minhook), included as a submodule in `external/minhook`.
 
 ## Configuration
 
@@ -403,6 +403,3 @@ the following line to a `<Realm>` block to tell the launcher to include this too
 ```xml
     <DLL Path="c:\path\to\nampower.dll" Method="Load" />
 ```
-
-To launch with the built-in launcher, run loader.exe -p c:\path\to\wow.exe (or just loader.exe
-with it inside the main wow folder)

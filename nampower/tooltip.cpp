@@ -8,6 +8,9 @@
 #include <unordered_map>
 
 namespace Nampower {
+    CGTooltip_SetItemT CGTooltip_SetItemOriginal = nullptr;
+    SpellParserParseTextT SpellParserParseTextOriginal = nullptr;
+
     static const std::unordered_map<uint32_t, uint32_t> gKnownSpellIcdSeconds = {
         {12322, 3}, // Unbridled Wrath
         {18137, 3}, // Shadowguard
@@ -47,8 +50,7 @@ namespace Nampower {
         return false;
     }
 
-    int CGTooltip_SetItemHook(hadesmem::PatchDetourBase *detour,
-                              void *thisptr,
+    int __fastcall CGTooltip_SetItemHook(void *thisptr,
                               void *dummy_edx,
                               uint32_t itemId,
                               int **param_2,
@@ -59,7 +61,7 @@ namespace Nampower {
                               int param_7,
                               uint32_t param_8,
                               int ****param_9) {
-        auto const cgTooltipSetItem = detour->GetTrampolineT<CGTooltip_SetItemT>();
+        auto const cgTooltipSetItem = CGTooltip_SetItemOriginal;
         gActiveTooltipItemId = itemId;
 
         auto const result = cgTooltipSetItem(thisptr, dummy_edx, itemId, param_2, param_3, param_4, param_5, param_6,
@@ -152,8 +154,7 @@ namespace Nampower {
         return AppendTooltipText(buffer, bufferSize, chanceText);
     }
 
-    bool SpellParserParseTextHook(hadesmem::PatchDetourBase *detour,
-                                  game::SpellRec *spellRec,
+    bool __fastcall SpellParserParseTextHook(game::SpellRec *spellRec,
                                   char *buffer,
                                   int bufferSize,
                                   float param_4,
@@ -161,7 +162,7 @@ namespace Nampower {
                                   float param_6,
                                   float param_7,
                                   float param_8) {
-        auto const spellParserParseText = detour->GetTrampolineT<SpellParserParseTextT>();
+        auto const spellParserParseText = SpellParserParseTextOriginal;
         auto const result = spellParserParseText(spellRec, buffer, bufferSize, param_4, param_5, param_6, param_7,
                                                  param_8);
 

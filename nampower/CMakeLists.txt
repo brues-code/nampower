@@ -64,7 +64,7 @@ set(SOURCE_FILES
 )
 
 add_library(${DLL_NAME} SHARED ${SOURCE_FILES})
-target_link_libraries(${DLL_NAME} shlwapi.lib asmjit.lib udis86.lib)
+target_link_libraries(${DLL_NAME} shlwapi.lib minhook)
 
 # Generate MAP file for debugging crashes
 target_link_options(${DLL_NAME} PRIVATE /MAP)

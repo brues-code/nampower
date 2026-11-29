@@ -12,27 +12,8 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
-
-    - name: Set up MSVC (x86)
-      uses: ilammy/msvc-dev-cmd@v1
       with:
-        arch: x86
-
-    - name: Set up Python
-      uses: actions/setup-python@v5
-      with:
-        python-version: '3.x'
-
-    # deps/ only changes with the script; on a cache hit the script finds every dependency and skips it
-    - name: Cache dependencies
-      uses: actions/cache@v4
-      with:
-        path: deps
-        key: deps-${{ runner.os }}-${{ hashFiles('scripts/setup-deps.ps1') }}
-
-    - name: Build dependencies
-      shell: pwsh
-      run: ./scripts/setup-deps.ps1
+        submodules: true
 
     - name: Configure CMake
       run: cmake --preset release

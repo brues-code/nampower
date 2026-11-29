@@ -9,6 +9,12 @@
 #include "helper.hpp"
 
 namespace Nampower {
+    CGUnit_C_OnAuraRemovedT CGUnit_C_OnAuraRemovedOriginal = nullptr;
+    CGUnit_C_OnAuraAddedT CGUnit_C_OnAuraAddedOriginal = nullptr;
+    CGUnit_C_OnAuraStacksChangedT CGUnit_C_OnAuraStacksChangedOriginal = nullptr;
+    UnitCombatLogUnitDeadT UnitCombatLogUnitDeadOriginal = nullptr;
+    CGBuffBar_UpdateDurationT CGBuffBar_UpdateDurationOriginal = nullptr;
+
     constexpr uint32_t SPELL_AURA_TRACK_CREATURES = 44;
     constexpr uint32_t SPELL_AURA_TRACK_RESOURCES = 45;
     constexpr uint32_t SPELL_AURA_TRACK_STEALTHED = 151;
@@ -178,9 +184,9 @@ namespace Nampower {
         FreeGuidString(guidStr);
     }
 
-    void CGUnit_C_OnAuraRemovedHook(hadesmem::PatchDetourBase *detour, uintptr_t *unit, void *dummy_edx, uint32_t slot,
+    void __fastcall CGUnit_C_OnAuraRemovedHook(uintptr_t *unit, void *dummy_edx, uint32_t slot,
                                     uint32_t spellId) {
-        auto const onAuraRemoved = detour->GetTrampolineT<CGUnit_C_OnAuraRemovedT>();
+        auto const onAuraRemoved = CGUnit_C_OnAuraRemovedOriginal;
 
         // Call the original function
         onAuraRemoved(unit, dummy_edx, slot, spellId);
@@ -188,9 +194,9 @@ namespace Nampower {
         TriggerAuraEvent(unit, slot, spellId, false, 1);
     }
 
-    void CGUnit_C_OnAuraAddedHook(hadesmem::PatchDetourBase *detour, uintptr_t *unit, void *dummy_edx, uint32_t slot,
+    void __fastcall CGUnit_C_OnAuraAddedHook(uintptr_t *unit, void *dummy_edx, uint32_t slot,
                                   uint32_t spellId) {
-        auto const onAuraAdded = detour->GetTrampolineT<CGUnit_C_OnAuraAddedT>();
+        auto const onAuraAdded = CGUnit_C_OnAuraAddedOriginal;
 
         // Call the original function
         onAuraAdded(unit, dummy_edx, slot, spellId);
@@ -198,9 +204,9 @@ namespace Nampower {
         TriggerAuraEvent(unit, slot, spellId, true, 0);
     }
 
-    void CGUnit_C_OnAuraStacksChangedHook(hadesmem::PatchDetourBase *detour, uintptr_t *unit, void *dummy_edx, int slot,
+    void __fastcall CGUnit_C_OnAuraStacksChangedHook(uintptr_t *unit, void *dummy_edx, int slot,
                                           uint8_t stackCount) {
-        auto const onAuraStacksChanged = detour->GetTrampolineT<CGUnit_C_OnAuraStacksChangedT>();
+        auto const onAuraStacksChanged = CGUnit_C_OnAuraStacksChangedOriginal;
 
         // Get spell ID from the aura slot
         auto *unitFields = *reinterpret_cast<game::UnitFields **>(unit + 68);
@@ -218,8 +224,8 @@ namespace Nampower {
         TriggerAuraEvent(unit, slot, spellId, wasAdded, 2);
     }
 
-    void CGBuffBar_UpdateDurationHook(hadesmem::PatchDetourBase *detour, uint8_t auraSlot, int durationMs) {
-        auto const updateDuration = detour->GetTrampolineT<CGBuffBar_UpdateDurationT>();
+    void __fastcall CGBuffBar_UpdateDurationHook(uint8_t auraSlot, int durationMs) {
+        auto const updateDuration = CGBuffBar_UpdateDurationOriginal;
 
         // Call the original function
         updateDuration(auraSlot, durationMs);
@@ -250,8 +256,8 @@ namespace Nampower {
         }
     }
 
-    void UnitCombatLogUnitDeadHook(hadesmem::PatchDetourBase *detour, uint64_t guid) {
-        auto const unitCombatLogUnitDead = detour->GetTrampolineT<UnitCombatLogUnitDeadT>();
+    void __fastcall UnitCombatLogUnitDeadHook(uint64_t guid) {
+        auto const unitCombatLogUnitDead = UnitCombatLogUnitDeadOriginal;
 
         // Call the original function
         unitCombatLogUnitDead(guid);

@@ -9,6 +9,11 @@
 #include "logging.hpp"
 
 namespace Nampower {
+    SendUnitSignalT SendUnitSignalOriginal = nullptr;
+    CGGameUI_ShowCombatFeedbackT CGGameUI_ShowCombatFeedbackOriginal = nullptr;
+    CGUnit_C_HandleEnvironmentDamageT CGUnit_C_HandleEnvironmentDamageOriginal = nullptr;
+    UnitCombatLogDamageShieldT UnitCombatLogDamageShieldOriginal = nullptr;
+
     UnitNames GetUnitNames(uint64_t *guid) {
         UnitNames names;
 
@@ -202,7 +207,7 @@ namespace Nampower {
         FreeGuidString(guidStr);
     }
 
-    void SendUnitSignalHook(hadesmem::PatchDetourBase *detour, uint64_t *guid, uint32_t eventCode) {
+    void __fastcall SendUnitSignalHook(uint64_t *guid, uint32_t eventCode) {
         if (!guid || *guid == 0) return;
 
         auto names = GetUnitNames(guid);
@@ -210,7 +215,7 @@ namespace Nampower {
         TriggerUnitEvents(names, eventCode);
     }
 
-    void CGGameUI_ShowCombatFeedbackHook(hadesmem::PatchDetourBase *detour, uint64_t *guid,
+    void __fastcall CGGameUI_ShowCombatFeedbackHook(uint64_t *guid,
                                          const char *action, int damage, int school, int hitInfo) {
         if (!guid || *guid == 0) return;
 
@@ -271,9 +276,9 @@ namespace Nampower {
         }
     }
 
-    void CGUnit_C_HandleEnvironmentDamageHook(hadesmem::PatchDetourBase *detour, uintptr_t *unit, void *dummy_edx,
+    void __fastcall CGUnit_C_HandleEnvironmentDamageHook(uintptr_t *unit, void *dummy_edx,
                                               int dmgType, int damage, int absorb, int resist) {
-        auto const original = detour->GetTrampolineT<CGUnit_C_HandleEnvironmentDamageT>();
+        auto const original = CGUnit_C_HandleEnvironmentDamageOriginal;
         original(unit, dummy_edx, dmgType, damage, absorb, resist);
 
         auto unitGuid = game::UnitGetGuid(unit);
@@ -298,9 +303,9 @@ namespace Nampower {
         FreeGuidString(unitGuidStr);
     }
 
-    void UnitCombatLogDamageShieldHook(hadesmem::PatchDetourBase *detour, uint64_t *unitGuid, uint64_t *targetGuid,
+    void __fastcall UnitCombatLogDamageShieldHook(uint64_t *unitGuid, uint64_t *targetGuid,
                                         uint32_t damage, uint32_t spellSchool) {
-        auto const original = detour->GetTrampolineT<UnitCombatLogDamageShieldT>();
+        auto const original = UnitCombatLogDamageShieldOriginal;
         original(unitGuid, targetGuid, damage, spellSchool);
 
         if (!unitGuid || *unitGuid == 0) return;

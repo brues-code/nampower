@@ -30,7 +30,6 @@
 #include "game.hpp"
 #include "offsets.hpp"
 
-#include <hadesmem/detail/alias_cast.hpp>
 
 #include <cstdint>
 
@@ -59,7 +58,7 @@ namespace game {
     }
 
     uintptr_t *GetObjectPtr(std::uint64_t guid) {
-        uintptr_t *(__stdcall *getObjectPtr)(std::uint64_t) = hadesmem::detail::AliasCast<decltype(getObjectPtr)>(
+        uintptr_t *(__stdcall *getObjectPtr)(std::uint64_t) = reinterpret_cast<decltype(getObjectPtr)>(
                 Offsets::GetObjectPtr);
 
         return getObjectPtr(guid);
@@ -164,7 +163,7 @@ namespace game {
     }
 
     std::uint64_t ClntObjMgrGetActivePlayerGuid() {
-        auto const getActivePlayer = hadesmem::detail::AliasCast<decltype(&ClntObjMgrGetActivePlayerGuid)>(
+        auto const getActivePlayer = reinterpret_cast<decltype(&ClntObjMgrGetActivePlayerGuid)>(
                 Offsets::GetActivePlayer);
 
         return getActivePlayer();

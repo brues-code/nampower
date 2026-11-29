@@ -18,6 +18,9 @@
 #include <cstring>
 
 namespace Nampower {
+    CSimpleTop_OnKeyDownT CSimpleTop_OnKeyDownOriginal = nullptr;
+    CSimpleTop_OnKeyUpT CSimpleTop_OnKeyUpOriginal = nullptr;
+
     bool gScriptQueued;
     int gScriptPriority = 1;
     char *queuedScript;
@@ -138,8 +141,8 @@ namespace Nampower {
             keyData->time);
     }
 
-    bool CSimpleTop_OnKeyDownHook(hadesmem::PatchDetourBase *detour, EVENT_DATA_KEY *keyData, int param_2) {
-        auto const onKeyDown = detour->GetTrampolineT<CSimpleTop_OnKeyDownT>();
+    bool __fastcall CSimpleTop_OnKeyDownHook(EVENT_DATA_KEY *keyData, int param_2) {
+        auto const onKeyDown = CSimpleTop_OnKeyDownOriginal;
         auto result = onKeyDown(keyData, param_2);
 
         EmitKeyEvent(game::KEY_DOWN, keyData);
@@ -147,8 +150,8 @@ namespace Nampower {
         return result;
     }
 
-    bool CSimpleTop_OnKeyUpHook(hadesmem::PatchDetourBase *detour, EVENT_DATA_KEY *keyData, int param_2) {
-        auto const onKeyUp = detour->GetTrampolineT<CSimpleTop_OnKeyUpT>();
+    bool __fastcall CSimpleTop_OnKeyUpHook(EVENT_DATA_KEY *keyData, int param_2) {
+        auto const onKeyUp = CSimpleTop_OnKeyUpOriginal;
         auto result = onKeyUp(keyData, param_2);
 
         EmitKeyEvent(game::KEY_UP, keyData);

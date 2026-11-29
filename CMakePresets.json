@@ -4,14 +4,11 @@
     {
       "name": "release",
       "displayName": "Release (Win32)",
-      "description": "Builds against the dependencies scripts/setup-deps.ps1 installs into deps/",
       "architecture": "Win32",
       "binaryDir": "${sourceDir}/build",
       "installDir": "${sourceDir}/artifact",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release",
-        "BOOST_ROOT": "${sourceDir}/deps/boost_1_80_0",
-        "HADESMEM_ROOT": "${sourceDir}/deps/hadesmem-v142-Release-Win32"
+        "CMAKE_BUILD_TYPE": "Release"
       }
     }
   ],

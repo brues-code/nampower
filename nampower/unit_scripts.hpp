@@ -13,9 +13,14 @@ namespace Nampower {
     uint32_t Script_GetUnitField(uintptr_t *luaState);
     uint32_t Script_SetMouseoverUnit(uintptr_t *luaState);
     uint32_t Script_SetLocalRaidTargetIndex(uintptr_t *luaState);
-    uint32_t Script_SetRaidTargetHook(hadesmem::PatchDetourBase *detour, uintptr_t *luaState);
+
+    extern LuaScriptT Script_SetRaidTargetOriginal;
+    uint32_t __fastcall Script_SetRaidTargetHook(uintptr_t *luaState);
     uint32_t Script_GetUnitGUID(uintptr_t *luaState);
 
-    uint32_t CSimpleFrame_GetNameHook(hadesmem::PatchDetourBase *detour, uintptr_t *luaState);
-    uint64_t GetGUIDFromNameHook(hadesmem::PatchDetourBase *detour, const char *nameStr);
+    extern LuaScriptT CSimpleFrame_GetNameOriginal;
+    uint32_t __fastcall CSimpleFrame_GetNameHook(uintptr_t *luaState);
+
+    extern GetGUIDFromNameT GetGUIDFromNameOriginal;
+    uint64_t __fastcall GetGUIDFromNameHook(const char *nameStr);
 }

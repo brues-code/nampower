@@ -8,8 +8,13 @@
 #include "offsets.hpp"
 #include "dbc_fields.hpp"
 #include <cstring>
+#include <set>
 
 namespace Nampower {
+    LuaScriptT Script_CastSpellByNameOriginal = nullptr;
+    LuaScriptT Script_SpellStopCastingOriginal = nullptr;
+    GetSpellSlotFromLuaT GetSpellSlotFromLuaOriginal = nullptr;
+
     namespace LuaFields {
         static char castId[] = "castId";
         static char spellId[] = "spellId";
@@ -194,7 +199,7 @@ namespace Nampower {
         return result;
     }
 
-    uint32_t Script_CastSpellByNameHook(hadesmem::PatchDetourBase *detour, uintptr_t *luaState) {
+    uint32_t __fastcall Script_CastSpellByNameHook(uintptr_t *luaState) {
         luaState = GetLuaStatePtr();
 
         if (!lua_isstring(luaState, 1)) {
@@ -222,7 +227,7 @@ namespace Nampower {
         }
 
         // Fall through to original for normal calls (no 2nd param, or number "on self" flag)
-        auto const castSpellByName = detour->GetTrampolineT<LuaScriptT>();
+        auto const castSpellByName = Script_CastSpellByNameOriginal;
         return castSpellByName(luaState);
     }
 
@@ -273,14 +278,14 @@ namespace Nampower {
         return result;
     }
 
-    uint32_t Script_SpellStopCastingHook(hadesmem::PatchDetourBase *detour, uintptr_t *luaState) {
+    uint32_t __fastcall Script_SpellStopCastingHook(uintptr_t *luaState) {
         DEBUG_LOG("SpellStopCasting called");
 
         ClearQueuedSpells();
         ResetCastFlags();
         ResetChannelingFlags();
 
-        auto const spellStopCasting = detour->GetTrampolineT<LuaScriptT>();
+        auto const spellStopCasting = Script_SpellStopCastingOriginal;
         return spellStopCasting(luaState);
     }
 
@@ -787,7 +792,7 @@ namespace Nampower {
         return 3;
     }
 
-    uint32_t GetSpellSlotFromLuaHook(hadesmem::PatchDetourBase *detour, uintptr_t *luaState, uint32_t *slot, uint32_t *type) {
+    uint32_t __fastcall GetSpellSlotFromLuaHook(uintptr_t *luaState, uint32_t *slot, uint32_t *type) {
         luaState = GetLuaStatePtr();
 
         // Check if first parameter is not a number
@@ -846,7 +851,7 @@ namespace Nampower {
                 return 1;
             }
         } else {
-            auto const getSpellSlotFromLua = detour->GetTrampolineT<GetSpellSlotFromLuaT>();
+            auto const getSpellSlotFromLua = GetSpellSlotFromLuaOriginal;
             // Fall back to original function
             return getSpellSlotFromLua(luaState, slot, type);
         }

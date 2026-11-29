@@ -8,6 +8,8 @@
 #include "logging.hpp"
 
 namespace Nampower {
+    AttackRoundInfo_ReadPacketT AttackRoundInfo_ReadPacketOriginal = nullptr;
+
     void TriggerAutoAttackEvent(uint64_t attackerGuid, uint64_t targetGuid, uint32_t totalDamage,
                                 uint32_t hitInfo, uint32_t victimState, uint8_t subDamageCount,
                                 uint32_t blockedAmount, uint32_t totalAbsorb, uint32_t totalResist) {
@@ -49,9 +51,9 @@ namespace Nampower {
         FreeGuidString(targetGuidStr);
     }
 
-    void AttackRoundInfo_ReadPacketHook(hadesmem::PatchDetourBase *detour, void *thisptr, void *dummy_edx,
+    void __fastcall AttackRoundInfo_ReadPacketHook(void *thisptr, void *dummy_edx,
                                         CDataStore *param_2) {
-        auto const attackRoundInfoReadPacket = detour->GetTrampolineT<AttackRoundInfo_ReadPacketT>();
+        auto const attackRoundInfoReadPacket = AttackRoundInfo_ReadPacketOriginal;
         if (gUserSettings.enableAutoAttackEvents) {
             // Save the read position to restore it later
             auto const rpos = param_2->m_read;

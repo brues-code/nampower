@@ -14,8 +14,8 @@ namespace Nampower {
                                                       float param_7,
                                                       float param_8);
 
-    bool SpellParserParseTextHook(hadesmem::PatchDetourBase *detour,
-                                  game::SpellRec *spellRec,
+    extern SpellParserParseTextT SpellParserParseTextOriginal;
+    bool __fastcall SpellParserParseTextHook(game::SpellRec *spellRec,
                                   char *buffer,
                                   int bufferSize,
                                   float param_4,
@@ -36,8 +36,8 @@ namespace Nampower {
                                                   uint32_t param_8,
                                                   int ****param_9);
 
-    int CGTooltip_SetItemHook(hadesmem::PatchDetourBase *detour,
-                              void *thisptr,
+    extern CGTooltip_SetItemT CGTooltip_SetItemOriginal;
+    int __fastcall CGTooltip_SetItemHook(void *thisptr,
                               void *dummy_edx,
                               uint32_t itemId,
                               int **param_2,

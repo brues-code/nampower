@@ -19,35 +19,41 @@ namespace Nampower {
 
     void TriggerSpellQueuedEvent(QueueEvents queueEventCode, uint32_t spellId);
 
-    void CGSpellBook_CastSpellHook(hadesmem::PatchDetourBase *detour, uint32_t spellSlot, int bookType,
+    extern CGSpellBook_CastSpellT CGSpellBook_CastSpellOriginal;
+    void __fastcall CGSpellBook_CastSpellHook(uint32_t spellSlot, int bookType,
                                    uint64_t target);
 
-    void CGActionBar_UseActionHook(hadesmem::PatchDetourBase *detour, uint32_t actionSlot, int param_2, int param_3);
+    extern CGActionBar_UseActionT CGActionBar_UseActionOriginal;
+    void __fastcall CGActionBar_UseActionHook(uint32_t actionSlot, int param_2, int param_3);
 
-    bool Spell_C_CastSpellHook(hadesmem::PatchDetourBase *detour, uint32_t *casterUnit, uint32_t spellId,
+    extern Spell_C_CastSpellT Spell_C_CastSpellOriginal;
+    bool __fastcall Spell_C_CastSpellHook(uint32_t *casterUnit, uint32_t spellId,
                                game::CGItem_C *item,
                                std::uint64_t guid);
 
+    extern CancelSpellT CancelSpellOriginal;
     void
-    CancelSpellHook(hadesmem::PatchDetourBase *detour, bool failed, bool notifyServer, game::SpellCastResult reason);
+    __fastcall CancelSpellHook(bool failed, bool notifyServer, game::SpellCastResult reason);
 
-    void SpellGoHook(hadesmem::PatchDetourBase *detour, uint64_t *itemGUID, uint64_t *casterGUID, uint32_t spellId,
+    extern SpellGoT SpellGoOriginal;
+    void __fastcall SpellGoHook(uint64_t *itemGUID, uint64_t *casterGUID, uint32_t spellId,
                      CDataStore *packet);
 
-    bool Spell_C_TargetSpellHook(hadesmem::PatchDetourBase *detour,
-                                 uint32_t *player,
+    extern Spell_C_TargetSpellT Spell_C_TargetSpellOriginal;
+    bool __fastcall Spell_C_TargetSpellHook(uint32_t *player,
                                  uint32_t *spellId,
                                  uint32_t unk3,
                                  float unk4);
 
-    uint32_t Spell_C_HandleTerrainClickHook(hadesmem::PatchDetourBase *detour, game::CTerrainClickEvent *event);
+    extern Spell_C_HandleTerrainClickT Spell_C_HandleTerrainClickOriginal;
+    uint32_t __fastcall Spell_C_HandleTerrainClickHook(game::CTerrainClickEvent *event);
 
-    void CGWorldFrame_OnLayerTrackTerrainHook(hadesmem::PatchDetourBase *detour, void *thisptr, int dummy_edx,
+    extern CGWorldFrame_OnLayerTrackTerrainT CGWorldFrame_OnLayerTrackTerrainOriginal;
+    void __fastcall CGWorldFrame_OnLayerTrackTerrainHook(void *thisptr, int dummy_edx,
                                               int param_1);
 
-    float Spell_C_GetSpellRadiusHook(hadesmem::PatchDetourBase *detour);
-
-    void SendCastHook(hadesmem::PatchDetourBase *detour, game::SpellCast *cast, char unk);
+    extern SendCastT SendCastOriginal;
+    void __fastcall SendCastHook(game::SpellCast *cast, char unk);
 
     void TriggerQuickcast();
 }
