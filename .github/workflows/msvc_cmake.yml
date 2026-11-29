@@ -43,11 +43,7 @@ jobs:
       contents: write
 
     steps:
-    # the release bundles the NampowerSettings commit the external/NampowerSettings submodule pins
-    - uses: actions/checkout@v7
-      with:
-        submodules: true
-
+    # the DLL carries the NampowerSettings addon, so the release is the build's files alone
     - uses: actions/download-artifact@v8
       with:
         name: nampower
@@ -55,20 +51,7 @@ jobs:
 
     - name: Setup release
       shell: pwsh
-      run: |
-        $ErrorActionPreference = 'Stop'
-
-        # Bundle the companion NampowerSettings addon (a self-contained WoW addon)
-        # so the release ships the .dll and its in-game settings UI together. The
-        # addon vendors its own libs, so its files are the full package --
-        # we just leave out repo/packaging metadata that shouldn't reach end users.
-        $addon = "nampower-${{ github.ref_name }}/NampowerSettings"
-        Copy-Item -Recurse external/NampowerSettings $addon
-        Remove-Item -Recurse -Force `
-          "$addon/.git","$addon/.github","$addon/.pkgmeta","$addon/README.md","$addon/img.png" `
-          -ErrorAction SilentlyContinue
-
-        Compress-Archive nampower-${{ github.ref_name }} nampower-${{ github.ref_name }}.zip
+      run: Compress-Archive nampower-${{ github.ref_name }} nampower-${{ github.ref_name }}.zip
 
     - uses: softprops/action-gh-release@v3
       name: Upload assets to release

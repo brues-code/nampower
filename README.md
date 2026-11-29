@@ -26,7 +26,7 @@ If all else fails can turn off queuing for a specific macro like so depending on
 /run SetCVar("NP_QueueInstantSpells", "1")
 ```
 ## Installation
-Grab the latest release zip from https://github.com/brues-code/nampower/releases.  Place nampower.dll in the same directory as WoW.exe, and the bundled NampowerSettings folder in Interface/AddOns.
+Grab the latest release zip from https://github.com/brues-code/nampower/releases and place nampower.dll in the same directory as WoW.exe.  The dll carries the NampowerSettings addon, so there is nothing to install in Interface/AddOns; an old NampowerSettings folder there is ignored and can be deleted.
 
 <b>You will need launch the game with a launcher like Vanillafixes https://github.com/hannesmann/vanillafixes or Unitxp https://github.com/allfoxwy/UnitXP_SP3</b> to actually have the nampower dll get loaded.
 
@@ -36,12 +36,16 @@ git submodule update --init
 cmake --preset release
 cmake --build --preset release
 ```
-The dll is written to `build/nampower/Release/nampower.dll`.  A release is built from a `vX.Y.Z` tag, which sets the version `GetNampowerVersion()` returns; any other build reports 9999.99.99.  Hooks use [MinHook](https://github.com/TsudaKageyu/minhook), included as a submodule in `external/minhook`.  Releases bundle the [NampowerSettings](https://github.com/brues-code/NampowerSettings) addon at the commit the `external/NampowerSettings` submodule pins; to ship a newer version, move it to the addon's latest commit with `git submodule update --remote external/NampowerSettings` and commit the submodule.
+The dll is written to `build/nampower/Release/nampower.dll`.  A release is built from a `vX.Y.Z` tag, which sets the version `GetNampowerVersion()` returns; any other build reports 9999.99.99.  Hooks use [MinHook](https://github.com/TsudaKageyu/minhook), included as a submodule in `external/minhook`.  The build embeds the NampowerSettings addon from `nampower/embed/NampowerSettings` into the dll, which serves it to the client in place of any copy in Interface/AddOns.  To work on the addon from disk instead, create an empty `.nampower-dev` file in `Interface/AddOns/NampowerSettings`; the client then loads that folder as it would any installed addon.
 
 ## Configuration
 
 ### Configure with addon
-The companion addon [NampowerSettings](https://github.com/brues-code/NampowerSettings) makes it easy to check/change the settings in game.  It is bundled in every release zip.
+The companion addon NampowerSettings makes it easy to check/change the settings in game: right click its minimap icon.  It is built into nampower.dll and shows in the AddOns list, where you can disable it like any other addon.
+
+It can save the settings per character.  With that option on, it saves your current settings into `WTF/Account/YOUR_ACCOUNT/YOUR_REALM/YOUR_CHARACTER/SavedVariables/NampowerSettings.lua`, and every time the game loads, the settings in that file overwrite both the nampower defaults and the CVars saved in Config.wtf.  A change you make while it is on saves to that character's file as well as to Config.wtf.
+
+If you have SuperWoW, it can also show an icon for the most recently queued spell (off by default), which you can resize and place anywhere.
 
 ### Manual Configuration
 The following CVars control the behavior of the spell queuing system:

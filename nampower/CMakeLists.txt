@@ -60,9 +60,19 @@ set(SOURCE_FILES
         tooltip.hpp
         tooltip.cpp
         quest.cpp
+        embedded_addon.cpp
 )
 
 add_library(${DLL_NAME} SHARED ${SOURCE_FILES})
+
+# The NampowerSettings addon (embed/NampowerSettings) goes into the DLL as an RCDATA resource,
+# which embedded_addon.cpp serves to the client in place of any copy in Interface\AddOns.
+include("${CMAKE_SOURCE_DIR}/cmake/embed_addon.cmake")
+embed_addon(
+        TARGET ${DLL_NAME}
+        ADDON_DIR "${CMAKE_CURRENT_SOURCE_DIR}/embed/NampowerSettings"
+        RESOURCE_ID 101
+        OUT_DIR "${CMAKE_BINARY_DIR}/generated")
 
 # The version comes from the release tag CI builds (-DNAMPOWER_TAG=vX.Y.Z). Any other build reports 9999.99.99,
 # newer than every release, so addons that check GetNampowerVersion() for a feature accept it.

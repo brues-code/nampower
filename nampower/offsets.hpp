@@ -260,4 +260,15 @@ enum class Offsets : std::uint32_t {
     QuestLogEntryCount = 0x00BB7478,
     QuestDialogState = 0x00BE0818,
     QuestDialogCurrentQuestId = 0x00BE081C,
+
+    // the addon registry and file reads that embedded_addon.cpp serves the embedded NampowerSettings through
+    FileRead = 0x00648620,
+    FileExists = 0x00648A30,
+    ScanAddOns = 0x0051C760,
+    ParseAddOnToc = 0x0051C9B0,
+    SMemAlloc = 0x006462E0,
+    zlib_inflateInit2 = 0x00730D60,
+    zlib_inflate = 0x00730EA0,
+    zlib_inflateEnd = 0x00732320,
+    zlib_version = 0x008745F0,
 };
