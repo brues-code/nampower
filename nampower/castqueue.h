@@ -25,12 +25,6 @@ namespace Nampower {
             return size == 0;
         }
 
-        void clear() {
-            front = 0;
-            rear = -1;
-            size = 0;
-        }
-
         void pushFront(const CastSpellParams &params) {
             if (isFull()) {
                 // Shift all elements one position to the right
@@ -85,16 +79,6 @@ namespace Nampower {
             return &queue[front];
         }
 
-        CastSpellParams *findSpellIdWithMaxStartTime(uint32_t spellId, uint32_t maxStartTimeMs) {
-            for (int i = 0; i < size; i++) {
-                int index = (front + i) % maxSize;
-                if (queue[index].spellId == spellId && queue[index].castStartTimeMs < maxStartTimeMs) {
-                    return &queue[index];
-                }
-            }
-            return nullptr;
-        }
-
         CastSpellParams *findSpellId(uint32_t spellId) {
             for (int i = 0; i < size; i++) {
                 int index = (front + i) % maxSize;
@@ -103,24 +87,6 @@ namespace Nampower {
                 }
             }
             return nullptr;
-        }
-
-        bool removeSpellId(uint32_t spellId) {
-            for (int i = 0; i < size; i++) {
-                int index = (front + i) % maxSize;
-                if (queue[index].spellId == spellId) {
-                    // Shift all elements after this one forward
-                    for (int j = i; j < size - 1; j++) {
-                        int currentIndex = (front + j) % maxSize;
-                        int nextIndex = (front + j + 1) % maxSize;
-                        queue[currentIndex] = queue[nextIndex];
-                    }
-                    rear = (rear - 1 + maxSize) % maxSize;
-                    size--;
-                    return true;
-                }
-            }
-            return false;
         }
 
         CastSpellParams *findOldestWaitingForServerSpellId(uint32_t spellId) {
@@ -163,20 +129,5 @@ namespace Nampower {
             return nullptr;
         }
 
-        void logHistory() {
-            for (int i = 0; i < size; i++) {
-                int index = (front + i) % maxSize;
-                DEBUG_LOG("Cast history " << i << ": " << game::GetSpellName(queue[index].spellId) << " result "
-                                          << queue[index].castResult);
-            }
-        }
-
-        int getSize() const {
-            return size;
-        }
-
-        int getMaxSize() const {
-            return maxSize;
-        }
     };
 }

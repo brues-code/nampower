@@ -13,8 +13,6 @@ namespace Nampower {
 
     void CastQueuedNormalSpell();
 
-    void CastQueuedSpells();
-
     void ReplayCast(const CastSpellParams &params);
 
     void TriggerSpellQueuedEvent(QueueEvents queueEventCode, uint32_t spellId);

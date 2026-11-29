@@ -294,7 +294,6 @@ namespace Nampower {
                     << " not queuing retry due to retryServerRejectedSpells=false");
                 return;
             }
-            gLastErrorTimeMs = currentTime;
 
             uint64_t lastCastId = 0;
 
@@ -1089,10 +1088,6 @@ namespace Nampower {
 
         if (casterGuid == game::ClntObjMgrGetActivePlayerGuid()) {
             event = CustomEvent::SPELL_DAMAGE_EVENT_SELF;
-
-            if (gCastData.channeling && gCastData.channelSpellId == spellId) {
-                gCastData.channelNumTicks++;
-            }
         }
 
         if (!CustomEventHasListeners(event)) {

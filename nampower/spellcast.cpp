@@ -22,7 +22,6 @@ namespace Nampower {
     bool __fastcall Spell_C_CastSpellHook(uint32_t *casterUnit, uint32_t spellId, game::CGItem_C *item,
                                           std::uint64_t guid);
 
-    auto const APPLY_BUFFER_TO_GCD = false; // gcd issue seems fixed for now
     void SetReleaseAction(uint32_t input) {
         uint32_t activeControl = *reinterpret_cast<uint32_t *>(Offsets::CGInputControlGetActive);
 
@@ -182,17 +181,13 @@ namespace Nampower {
                 gcdTime = 1500; // items with spells on gcd will return their item gcd, make sure not to use that
             }
 
-            if (!APPLY_BUFFER_TO_GCD) {
-                if (castTime < gcdTime - 50) {
-                    bufferMs = 0; // no longer need to buffer spells with cast time 50ms < gcd
-                } else if (castTime < gcdTime) {
-                    auto const diff = gcdTime - castTime;
-                    if (bufferMs > diff) {
-                        bufferMs -= diff; // subtract the difference from the buffer
-                    } else {
-                        bufferMs = 0; // if the buffer is less than the difference, set it to 0
-                    }
-                }
+            // the GCD itself is not buffered: a cast shorter than it needs only the part of the buffer that
+            // outlasts the GCD
+            if (castTime < gcdTime - 50) {
+                bufferMs = 0;
+            } else if (castTime < gcdTime) {
+                auto const diff = gcdTime - castTime;
+                bufferMs = bufferMs > diff ? bufferMs - diff : 0;
             }
 
             gCastData.gcdEndMs = currentTime + gcdTime + bufferMs;
@@ -220,7 +215,6 @@ namespace Nampower {
 
         gCastData.castEndMs = castTime ? currentTime + castTime + bufferMs : 0;
         gCastData.castSpellId = castTime ? spell->Id : 0;
-        gCastData.bufferMs = bufferMs;
 
         // check if we can lower buffers
         if (currentTime - gLastBufferDecreaseTimeMs > BUFFER_DECREASE_FREQUENCY) {
@@ -296,14 +290,6 @@ namespace Nampower {
                 gCastData.targetingSpellQueued = false;
                 gCastData.targetingSpellId = 0;
                 gCastData.numRetries = 0;
-        }
-    }
-
-    void CastQueuedSpells() {
-        if (gCastData.nonGcdSpellQueued) {
-            CastQueuedNonGcdSpell();
-        } else {
-            CastQueuedNormalSpell();
         }
     }
 
@@ -869,7 +855,7 @@ namespace Nampower {
         // simulate a cancel to clear the cast bar but only when there should be a cast time
         // mining/herbing have cast time but aren't on Gcd, don't cancel them
         if (!ret && gLastCastData.castTimeMs > 0 && gLastCastData.wasOnGcd && !gCastData.ignoreCancelDueToCooldown) {
-            auto inTargetingMode = *reinterpret_cast<int *>(Offsets::SpellNeedTargets);
+            auto inTargetingMode = *reinterpret_cast<int *>(Offsets::SpellNeedsTargets);
             auto spellIsOnCooldown = IsSpellOnCooldown(spellId);
             if (inTargetingMode == 0 &&
                 !gCastData.pendingOnSwingCast &&
@@ -877,12 +863,8 @@ namespace Nampower {
                 DEBUG_LOG("Canceling spell cast due to previous spell having cast time of "
                     << gLastCastData.castTimeMs);
 
-                gCastData.cancellingSpell = true;
-
                 auto const cancelSpell = reinterpret_cast<CancelSpellT>(Offsets::CancelSpell);
                 cancelSpell(false, false, game::SPELL_FAILED_ERROR);
-
-                gCastData.cancellingSpell = false;
 
                 clearCastingSpell();
 

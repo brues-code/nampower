@@ -97,10 +97,6 @@ namespace Nampower {
     extern std::array<CachedTrinketData, MAX_EQUIPPED_SLOTS> equippedTrinketDataCache;
 
     void ClearItemCaches();
-    void ExportAllItems();
-    void StartItemExport();
-    bool LoadItem(uint32_t itemId);  // Returns true if item needs async load (caller should wait)
-    bool ProcessItemExport();  // Process one item export per frame, returns true if still exporting
     game::ItemStats_C* GetItemStats(uint32_t itemId);
     uint32_t GetItemIdFromCache(const char *itemName);
     void CacheItemNameToId(const char *itemName, uint32_t itemId);

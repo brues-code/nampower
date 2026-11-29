@@ -79,19 +79,6 @@ namespace Nampower {
         Reset();
     }
 
-    int CDataStore::FetchWrite(unsigned int pos, unsigned int bytes) {
-        if (pos >= m_base) {
-            m_alloc += m_base;
-            bytes += pos;
-            if (bytes <= m_alloc)
-                return 1;
-        }
-        if (!InternalFetchWrite(pos, bytes, m_buffer, m_base, m_alloc)) {
-            return 0;
-        }
-        return 1;
-    }
-
     void CDataStore::Initialize() {
         if ((int) m_alloc != -1) {
             InternalInitialize(m_buffer, m_base, m_alloc);
@@ -135,102 +122,5 @@ namespace Nampower {
         val = guid;
     }
 
-    void CDataStore::PutPackedGuid(uint64_t guid) {
-        uint8_t mask = 0;  // Bitmap mask to indicate which bytes are non-zero
-        uint8_t bytes[8];  // Array to store non-zero bytes from the GUID
-
-        // Iterate over each byte of the GUID
-        for (uint8_t i = 0; i < 8; ++i) {
-            uint8_t byte = (guid >> (i * 8)) & 0xFF;  // Extract each byte from the GUID
-
-            if (byte != 0) {
-                mask |= (1 << i);  // Set the corresponding bit in the mask if the byte is non-zero
-                bytes[i] = byte;    // Store the non-zero byte
-            }
-        }
-
-        // Write the mask byte first
-        Put(mask);
-
-        // Write the non-zero bytes based on the mask
-        for (uint8_t i = 0; i < 8; ++i) {
-            if (mask & (1 << i)) {
-                Put(bytes[i]);  // Only write bytes that are non-zero according to the mask
-            }
-        }
-    }
-
-
-    class CDataStore &CDataStore::PutString(char const *pStr) {
-        if (pStr) {
-            PutArray((unsigned char const *) pStr, (unsigned int) strlen(pStr) + 1);
-        }
-        return *this;
-    }
-
-    class CDataStore &CDataStore::GetString(char *pString, unsigned int maxChars) {
-        unsigned int begin = 0;
-        unsigned int read = 0;
-        unsigned int end = 0;
-
-        if (pString == 0) {
-            return *this;
-        }
-
-        if ((maxChars == 0) || (m_read > m_size)) {
-            *pString = 0;
-            return *this;
-        }
-
-        while (true) {
-            begin = m_read;
-            if (m_read + 1 > m_size) {
-                m_read = m_size + 1;
-                *pString = 0;
-                return *this;
-            }
-            if ((begin < m_base) || (m_read + 1 > m_alloc + m_base)) {
-                if (!AssertFetchRead(m_read, 1)) {
-                    m_read = m_size + 1;
-                    *pString = 0;
-
-                    return *this;
-                }
-            }
-            end = m_alloc + m_base;
-
-            if (end > m_size)
-                end = m_size;
-
-            end -= m_read;
-
-            if (end < maxChars - read)
-                end = maxChars - read;
-
-            unsigned char *data = m_buffer - m_base + read;
-            int pos = 0;
-
-            if (end != 0) {
-                do {
-                    char cl = data[pos++];
-                    pString[++read - 1] = cl;
-                    if (cl == 0) break;
-                    end--;
-                } while (end != 0);
-            }
-            m_read += pos;
-
-            if (end != 0) {
-                if (m_read > m_size)
-                    *pString = 0;
-                return *this;
-            }
-            if (read >= maxChars) {
-                m_read = m_size + 1;
-                *pString = 0;
-                return *this;
-            }
-        }
-    }
 
 }

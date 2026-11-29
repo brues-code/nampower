@@ -19,25 +19,11 @@ namespace Nampower {
         return durationMs > 0 ? static_cast<uint32_t>(durationMs) : 0;
     }
 
+    // The first entry of the player's spell history list, or nullptr when it is empty. SpellHistory::GetCooldown
+    // (0x6E13E0) reads the head at +8 and takes a null or low-bit-tagged pointer as the end of the list.
     game::SpellHistoryEntry *GetSpellHistoryHead() {
-        auto const spellHistoryAddr = static_cast<uintptr_t>(Offsets::SpellHistories);
-
-        // Try treating the offset as the object itself first.
-        auto head = *reinterpret_cast<game::SpellHistoryEntry **>(spellHistoryAddr + 8);
-
-        if (!head) {
-            // Some clients store a pointer at the address instead of the object.
-            auto const maybePtr = *reinterpret_cast<uintptr_t *>(spellHistoryAddr);
-            if (maybePtr) {
-                head = *reinterpret_cast<game::SpellHistoryEntry **>(maybePtr + 8);
-            }
-        }
-
-        if (reinterpret_cast<uintptr_t>(head) & 0x1) {
-            return nullptr;
-        }
-
-        return head;
+        auto const head = *reinterpret_cast<uintptr_t *>(static_cast<uintptr_t>(Offsets::SpellHistories) + 8);
+        return (head & 0x1) ? nullptr : reinterpret_cast<game::SpellHistoryEntry *>(head);
     }
 
     CooldownDetail GetCooldownFromSpellHistory(uint32_t spellId, uint32_t itemId, uint32_t itemCategoryOverride) {
@@ -282,22 +268,12 @@ namespace Nampower {
     }
 
     uint32_t __fastcall Script_GetItemIdCooldown(uintptr_t *luaState) {
-        auto param1IsString = lua_isstring(luaState, 1);
-        auto param1IsNumber = lua_isnumber(luaState, 1);
-
-        if (!param1IsString && !param1IsNumber) {
-            lua_error(luaState, "Usage: GetItemCooldown(itemId) or GetItemCooldown(itemName)");
+        if (!lua_isnumber(luaState, 1)) {
+            lua_error(luaState, "Usage: GetItemIdCooldown(itemId)");
             return 0;
         }
 
-        uint32_t itemId = 0;
-
-        if (param1IsNumber) {
-            itemId = static_cast<uint32_t>(lua_tonumber(luaState, 1));
-        } else {
-            lua_error(luaState, "Item name lookup not yet implemented");
-            return 0;
-        }
+        auto const itemId = static_cast<uint32_t>(lua_tonumber(luaState, 1));
 
         // Item cooldowns rely on the associated spell entries being in the history with the item id set.
         auto const cooldown = GetItemCooldownDetail(itemId);

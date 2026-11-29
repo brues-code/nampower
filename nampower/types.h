@@ -131,7 +131,6 @@ struct CastData {
     uint32_t gcdEndMs;
     uint32_t attemptedCastTimeMs; // this ignoring on swing spells as they are independent
 
-    uint32_t bufferMs;
 
     uint32_t castSpellId; // spell id for the active cast (when castEndMs is active)
 
@@ -153,7 +152,6 @@ struct CastData {
     bool castingQueuedSpell;
     uint32_t numRetries;
 
-    bool cancellingSpell;
     bool ignoreCancelDueToCooldown;
 
     bool channeling;
@@ -161,7 +159,6 @@ struct CastData {
     uint32_t channelStartMs;
     uint32_t channelEndMs;
     uint32_t channelTickTimeMs;
-    uint32_t channelNumTicks;
     uint32_t channelSpellId;
     uint32_t channelDuration;
 };

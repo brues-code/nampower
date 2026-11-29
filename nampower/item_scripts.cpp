@@ -1165,7 +1165,7 @@ namespace Nampower {
 
             // Call the DBCache<>::GetRecord function
             auto getRecord = reinterpret_cast<uintptr_t *(__thiscall *)(void *, uint32_t, int **, int *, int *, char)>(
-                    Offsets::DBCacheGetRecord
+                    Offsets::DBCache_ItemCacheDBGetRow
             );
             uintptr_t *itemObject = getRecord(itemDbCache, itemId, param2, param3, param4, param5);
             if (itemObject == nullptr) {
@@ -1341,11 +1341,6 @@ namespace Nampower {
     }
 
     // won't do anything unless you uncomment line in process queues
-    uint32_t __fastcall Script_StartItemExport(uintptr_t *luaState) {
-        StartItemExport();
-        return 0;
-    }
-
     uint32_t __fastcall Script_GetAmmo(uintptr_t *luaState) {
         auto playerGuid = game::ClntObjMgrGetActivePlayerGuid();
         auto playerUnit = game::GetObjectPtr(playerGuid);
@@ -1412,7 +1407,6 @@ namespace Nampower {
     const LuaFunctionRegistration kLuaFunctions[] = {
         {"GetItemLevel", &Script_GetItemLevel},
         {"GetItemStats", &Script_GetItemStats},
-        {"StartItemExport", &Script_StartItemExport},
         {"GetItemStatsField", &Script_GetItemStatsField},
         {"FindPlayerItemSlot", &Script_FindPlayerItemSlot},
         {"GetEquippedItems", &Script_GetEquippedItems},

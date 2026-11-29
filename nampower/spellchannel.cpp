@@ -123,8 +123,6 @@ namespace Nampower {
                     gCastData.channelTickTimeMs = duration;
                 }
 
-                gCastData.channelNumTicks = 0;
-
                 gLastCastData.channelStartTimeMs = currentTimeMs;
             } else {
                 DEBUG_LOG("Ignoring/resetting channeling for " << game::GetSpellName(spellId));

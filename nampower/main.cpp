@@ -61,7 +61,6 @@ namespace Nampower {
     FramescriptSetEventCountT Framescript_SetEventCountOriginal = nullptr;
     WowSysMessageOutputInitializeT SysMsgInitializeOriginal = nullptr;
 
-    uint32_t gLastErrorTimeMs;
     uint32_t gLastBufferIncreaseTimeMs;
     uint32_t gLastBufferDecreaseTimeMs;
 
@@ -112,26 +111,10 @@ namespace Nampower {
         auto function = (LuaCallT) Offsets::lua_call;
         function(code, "Unused");
     }
-    void SetTarget(uint64_t target) {
-        auto setTargetFn = reinterpret_cast<TargetUnitT>(Offsets::ScriptTargetUnit);
-        setTargetFn(&target);
-    }
 
     void SetSelectionTarget(uint64_t target) {
         auto dataStore = CDataStore();
         uint32_t opcode = 317; // CMSG_SET_SELECTION
-        dataStore.Put(opcode);
-        dataStore.Put(target);
-
-        dataStore.Finalize();
-
-        auto const clientServicesSend = reinterpret_cast<ClientServices_SendT>(Offsets::ClientServices_Send);
-        clientServicesSend(&dataStore);
-    }
-
-    void SetAttackTarget(uint64_t target) {
-        auto dataStore = CDataStore();
-        uint32_t opcode = 0x141; // CMSG_ATTACKSWING
         dataStore.Put(opcode);
         dataStore.Put(target);
 
@@ -249,7 +232,6 @@ namespace Nampower {
         gCastData.channelSpellId = 0;
 
         gCastData.channelTickTimeMs = 0;
-        gCastData.channelNumTicks = 0;
     }
 
     void ResetCastFlags() {

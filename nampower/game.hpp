@@ -68,43 +68,6 @@ namespace game {
         ITEM_CLASS_JUNK = 15
     };
 
-    enum ItemSubclassWeapon {
-        ITEM_SUBCLASS_WEAPON_AXE = 0,
-        ITEM_SUBCLASS_WEAPON_AXE2 = 1,
-        ITEM_SUBCLASS_WEAPON_BOW = 2,
-        ITEM_SUBCLASS_WEAPON_GUN = 3,
-        ITEM_SUBCLASS_WEAPON_MACE = 4,
-        ITEM_SUBCLASS_WEAPON_MACE2 = 5,
-        ITEM_SUBCLASS_WEAPON_POLEARM = 6,
-        ITEM_SUBCLASS_WEAPON_SWORD = 7,
-        ITEM_SUBCLASS_WEAPON_SWORD2 = 8,
-        ITEM_SUBCLASS_WEAPON_obsolete = 9,
-        ITEM_SUBCLASS_WEAPON_STAFF = 10,
-        ITEM_SUBCLASS_WEAPON_EXOTIC = 11,
-        ITEM_SUBCLASS_WEAPON_EXOTIC2 = 12,
-        ITEM_SUBCLASS_WEAPON_FIST = 13,
-        ITEM_SUBCLASS_WEAPON_MISC = 14,
-        ITEM_SUBCLASS_WEAPON_DAGGER = 15,
-        ITEM_SUBCLASS_WEAPON_THROWN = 16,
-        ITEM_SUBCLASS_WEAPON_SPEAR = 17,
-        ITEM_SUBCLASS_WEAPON_CROSSBOW = 18,
-        ITEM_SUBCLASS_WEAPON_WAND = 19,
-        ITEM_SUBCLASS_WEAPON_FISHING_POLE = 20
-    };
-
-    enum ItemSubclassArmor {
-        ITEM_SUBCLASS_ARMOR_MISC = 0,
-        ITEM_SUBCLASS_ARMOR_CLOTH = 1,
-        ITEM_SUBCLASS_ARMOR_LEATHER = 2,
-        ITEM_SUBCLASS_ARMOR_MAIL = 3,
-        ITEM_SUBCLASS_ARMOR_PLATE = 4,
-        ITEM_SUBCLASS_ARMOR_BUCKLER = 5,
-        ITEM_SUBCLASS_ARMOR_SHIELD = 6,
-        ITEM_SUBCLASS_ARMOR_LIBRAM = 7,
-        ITEM_SUBCLASS_ARMOR_IDOL = 8,
-        ITEM_SUBCLASS_ARMOR_TOTEM = 9
-    };
-
     enum InventoryType {
         INVTYPE_NON_EQUIP = 0,
         INVTYPE_HEAD = 1,
@@ -271,20 +234,6 @@ namespace game {
         uint32_t field_unknown1;
         uint32_t field_unknown2;
         uint32_t field_unknown3;
-    };
-
-    struct CGBuffDesc {
-        uint32_t m_auraIndex;
-        uint32_t m_auraSpell;
-        uint32_t m_auraFlags;
-        uint32_t m_untilCancelled;
-    };
-
-    struct CSpriteClickEvent {
-        unsigned __int64 objectGUID;
-        unsigned int button;
-        unsigned int time;
-        unsigned __int64 *pos;
     };
 
     struct C3Vector {
@@ -816,18 +765,6 @@ namespace game {
         HITINFO_SWINGNOHITSOUND = 0x80000
     };
 
-    enum VictimState {
-        VICTIMSTATE_UNAFFECTED = 0, // seen in relation with HITINFO_MISS
-        VICTIMSTATE_NORMAL = 1,
-        VICTIMSTATE_DODGE = 2,
-        VICTIMSTATE_PARRY = 3,
-        VICTIMSTATE_INTERRUPT = 4,
-        VICTIMSTATE_BLOCKS = 5,
-        VICTIMSTATE_EVADES = 6,
-        VICTIMSTATE_IS_IMMUNE = 7,
-        VICTIMSTATE_DEFLECTS = 8
-    };
-
     enum SpellAttributes {
         SPELL_ATTR_UNK0 = 0x1,
         SPELL_ATTR_RANGED = 0x2,
@@ -984,40 +921,7 @@ namespace game {
         SPELL_ATTR_EX3_NOT_ON_AOE_IMMUNE = 0x80000000 // 31
     };
 
-    enum SpellAttributesEx4 {
-        SPELL_ATTR_EX4_IGNORE_RESISTANCES = 0x00000001,
-        // 0 From TC 3.3.5, but not present in 1.12 native DBCs. Add it with spell_mod to prevent a spell from being resisted.
-        SPELL_ATTR_EX4_CLASS_TRIGGER_ONLY_ON_TARGET = 0x00000002, // 1
-        SPELL_ATTR_EX4_AURA_EXPIRES_OFFLINE = 0x00000004, // 2 Aura continues to expire while player is offline
-        SPELL_ATTR_EX4_NO_HELPFUL_THREAT = 0x00000008, // 3
-        SPELL_ATTR_EX4_NO_HARMFUL_THREAT = 0x00000010, // 4
-        SPELL_ATTR_EX4_ALLOW_CLIENT_TARGETING = 0x00000020, // 5 NYI
-        SPELL_ATTR_EX4_CANNOT_BE_STOLEN = 0x00000040, // 6 Unused
-        SPELL_ATTR_EX4_CAN_CAST_WHILE_CASTING = 0x00000080, // 7 NYI (does not seem to work client side either)
-        SPELL_ATTR_EX4_IGNORE_DAMAGE_TAKEN_MODIFIERS = 0x00000100, // 8
-        SPELL_ATTR_EX4_COMBAT_FEEDBACK_WHEN_USABLE = 0x00000200,
-        // 9 Initially disabled / Trigger activate from event (Execute, Riposte, Deep Freeze...)
-    };
-
     // Custom flags assigned in the db
-    enum SpellAttributesCustom {
-        SPELL_CUSTOM_NONE = 0x000,
-        SPELL_CUSTOM_ALLOW_STACK_BETWEEN_CASTER = 0x001,
-        // For example 'Siphon Soul' must be able to stack between the warlocks on a mob
-        SPELL_CUSTOM_NEGATIVE = 0x002,
-        SPELL_CUSTOM_POSITIVE = 0x004,
-        SPELL_CUSTOM_CHAN_NO_DIST_LIMIT = 0x008,
-        SPELL_CUSTOM_FIXED_DAMAGE = 0x010, // Not affected by damage/healing done bonus
-        SPELL_CUSTOM_IGNORE_ARMOR = 0x020,
-        SPELL_CUSTOM_BEHIND_TARGET = 0x040, // For spells that require the caster to be behind the target
-        SPELL_CUSTOM_FACE_TARGET = 0x080, // For spells that require the target to be in front of the caster
-        SPELL_CUSTOM_SINGLE_TARGET_AURA = 0x100, // Aura applied by spell can only be on 1 target at a time
-        SPELL_CUSTOM_AURA_APPLY_BREAKS_STEALTH = 0x200, // Stealth is removed when this aura is applied
-        SPELL_CUSTOM_NOT_REMOVED_ON_EVADE = 0x400, // Aura persists after creature evades
-        SPELL_CUSTOM_SEND_CHANNEL_VISUAL = 0x800, // Will periodically send the channeling spell visual kit
-        SPELL_CUSTOM_SEPARATE_AURA_PER_CASTER = 0x1000,
-        // Each caster has his own aura slot, instead of replacing others
-    };
 
     enum ItemSpelltriggerType
     {
@@ -1118,41 +1022,6 @@ namespace game {
         SPELL_MISS_REFLECT = 11
     };
 
-    enum SpellHitType {
-        SPELL_HIT_TYPE_CRIT_DEBUG = 0x01,
-        SPELL_HIT_TYPE_CRIT = 0x02,
-        SPELL_HIT_TYPE_HIT_DEBUG = 0x04,
-        SPELL_HIT_TYPE_SPLIT = 0x08,
-        SPELL_HIT_TYPE_VICTIM_IS_ATTACKER = 0x10,
-        SPELL_HIT_TYPE_ATTACK_TABLE_DEBUG = 0x20
-    };
-
-    enum SpellDmgClass {
-        SPELL_DAMAGE_CLASS_NONE = 0,
-        SPELL_DAMAGE_CLASS_MAGIC = 1,
-        SPELL_DAMAGE_CLASS_MELEE = 2,
-        SPELL_DAMAGE_CLASS_RANGED = 3
-    };
-
-    enum SpellPreventionType {
-        SPELL_PREVENTION_TYPE_NONE = 0,
-        SPELL_PREVENTION_TYPE_SILENCE = 1,
-        SPELL_PREVENTION_TYPE_PACIFY = 2
-    };
-
-    enum SpellCastFlags {
-        CAST_FLAG_NONE = 0x00000000,
-        CAST_FLAG_HIDDEN_COMBATLOG = 0x00000001, // hide in combat log?
-        CAST_FLAG_UNKNOWN2 = 0x00000002,
-        CAST_FLAG_UNKNOWN3 = 0x00000004,
-        CAST_FLAG_UNKNOWN4 = 0x00000008,
-        CAST_FLAG_UNKNOWN5 = 0x00000010,
-        CAST_FLAG_AMMO = 0x00000020, // Projectiles visual
-        CAST_FLAG_UNKNOWN7 = 0x00000040, // !0x41 mask used to call CGTradeSkillInfo::DoRecast
-        CAST_FLAG_UNKNOWN8 = 0x00000080,
-        CAST_FLAG_UNKNOWN9 = 0x00000100,
-    };
-
     // SpellEntry::Targets
     enum SpellCastTargetFlags {
         TARGET_FLAG_SELF = 0x00000000,
@@ -1177,15 +1046,6 @@ namespace game {
 
     constexpr uint32_t UnitActionButtonAction(uint32_t x) { return x & 0x00FFFFFFu; }
     constexpr uint32_t UnitActionButtonType(uint32_t x) { return (x & 0xFF000000u) >> 24; }
-
-    enum ActiveStates : uint8_t {
-        ACT_DECIDE = 0x00, // custom
-        ACT_PASSIVE = 0x01, // 0x01 - passive
-        ACT_REACTION = 0x06, // 0x02 | 0x04
-        ACT_COMMAND = 0x07, // 0x01 | 0x02 | 0x04
-        ACT_DISABLED = 0x81, // 0x80 - castable
-        ACT_ENABLED = 0xC1, // 0x40 | 0x80 - auto cast + castable
-    };
 
     enum Events : std::uint32_t {
         UNIT_PET = 0u,
@@ -1763,21 +1623,6 @@ namespace game {
     };
 
 
-    enum OBJECT_TYPE_ID : __int32 {
-        ID_OBJECT = 0x0,
-        ID_ITEM = 0x1,
-        ID_CONTAINER = 0x2,
-        ID_UNIT = 0x3,
-        ID_PLAYER = 0x4,
-        ID_GAMEOBJECT = 0x5,
-        ID_DYNAMICOBJECT = 0x6,
-        ID_CORPSE = 0x7,
-        NUM_CLIENT_OBJECT_TYPES = 0x8,
-        ID_AIGROUP = 0x8,
-        ID_AREATRIGGER = 0x9,
-        NUM_OBJECT_TYPES = 0xA,
-    };
-
     class CDuration {
     public:
         char m_DurationIndex; //0x0000
@@ -1788,14 +1633,6 @@ namespace game {
         __int32 GetDuration() {
             return ((m_Duration / 1000) / 60);
         }
-    }; //Size=0x0010
-
-    class CSpellCastingTime {
-    public:
-        __int32 m_CastingTimeIndex; //0x0000
-        __int32 m_CastTime; //0x0004
-        char m_0x0008[4]; //0x0008
-        __int32 m_CastTime2; //0x000C
     }; //Size=0x0010
 
     enum MovementFlags : uint32_t {
@@ -1873,24 +1710,6 @@ namespace game {
         UNIT_FLAG_UNK_29 = 0x20000000, // used in Feing Death spell
     };
 
-    constexpr uint32_t OBJECT_END = 6; // ObjectFields: guid(2) + type + entry + scaleX + padding
-
-    enum ECorpseFields {
-        CORPSE_FIELD_OWNER = OBJECT_END + 0x00,
-        CORPSE_FIELD_FACING = OBJECT_END + 0x02,
-        CORPSE_FIELD_POS_X = OBJECT_END + 0x03,
-        CORPSE_FIELD_POS_Y = OBJECT_END + 0x04,
-        CORPSE_FIELD_POS_Z = OBJECT_END + 0x05,
-        CORPSE_FIELD_DISPLAY_ID = OBJECT_END + 0x06,
-        CORPSE_FIELD_ITEM = OBJECT_END + 0x07, // 19
-        CORPSE_FIELD_BYTES_1 = OBJECT_END + 0x1A,
-        CORPSE_FIELD_BYTES_2 = OBJECT_END + 0x1B,
-        CORPSE_FIELD_GUILD = OBJECT_END + 0x1C,
-        CORPSE_FIELD_FLAGS = OBJECT_END + 0x1D,
-        CORPSE_FIELD_DYNAMIC_FLAGS = OBJECT_END + 0x1E,
-        CORPSE_FIELD_PAD = OBJECT_END + 0x1F,
-        CORPSE_END = OBJECT_END + 0x20,
-    };
 
     typedef struct CorpseFields {
         uint64_t owner; // Size:2
@@ -2071,12 +1890,6 @@ namespace game {
     // The spell whose precast visual the unit shows (+0xC8C), 0 for none. The client sets it when it plays a
     // precast visual (0x60D020) and clears it when that spell ends (0x60D040).
     uint32_t UnitGetPrecastSpellId(uintptr_t *unit);
-
-    char *UnitGetName(uintptr_t *unit);
-
-    bool UnitCanAttackUnit(uintptr_t *unit1, uintptr_t *unit2);
-
-    bool PlayerCanAttackUnit(uintptr_t *unit);
 
     uint64_t UnitGetTargetGuid(uintptr_t *unit);
 
