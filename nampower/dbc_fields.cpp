@@ -37,7 +37,7 @@ namespace Nampower {
         {"containerSlots", offsetof(game::ItemStats_C, m_containerSlots), FieldType::INT32},
         {"delay", offsetof(game::ItemStats_C, m_delay), FieldType::INT32},
         {"ammoType", offsetof(game::ItemStats_C, m_ammoType), FieldType::INT32},
-        {"rangedModRange", offsetof(game::ItemStats_C, m_rangedModRange), FieldType::INT32},
+        {"rangedModRange", offsetof(game::ItemStats_C, m_rangedModRange), FieldType::FLOAT},
         {"bonding", offsetof(game::ItemStats_C, m_bonding), FieldType::INT32},
         {"pageText", offsetof(game::ItemStats_C, m_pageText), FieldType::INT32},
         {"languageID", offsetof(game::ItemStats_C, m_languageID), FieldType::INT32},
@@ -52,7 +52,6 @@ namespace Nampower {
         {"maxDurability", offsetof(game::ItemStats_C, m_maxDurability), FieldType::INT32},
         {"area", offsetof(game::ItemStats_C, m_area), FieldType::INT32},
         {"map", offsetof(game::ItemStats_C, m_map), FieldType::INT32},
-        {"duration", offsetof(game::ItemStats_C, m_duration), FieldType::INT32},
         {"bagFamily", offsetof(game::ItemStats_C, m_bagFamily), FieldType::INT32},
     };
 

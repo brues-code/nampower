@@ -17,22 +17,8 @@ namespace Nampower {
     UnitCombatLogUnitDeadT UnitCombatLogUnitDeadOriginal = nullptr;
     CGBuffBar_UpdateDurationT CGBuffBar_UpdateDurationOriginal = nullptr;
 
-    uint32_t gAuraExpirationTime[MAX_AURA_SLOTS] = {};
-
-    static bool IsTrackingAura(const game::SpellRec *spellRec) {
-        if (!spellRec) {
-            return false;
-        }
-
-        for (uint32_t auraName: spellRec->EffectApplyAuraName) {
-            if (auraName == game::SPELL_AURA_TRACK_CREATURES ||
-                auraName == game::SPELL_AURA_TRACK_RESOURCES ||
-                auraName == game::SPELL_AURA_TRACK_STEALTHED) {
-                return true;
-            }
-        }
-
-        return false;
+    uint32_t *AuraExpiryTimes() {
+        return reinterpret_cast<uint32_t *>(Offsets::AuraExpiryTimes);
     }
 
     bool IsAuraHiddenForLua(uint32_t spellId) {
@@ -40,24 +26,11 @@ namespace Nampower {
             return true;
         }
 
+        // UnitBuff and UnitDebuff skip a spell with no row, and one the client's display test refuses: the hidden
+        // attributes, a tracking aura, or an aura vision the player lacks
         auto const *spellRec = game::GetSpellInfo(spellId);
-        if (!spellRec) {
-            return false;
-        }
-
-        if ((spellRec->Attributes & game::SPELL_ATTR_HIDDEN_CLIENTSIDE) != 0) {
-            return true;
-        }
-
-        if ((spellRec->AttributesEx & game::SPELL_ATTR_EX_NO_AURA_ICON) != 0) {
-            return true;
-        }
-
-        if (IsTrackingAura(spellRec)) {
-            return true;
-        }
-
-        return false;
+        auto const isAuraDisplayable = reinterpret_cast<IsAuraDisplayableT>(Offsets::IsAuraDisplayable);
+        return !spellRec || !isAuraDisplayable(spellRec);
     }
 
     static bool IsAuraVisibleInPackedFlags(const game::UnitFields *unitFields, uint32_t slot) {
@@ -197,18 +170,22 @@ namespace Nampower {
                                           uint8_t stackCount) {
         auto const onAuraStacksChanged = CGUnit_C_OnAuraStacksChangedOriginal;
 
-        // Get spell ID from the aura slot
-        auto *unitFields = game::GetUnitFields(unit);
-        auto auras = unitFields->aura;
-        uint32_t spellId = auras[slot];
-
-        // Check if stacks increased or decreased (auraApplications is 0-indexed, convert to 1-indexed)
-        uint8_t currentStacks = unitFields->auraApplications[slot];
-
         // Call the original function
         onAuraStacksChanged(unit, dummy_edx, slot, stackCount);
 
-        bool wasAdded = stackCount < currentStacks;
+        // The fields hold the new values by now; stackCount is the old count
+        auto *unitFields = game::GetUnitFields(unit);
+        if (!unitFields) {
+            return;
+        }
+        uint32_t spellId = unitFields->aura[slot];
+
+        // the count falls to 0 when the aura goes, which its removal event already reports
+        if (spellId == 0) {
+            return;
+        }
+
+        bool wasAdded = stackCount < unitFields->auraApplications[slot];
 
         TriggerAuraEvent(unit, slot, spellId, wasAdded, 2);
     }
@@ -219,11 +196,9 @@ namespace Nampower {
         // Call the original function
         updateDuration(auraSlot, durationMs);
 
-        // Store expiration time indexed by aura slot
+        // the original stored the expiry for a slot below 48
         if (auraSlot < MAX_AURA_SLOTS) {
-            auto now = GetTime();
-            uint32_t expirationTime = durationMs > 0 ? now + durationMs : 0;
-            gAuraExpirationTime[auraSlot] = expirationTime;
+            uint32_t expirationTime = durationMs > 0 ? AuraExpiryTimes()[auraSlot] : 0;
 
             bool isBuff = auraSlot < 32;
             CustomEvent eventToTrigger = isBuff ? CustomEvent::BUFF_UPDATE_DURATION_SELF : CustomEvent::DEBUFF_UPDATE_DURATION_SELF;

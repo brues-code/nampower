@@ -31,6 +31,7 @@ namespace Nampower {
 
     // Lua 5.0 constants
     constexpr int LUA_REFNIL = -2;
+    constexpr int LUA_TNIL = 0;
     constexpr int LUA_TSTRING = 4;
     constexpr int LUA_TTABLE = 5;
 

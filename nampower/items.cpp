@@ -186,10 +186,27 @@ namespace Nampower {
         });
     }
 
+    std::string GetItemIconPath(uint32_t displayId) {
+        using ClientDBStringLookupT = const char *(__fastcall *)(uint32_t index);
+        using GetInventoryArtT = const char *(__fastcall *)(uint32_t displayId);
+        constexpr uint32_t kIconDirectoryString = 3;
+
+        auto const directory = reinterpret_cast<ClientDBStringLookupT>(Offsets::ClientDBStringLookup)(
+            kIconDirectoryString);
+        auto const iconName = reinterpret_cast<GetInventoryArtT>(Offsets::CGItem_C_GetInventoryArt)(displayId);
+
+        std::string path = directory ? directory : "";
+        if (!path.empty()) {
+            path += '\\';
+        }
+        path += iconName ? iconName : "";
+        return path;
+    }
+
     // Callback function for DBCache
     void __fastcall ItemStatsCallback(uint32_t itemId, const uint64_t *ownerGuid, void *userData, bool resultFlag) {
         if (resultFlag) {
-            uint64_t guid;
+            uint64_t guid = 0;
             auto itemStats = getRow(itemCache, itemId, &guid, &ItemStatsCallback, nullptr, false);
             if (itemStats) {
                 itemStatsCache[itemId] = reinterpret_cast<game::ItemStats_C *>(itemStats);
@@ -205,7 +222,8 @@ namespace Nampower {
             return it->second;
         }
 
-        uint64_t guid;
+        // the owner a miss puts in the item query; the client's own callers send 0 (CGItem_C::Use 0x5D8D47)
+        uint64_t guid = 0;
         auto const itemStats = reinterpret_cast<game::ItemStats_C *>(
             getRow(itemCache, itemId, &guid, &ItemStatsCallback, nullptr, true));
         if (itemStats) {

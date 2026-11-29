@@ -55,11 +55,10 @@ namespace Nampower {
 
         uint32_t displayInfoId = static_cast<uint32_t>(lua_tonumber(luaState, 1));
 
-        auto const getInventoryArt = reinterpret_cast<GetInventoryArtT>(Offsets::CGItem_C_GetInventoryArt);
-        char *texturePath = getInventoryArt(displayInfoId);
+        auto const texturePath = GetItemIconPath(displayInfoId);
 
-        if (texturePath && texturePath[0] != '\0' && !strstr(texturePath, "QuestionMark")) {
-            lua_pushstring(luaState, texturePath);
+        if (!strstr(texturePath.c_str(), "QuestionMark")) {
+            lua_pushstring(luaState, texturePath.c_str());
         } else {
             lua_pushnil(luaState);
         }
@@ -184,12 +183,13 @@ namespace Nampower {
         cachedData = currentData;
     }
 
-    using CGItem_C_UseT = uint32_t (__thiscall *)(game::CGItem_C *item, uint64_t *targetGuid, int useBindConfirm);
+    // returns its result in AL alone; the rest of EAX is whatever the failing exit left there
+    using CGItem_C_UseT = bool (__thiscall *)(game::CGItem_C *item, uint64_t *targetGuid, int useBindConfirm);
 
     // The unit an item is used on: the unit token or GUID string given second, else the current target, else
     // the player. A second argument that names no unit raises a Lua error.
     uint64_t GetItemUseTarget(uintptr_t *luaState, const char *usage) {
-        if (lua_gettop(luaState) < 2) {
+        if (lua_gettop(luaState) < 2 || lua_type(luaState, 2) == LUA_TNIL) {
             auto const targetGuid = game::GetCurrentTargetGuid();
             return targetGuid != 0 ? targetGuid : game::ClntObjMgrGetActivePlayerGuid();
         }
@@ -268,7 +268,7 @@ namespace Nampower {
         auto const useItem = reinterpret_cast<CGItem_C_UseT>(Offsets::CGItem_C_Use);
 
         auto const result = useItem(itemSearchResult.item, &targetGuid, 0);
-        lua_pushnumber(luaState, result);
+        lua_pushnumber(luaState, result ? 1 : 0);
         return 1;
     }
 
@@ -330,13 +330,12 @@ namespace Nampower {
         auto const useItem = reinterpret_cast<CGItem_C_UseT>(Offsets::CGItem_C_Use);
 
         auto const result = useItem(item, &targetGuid, 0);
-        lua_pushnumber(luaState, result);
+        lua_pushnumber(luaState, result ? 1 : 0);
         return 1;
     }
 
     uint32_t __fastcall Script_GetTrinkets(uintptr_t *luaState) {
         auto const getBagItem = reinterpret_cast<CGBag_C_GetItemAtSlotT>(Offsets::CGBag_C_GetItemAtSlot);
-        auto const getInventoryArt = reinterpret_cast<GetInventoryArtT>(Offsets::CGItem_C_GetInventoryArt);
 
         auto playerGuid = game::ClntObjMgrGetActivePlayerGuid();
         auto playerUnit = game::GetObjectPtr(playerGuid);
@@ -404,17 +403,7 @@ namespace Nampower {
                     PushTableValue(luaState, "trinketName", trinketName);
                     PushTableValue(luaState, "itemLevel", itemStats->m_itemLevel);
 
-                    // Get texture path using display ID
-                    if (itemStats->m_displayInfoID > 0) {
-                        char *texturePath = getInventoryArt(itemStats->m_displayInfoID);
-                        if (texturePath && texturePath[0] != '\0') {
-                            PushTableValue(luaState, "texture", texturePath);
-                        } else {
-                            PushTableValue(luaState, "texture", reinterpret_cast<const char *>(Offsets::InvQuestionMark));
-                        }
-                    } else {
-                        PushTableValue(luaState, "texture", reinterpret_cast<const char *>(Offsets::InvQuestionMark));
-                    }
+                    PushTableValue(luaState, "texture", GetItemIconPath(itemStats->m_displayInfoID).c_str());
                 }
 
                 lua_settable(luaState, -3);

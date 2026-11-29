@@ -15,7 +15,6 @@ namespace Nampower {
 
     using DBCache_ItemCacheDBGetRowT = uint32_t * (__thiscall  *)(void *this_ptr, uint32_t itemId, uint64_t *guid, TooltipItemStatsCallbackT callback, uintptr_t *userData, bool requestIfMissing);
 
-    using GetInventoryArtT = char * (__fastcall *)(uint32_t displayId);
     using CGItem_C_IsBoundT = bool (__fastcall *)(game::CGItem_C *item);
 
     constexpr int32_t EQUIPPED_BAG_INDEX = -3;
@@ -192,5 +191,8 @@ namespace Nampower {
     // The next item in the bags to disenchant: the item id when one is given, else a weapon or armor piece of a quality
     // in the bitmask. Quest items are always skipped, and bound items unless includeSoulbound is set.
     PlayerItemSearchResult FindPlayerDisenchantItem(uint32_t itemId, uint32_t qualityBitmask, bool includeSoulbound);
+    // The icon texture path of an item display as GetItemInfo builds it: the icon directory, a backslash and the
+    // display's icon name, which is INV_Misc_QuestionMark for a display with none
+    std::string GetItemIconPath(uint32_t displayId);
 
 }

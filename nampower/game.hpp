@@ -372,7 +372,7 @@ namespace game {
         int m_resistances[7];
         int m_delay;
         int m_ammoType;
-        int m_rangedModRange;
+        float m_rangedModRange;
         uint32_t m_spellID[5];
         int m_spellTrigger[5];
         int m_spellCharges[5];
@@ -394,9 +394,10 @@ namespace game {
         int m_maxDurability;
         int m_area;
         int m_map;
-        int m_duration;
         int m_bagFamily;
     };
+    // the item cache record (decoder 0x7C9640); the 1.12 item query has no duration
+    static_assert(sizeof(ItemStats_C) == 0x1D4, "ItemStats_C must match the client's item record");
 #pragma pack(pop)
 
     struct CGItem {

@@ -57,7 +57,6 @@ enum class Offsets : std::uint32_t {
     OsGetAsyncTimeMs = 0X0042B790,
     NameplateDistanceSq = 0xC4D988, // float containing the distance squared ready to be pythagorean'd
     ChatBubbleDistanceSq = 0x00806798,
-    InvQuestionMark = 0X00847FE4,
 
     ItemDBCache = 0xC0E2A0,
 
@@ -216,6 +215,9 @@ enum class Offsets : std::uint32_t {
 
     CGItem_C_Use = 0x005D8D00,
     CGItem_C_GetInventoryArt = 0x005D88B0,
+    IsAuraDisplayable = 0x00519860,
+    AuraExpiryTimes = 0x00BC5F68,
+    ClientDBStringLookup = 0x0053F810,
     CGItem_C_IsBound = 0x005DA2C0,
 
     SpellRangeDBMaxId = 0x00c0d7a0,

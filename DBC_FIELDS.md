@@ -15,7 +15,6 @@ Related structs live in `nampower/game.hpp` (notably `SpellRec` and `ItemStats_C
 - `containerSlots`
 - `delay`
 - `displayInfoID`
-- `duration`
 - `flags`
 - `inventoryType`
 - `itemLevel`

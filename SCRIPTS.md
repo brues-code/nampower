@@ -545,7 +545,7 @@ Returns the spell ID, remaining duration, and expiration time for a given aura s
 - Otherwise returns three values:
   - `spellId` (number): The spell ID occupying the aura slot
   - `remainingDurationMs` (number): Remaining duration in milliseconds (0 if expired or no duration)
-  - `expirationTimeMs` (number): The expiration timestamp from GetWowTimeMs() (0 if no duration)
+  - `expirationTimeMs` (number): The expiration timestamp in milliseconds on the clock Lua's `GetTime()` reads in seconds. It is the client's own value, which `GetPlayerBuffTimeLeft` also reads: the last duration the server sent for the slot. It is 0 if no duration has been sent since the interface loaded.
 
 **Examples:**
 ```lua
@@ -588,7 +588,7 @@ Cancels a player aura by raw aura slot index.
 ##### IsAuraHidden(spellId)
 Returns whether a spell's aura would be hidden from Lua aura APIs (e.g. `GetPlayerBuff`).
 
-An aura is considered hidden if it has the `SPELL_ATTR_HIDDEN_CLIENTSIDE` attribute, the `SPELL_ATTR_EX_NO_AURA_ICON` attribute, or is a tracking aura (track creatures, resources, or stealthed).
+This uses the client's own aura display test, the one `UnitBuff` and `UnitDebuff` apply. An aura is hidden if its spell does not exist, has the `SPELL_ATTR_HIDDEN_CLIENTSIDE` attribute or the `SPELL_ATTR_EX_NO_AURA_ICON` attribute, is a tracking aura (track creatures, resources, or stealthed), or needs an aura vision the player does not have.
 
 **Parameters:**
 - `spellId` (number): The spell ID to check.

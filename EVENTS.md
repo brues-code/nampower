@@ -294,7 +294,7 @@ DEBUFF_UPDATE_DURATION_SELF  -- aura slot 32-47
 Parameters:
 1.  int auraSlot - the raw 0-based aura slot index (0-31 for buffs, 32-47 for debuffs). This is not the slot used by GetPlayerBuff that has its own sorting, this is the raw aura slot index which is consistent with the unit data fields and the internal aura storage.
 2.  int durationMs - the updated duration in milliseconds
-3.  int expirationTimeMs - the calculated expiration time (GetWowTimeMs() + durationMs), or 0 if no duration
+3.  int expirationTimeMs - the calculated expiration time (the time on the clock Lua's `GetTime()` reads, in milliseconds, plus durationMs), or 0 if no duration
 4.  int spellId - the spell ID of the aura in this slot. Will be 0 for newly added buffs/debuffs (the slot hasn't been populated yet). Will only have a value for refreshed auras that already exist in the slot.
 
 Example:
