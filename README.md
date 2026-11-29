@@ -28,7 +28,7 @@ If all else fails can turn off queuing for a specific macro like so depending on
 ## Installation
 Grab the latest release zip from https://github.com/brues-code/nampower/releases and place nampower.dll in the same directory as WoW.exe.  The dll carries the NampowerSettings addon, so there is nothing to install in Interface/AddOns; an old NampowerSettings folder there is ignored and can be deleted.
 
-<b>You will need launch the game with a launcher like Vanillafixes https://github.com/hannesmann/vanillafixes or Unitxp https://github.com/allfoxwy/UnitXP_SP3</b> to actually have the nampower dll get loaded.
+<b>You will need launch the game with a launcher like Vanillafixes https://github.com/hannesmann/vanillafixes or Unitxp https://github.com/brues-code/UnitXP_SP3</b> to actually have the nampower dll get loaded.
 
 If you would prefer to compile yourself you will need Visual Studio 2022 or newer with the C++ x86 build tools and CMake 3.21+.  From the repository root:
 ```
