@@ -66,6 +66,10 @@ set(SOURCE_FILES
 add_library(${DLL_NAME} SHARED ${SOURCE_FILES})
 target_link_libraries(${DLL_NAME} shlwapi.lib minhook)
 
+# Compile every source file as its own parallel job (MSBuild's MultiToolTask); without it MSBuild
+# compiles a project's files one after another.
+set_target_properties(${DLL_NAME} PROPERTIES VS_GLOBAL_UseMultiToolTask true)
+
 # Generate MAP file for debugging crashes
 target_link_options(${DLL_NAME} PRIVATE /MAP)
 
