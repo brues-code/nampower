@@ -11,8 +11,8 @@ namespace Nampower {
         {"maxPower",  offsetof(game::CGPartyMemberInfo, maxPower),  FieldType::UINT16},
         {"level",     offsetof(game::CGPartyMemberInfo, level),     FieldType::UINT16},
         {"zoneId",    offsetof(game::CGPartyMemberInfo, zoneId),    FieldType::UINT16},
-        {"posX",      offsetof(game::CGPartyMemberInfo, posX),      FieldType::UINT16},
-        {"posY",      offsetof(game::CGPartyMemberInfo, posY),      FieldType::UINT16},
+        {"posX",      offsetof(game::CGPartyMemberInfo, posX),      FieldType::INT16},
+        {"posY",      offsetof(game::CGPartyMemberInfo, posY),      FieldType::INT16},
     };
 
     static const ArrayFieldDescriptor cgPartyMemberArrayFields[] = {

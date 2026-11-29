@@ -444,6 +444,17 @@ namespace Nampower {
         return 1;
     }
 
+    // The unit of guid when its equipment can be read: the player, or a player close enough to inspect
+    uintptr_t *GetInspectableUnit(uint64_t guid) {
+        auto const unit = game::ClntObjMgrObjectPtr(game::TYPEMASK_UNIT, guid);
+        if (!unit) {
+            return nullptr;
+        }
+
+        auto const canInspectUnit = reinterpret_cast<CanInspectUnitT>(Offsets::CanInspectUnit);
+        return canInspectUnit(unit) ? unit : nullptr;
+    }
+
     uint32_t __fastcall Script_GetEquippedItems(uintptr_t *luaState) {
         uint64_t guid;
 
@@ -457,17 +468,10 @@ namespace Nampower {
             guid = game::ClntObjMgrGetActivePlayerGuid();
         }
 
-        auto unit = game::GetObjectPtr(guid);
-
+        auto const unit = GetInspectableUnit(guid);
         if (!unit) {
-            lua_error(luaState, "Unable to get unit");
-            return 0;
-        }
-
-        auto const canInspectUnit = reinterpret_cast<CanInspectUnitT>(Offsets::CanInspectUnit);
-        if (!canInspectUnit(unit)) {
-            lua_error(luaState, "Cannot inspect unit");
-            return 0;
+            lua_pushnil(luaState);
+            return 1;
         }
 
         auto playerGuid = game::ClntObjMgrGetActivePlayerGuid();
@@ -519,15 +523,10 @@ namespace Nampower {
             return 0;
         }
 
-        uint64_t guid;
-        if (lua_gettop(luaState) >= 1) {
-            guid = GetUnitGuidFromLuaParam(luaState, 1);
-            if (guid == 0) {
-                lua_error(luaState, "Usage: GetEquippedItem(unitStr, slot) or GetEquippedItem(guid, slot)");
-                return 0;
-            }
-        } else {
-            guid = game::ClntObjMgrGetActivePlayerGuid();
+        auto const guid = GetUnitGuidFromLuaParam(luaState, 1);
+        if (guid == 0) {
+            lua_error(luaState, "Usage: GetEquippedItem(unitStr, slot) or GetEquippedItem(guid, slot)");
+            return 0;
         }
 
         if (!lua_isnumber(luaState, 2)) {
@@ -542,16 +541,10 @@ namespace Nampower {
             return 0;
         }
 
-        auto unit = game::GetObjectPtr(guid);
+        auto const unit = GetInspectableUnit(guid);
         if (!unit) {
-            lua_error(luaState, "Unable to get unit");
-            return 0;
-        }
-
-        auto const canInspectUnit = reinterpret_cast<CanInspectUnitT>(Offsets::CanInspectUnit);
-        if (!canInspectUnit(unit)) {
-            lua_error(luaState, "Cannot inspect unit");
-            return 0;
+            lua_pushnil(luaState);
+            return 1;
         }
 
         auto playerGuid = game::ClntObjMgrGetActivePlayerGuid();
@@ -575,83 +568,33 @@ namespace Nampower {
     }
 
     uint32_t __fastcall Script_GetBagItem(uintptr_t *luaState) {
-        if (lua_gettop(luaState) < 2) {
+        if (!lua_isnumber(luaState, 1) || !lua_isnumber(luaState, 2)) {
             lua_error(luaState, "Usage: GetBagItem(bagIndex, slot)");
             return 0;
         }
 
-        if (!lua_isnumber(luaState, 1)) {
-            lua_error(luaState, "Bag index must be a number");
-            return 0;
-        }
-        auto bagIndex = static_cast<int32_t>(lua_tonumber(luaState, 1));
-
-        if (!lua_isnumber(luaState, 2)) {
-            lua_error(luaState, "Slot must be a number");
-            return 0;
-        }
-        auto luaSlot = static_cast<uint32_t>(lua_tonumber(luaState, 2));
-
-        // the backpack, bank and keyring are ranges of the player's inventory slots
-        auto const slot = InventoryFirstSlot(bagIndex) + luaSlot - 1;
-
-        auto const getBagItem = reinterpret_cast<CGBag_C_GetItemAtSlotT>(Offsets::CGBag_C_GetItemAtSlot);
-
-        auto playerGuid = game::ClntObjMgrGetActivePlayerGuid();
-        auto player = game::GetObjectPtr(playerGuid);
-        if (!player) {
-            lua_pushnil(luaState);
-            return 1;
-        }
-        auto inventory = game::GetPlayerInventoryPtr(player);
-
-        game::CGItem_C *item = nullptr;
-
-        if (bagIndex == 0) {
-            if (slot < 23 || slot > 38) {
-                lua_error(luaState, "Slot must be between 1 and 16 for bag 0 (backpack)");
-                return 0;
-            }
-            item = getBagItem(inventory, slot);
-        } else if (bagIndex >= 1 && bagIndex <= 10) {
-            if (bagIndex >= 5 && !BankIsOpen()) {
-                lua_error(luaState, "Bank is not open");
-                return 0;
-            }
-
-            auto const bagPtr = GetEquippedBag(bagIndex);
-            if (!bagPtr) {
-                lua_pushnil(luaState);
-                return 1;
-            }
-
-            if (slot >= *bagPtr) {
-                lua_error(luaState, "Slot exceeds bag size");
-                return 0;
-            }
-
-            item = getBagItem(bagPtr, slot);
-        } else if (bagIndex == -1) {
-            if (!BankIsOpen() && slot >= 39 && slot <= 62) {
-                lua_error(luaState, "Bank is not open");
-                return 0;
-            }
-
-            if ((slot >= 39 && slot <= 62) || (slot >= 69 && slot <= 80)) {
-                item = getBagItem(inventory, slot);
-            } else {
-                lua_error(luaState, "For bag -1, slot must be 1-24 (bank) or 31-42 (buyback) (Lua 1-indexed)");
-                return 0;
-            }
-        } else if (bagIndex == -2) {
-            if (slot < 81 || slot > 96) {
-                lua_error(luaState, "For bag -2 (keyring), slot must be 1-16 (Lua 1-indexed)");
-                return 0;
-            }
-            item = getBagItem(inventory, slot);
-        } else {
+        auto const bagIndex = static_cast<int32_t>(lua_tonumber(luaState, 1));
+        auto const luaSlot = static_cast<int32_t>(lua_tonumber(luaState, 2));
+        if (bagIndex < KEYRING_BAG_INDEX || bagIndex > 10) {
             lua_error(luaState, "Invalid bag index. Valid values: 0, 1-4, -1, 5-10 (bank), -2 (keyring)");
             return 0;
+        }
+
+        game::CGItem_C *item = nullptr;
+        if (bagIndex == BANK_BAG_INDEX && luaSlot >= 31 && luaSlot <= 42) {
+            // the buyback slots, inventory slots 69-80, which can be read while the bank is closed
+            if (auto const inventory = GetPlayerInventory()) {
+                auto const getBagItem = reinterpret_cast<CGBag_C_GetItemAtSlotT>(Offsets::CGBag_C_GetItemAtSlot);
+                item = getBagItem(inventory, 69 + static_cast<uint32_t>(luaSlot - 31));
+            }
+        } else if ((bagIndex != BANK_BAG_INDEX && bagIndex < 5) || BankIsOpen()) {
+            VisitBagSlots(bagIndex, [&](game::CGItem_C *slotItem, uint32_t slot) {
+                if (static_cast<int32_t>(slot) + 1 != luaSlot) {
+                    return false;
+                }
+                item = slotItem;
+                return true;
+            });
         }
 
         CreateItemInfoTable(luaState, item);

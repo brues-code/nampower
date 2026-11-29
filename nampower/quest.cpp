@@ -11,43 +11,34 @@
 
 namespace Nampower {
     enum class QuestDialogKind : uint32_t {
-        UNKNOWN = 0,
+        GREETING = 0,
         DETAIL = 1,
         PROGRESS = 2,
         COMPLETE = 3,
     };
 
-    struct QuestLogEntryRaw {
-        int32_t questId;
-        int32_t questSortOrHeaderId;
-        int32_t headerToken;
-        int32_t flags;
+    // a row of the quest log window's display list, in display order
+    struct QuestLogRow {
+        int32_t id; // the quest id, or a header's zone or sort id
+        int32_t questSlot;
+        int32_t isHeader;
+        int32_t expiryLatch;
     };
 
-    static constexpr uint32_t kQuestLogMaxRows = 256;
+    static constexpr uint32_t kQuestLogMaxRows = 40;
     static int questLogQuestIdsTableRef = LUA_REFNIL;
     static uint32_t questLogQuestIdsCount = 0;
 
-    static uint32_t *GetQuestLogEntryCountPtr() {
-        return reinterpret_cast<uint32_t *>(Offsets::QuestLogEntryCount);
-    }
-
-    static QuestLogEntryRaw *GetQuestLogEntriesPtr() {
-        return reinterpret_cast<QuestLogEntryRaw *>(Offsets::QuestLogEntries);
-    }
-
-    static QuestDialogKind GetQuestDialogStateCode() {
-        auto const raw = *reinterpret_cast<uint32_t *>(Offsets::QuestDialogState);
-        if (raw == 0 || raw > static_cast<uint32_t>(QuestDialogKind::COMPLETE)) {
-            return QuestDialogKind::UNKNOWN;
+    // the quest the open quest giver panel shows, or 0. The kind and quest id stay after the panel closes; the
+    // giver's GUID is cleared then.
+    static uint32_t GetQuestDialogQuestIdRaw() {
+        if (*reinterpret_cast<uint64_t *>(Offsets::QuestDialogGiverGuid) == 0) {
+            return 0;
         }
 
-        return static_cast<QuestDialogKind>(raw);
-    }
-
-    static uint32_t GetQuestDialogQuestIdRaw() {
-        auto const state = GetQuestDialogStateCode();
-        if (state == QuestDialogKind::UNKNOWN) {
+        auto const kind = *reinterpret_cast<uint32_t *>(Offsets::QuestDialogState);
+        if (kind < static_cast<uint32_t>(QuestDialogKind::DETAIL) ||
+            kind > static_cast<uint32_t>(QuestDialogKind::COMPLETE)) {
             return 0;
         }
 
@@ -66,42 +57,31 @@ namespace Nampower {
             GetTableRef(luaState, questLogQuestIdsTableRef);
         }
 
-        auto const rowCount = *GetQuestLogEntryCountPtr();
-        if (rowCount == 0 || rowCount > kQuestLogMaxRows) {
-            if (!useCopy && questLogQuestIdsCount != 0) {
-                for (uint32_t i = 1; i <= questLogQuestIdsCount; ++i) {
-                    lua_pushnumber(luaState, static_cast<double>(i));
-                    lua_pushnil(luaState);
-                    lua_settable(luaState, -3);
-                }
-                questLogQuestIdsCount = 0;
-            }
-            return 1;
+        auto rowCount = *reinterpret_cast<uint32_t *>(Offsets::QuestLogEntryCount);
+        if (rowCount > kQuestLogMaxRows) {
+            rowCount = kQuestLogMaxRows;
         }
+        auto const *rows = reinterpret_cast<const QuestLogRow *>(Offsets::QuestLogEntries);
 
-        auto const *entries = GetQuestLogEntriesPtr();
-
-        int32_t outIndex = 1;
+        uint32_t questCount = 0;
         for (uint32_t i = 0; i < rowCount; ++i) {
-            auto const &entry = entries[i];
-            if (entry.headerToken != 0 || entry.questId <= 0) {
+            if (rows[i].isHeader != 0) {
                 continue;
             }
 
-            lua_pushnumber(luaState, static_cast<double>(outIndex));
-            lua_pushnumber(luaState, static_cast<double>(entry.questId));
+            ++questCount;
+            lua_pushnumber(luaState, static_cast<double>(questCount));
+            lua_pushnumber(luaState, static_cast<double>(rows[i].id));
             lua_settable(luaState, -3);
-            ++outIndex;
         }
 
-        auto const currentCount = static_cast<uint32_t>(outIndex - 1);
         if (!useCopy) {
-            for (uint32_t i = currentCount + 1; i <= questLogQuestIdsCount; ++i) {
+            for (uint32_t i = questCount + 1; i <= questLogQuestIdsCount; ++i) {
                 lua_pushnumber(luaState, static_cast<double>(i));
                 lua_pushnil(luaState);
                 lua_settable(luaState, -3);
             }
-            questLogQuestIdsCount = currentCount;
+            questLogQuestIdsCount = questCount;
         }
 
         return 1;

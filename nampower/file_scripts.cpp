@@ -237,8 +237,9 @@ namespace Nampower {
                    : "Invalid filename/path (must remain inside CustomData).";
     }
 
+    // binary reads the bytes as they are; text mode turns CRLF into LF and ends at a Ctrl-Z byte
     static const char *ReadFileContents(const char *baseDir, const char *filename, bool forceTxtExtension,
-                                        std::string &data, bool &missing) {
+                                        bool binary, std::string &data, bool &missing) {
         std::string fullPath;
         if (!ResolveValidatedPath(baseDir, filename, forceTxtExtension, fullPath)) {
             return InvalidPathError(baseDir);
@@ -258,7 +259,7 @@ namespace Nampower {
             return "Failed to open file for reading.";
         }
 
-        std::ifstream in(wideFullPath);
+        std::ifstream in(wideFullPath, binary ? std::ios::in | std::ios::binary : std::ios::in);
         if (!in) {
             return "Failed to open file for reading.";
         }
@@ -269,19 +270,20 @@ namespace Nampower {
         return nullptr;
     }
 
+    // pushes the contents of the file named by argument 1, or nil when it does not exist
     static uint32_t ReadFileFromDirectory(uintptr_t *luaState, const char *baseDir, bool forceTxtExtension,
-                                          bool returnNilIfMissing) {
+                                          bool binary) {
         const char *error;
         {
             std::string data;
             bool missing = false;
-            error = ReadFileContents(baseDir, lua_tostring(luaState, 1), forceTxtExtension, data, missing);
+            error = ReadFileContents(baseDir, lua_tostring(luaState, 1), forceTxtExtension, binary, data, missing);
             if (!error) {
                 // with its length, so a NUL byte does not end the string
                 lua_pushlstring(luaState, data.data(), static_cast<uint32_t>(data.size()));
                 return 1;
             }
-            if (missing && returnNilIfMissing) {
+            if (missing) {
                 lua_pushnil(luaState);
                 return 1;
             }
@@ -290,8 +292,9 @@ namespace Nampower {
         return 0;
     }
 
+    // binary writes the bytes as they are; text mode turns LF into CRLF
     static const char *WriteFileContents(const char *baseDir, bool forceTxtExtension, const char *filename,
-                                         char mode, const char *content, uint32_t contentLength) {
+                                         bool append, bool binary, const char *content, uint32_t contentLength) {
         if (!EnsureDirectoryExists(baseDir)) {
             return "Failed to create output directory.";
         }
@@ -301,20 +304,14 @@ namespace Nampower {
             return InvalidPathError(baseDir);
         }
 
-        DEBUG_LOG("Writing file to " << baseDir << ": " << fullPath << " (mode=" << mode << ")");
+        DEBUG_LOG("Writing file to " << baseDir << ": " << fullPath << (append ? " (append)" : ""));
 
-        std::ios::openmode openMode = std::ios::out;
-        if (mode == 'w') {
-            openMode |= std::ios::trunc;
-        } else if (mode == 'a') {
-            openMode |= std::ios::app;
-        } else if (mode == 'b') {
+        std::ios::openmode openMode = std::ios::out | (append ? std::ios::app : std::ios::trunc);
+        if (binary) {
             openMode |= std::ios::binary;
-        } else {
-            return "WriteCustomFile: mode must be 'w', 'b', or 'a'";
         }
 
-        if (mode == 'a') {
+        if (append) {
             std::ofstream out(Utf8ToWide(fullPath), openMode);
             if (!out) {
                 return "Failed to open file for writing.";
@@ -351,14 +348,14 @@ namespace Nampower {
 
     // writes the string at contentIndex with its length, so binary content may hold NUL bytes
     static uint32_t WriteFileToDirectory(uintptr_t *luaState, const char *baseDir, bool forceTxtExtension,
-                                         const char *filename, char mode, int contentIndex) {
+                                         const char *filename, bool append, bool binary, int contentIndex) {
         auto const content = lua_tostring(luaState, contentIndex);
         if (!content) {
             lua_error(luaState, "WriteCustomFile: invalid content");
             return 0;
         }
 
-        auto const error = WriteFileContents(baseDir, forceTxtExtension, filename, mode, content,
+        auto const error = WriteFileContents(baseDir, forceTxtExtension, filename, append, binary, content,
                                              lua_strlen(luaState, contentIndex));
         if (error) {
             lua_error(luaState, error);
@@ -383,21 +380,18 @@ namespace Nampower {
             return 0;
         }
 
-        char mode = 'w';
+        bool append = false;
         if (argCount == 3) {
-            if (!lua_isstring(luaState, 3)) {
-                lua_error(luaState, "Usage: WriteCustomFile(filename, content, [mode])");
+            const auto *modeStr = lua_isstring(luaState, 3) ? lua_tostring(luaState, 3) : nullptr;
+            if (!modeStr || (strcmp(modeStr, "w") != 0 && strcmp(modeStr, "a") != 0)) {
+                lua_error(luaState, "WriteCustomFile: mode must be 'w' or 'a'");
                 return 0;
             }
-            const auto *modeStr = lua_tostring(luaState, 3);
-            if (!modeStr || modeStr[0] == '\0' || modeStr[1] != '\0') {
-                lua_error(luaState, "WriteCustomFile: mode must be 'w', 'b', or 'a'");
-                return 0;
-            }
-            mode = modeStr[0];
+            append = modeStr[0] == 'a';
         }
 
-        return WriteFileToDirectory(luaState, "CustomData", false, filename, mode, 2);
+        // CustomData files hold the bytes they are given
+        return WriteFileToDirectory(luaState, "CustomData", false, filename, append, true, 2);
     }
 
     uint32_t __fastcall Script_ReadCustomFile(uintptr_t *luaState) {
@@ -459,7 +453,8 @@ namespace Nampower {
             return 0;
         }
 
-        return ReadFileFromDirectory(luaState, "Imports", true, true);
+        // Imports are text files
+        return ReadFileFromDirectory(luaState, "Imports", true, false);
     }
 
     uint32_t __fastcall Script_ExportFile(uintptr_t *luaState) {
@@ -473,7 +468,7 @@ namespace Nampower {
             return 0;
         }
 
-        return WriteFileToDirectory(luaState, "Imports", true, filename, 'w', 2);
+        return WriteFileToDirectory(luaState, "Imports", true, filename, false, false, 2);
     }
 
     uint32_t __fastcall Script_ExecuteCustomLuaFile(uintptr_t *luaState) {

@@ -1732,8 +1732,8 @@ namespace game {
         /* 0x010 */ uint16_t maxPower;             // flag 0x000020
         /* 0x012 */ uint16_t level;                // flag 0x000040
         /* 0x014 */ uint16_t zoneId;               // flag 0x000080
-        /* 0x016 */ uint16_t posX;                 // flag 0x000100
-        /* 0x018 */ uint16_t posY;                 // flag 0x000100
+        /* 0x016 */ int16_t  posX;                 // flag 0x000100
+        /* 0x018 */ int16_t  posY;                 // flag 0x000100
         /* 0x01A */ uint16_t aura[48];             // flags 0x000200/0x000400 — spell ID per slot, 0 = empty; slots 0-31 positive, 32-47 negative
         /* 0x07A */ uint16_t _auraPad[3];          // unused padding
         /* 0x080 */ CGPartyMemberPetInfo pet;

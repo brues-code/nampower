@@ -147,6 +147,14 @@ namespace Nampower {
                                    uint32_t amount,
                                    uint8_t periodic) {
 
+        // the amount as the client shows it: rage comes in tenths
+        using GetPowerDisplayDivisorT = int32_t (__fastcall *)(int32_t powerType);
+        auto const divisor = reinterpret_cast<GetPowerDisplayDivisorT>(Offsets::GetPowerDisplayDivisor)(
+            static_cast<int32_t>(powerType));
+        if (divisor > 0) {
+            amount /= static_cast<uint32_t>(divisor);
+        }
+
         GuidString const targetGuidStr{targetGuid};
         GuidString const casterGuidStr{casterGuid};
 
@@ -1095,67 +1103,58 @@ namespace Nampower {
                                    CDataStore *packet) {
         auto const rpos = packet->m_read;
 
-        uint64_t targetGuid;
+        uint64_t targetGuid = 0;
         packet->GetPackedGuid(targetGuid);
 
-        uint64_t casterGuid;
+        uint64_t casterGuid = 0;
         packet->GetPackedGuid(casterGuid);
 
-        uint32_t spellId;
+        uint32_t spellId = 0;
         packet->Get(spellId);
 
-        uint32_t count;
+        uint32_t count = 0;
         packet->Get(count);
 
-        uint32_t auraType;
-        packet->Get(auraType);
+        // one entry per aura of the spell; the client stops at a type it has no layout for
+        for (uint32_t i = 0; i < count && !packet->Overrun(); ++i) {
+            uint32_t auraType = 0;
+            packet->Get(auraType);
 
-        uint32_t amount;
-        uint32_t powerType;
+            uint32_t amount = 0;
+            uint32_t powerType = 0;
 
-        switch (auraType) {
-            case game::SPELL_AURA_PERIODIC_DAMAGE:
-            case game::SPELL_AURA_PERIODIC_DAMAGE_PERCENT:
-                packet->Get(amount); // damage amount
-
-                uint32_t spellSchool;
+            if (auraType == game::SPELL_AURA_PERIODIC_DAMAGE || auraType == game::SPELL_AURA_PERIODIC_DAMAGE_PERCENT) {
+                uint32_t spellSchool = 0;
+                uint32_t absorb = 0;
+                int32_t resist = 0;
+                packet->Get(amount);
                 packet->Get(spellSchool);
-
-                uint32_t absorb;
                 packet->Get(absorb);
-
-                int32_t resist;
                 packet->Get(resist);
-
-                TriggerSpellDamageEvent(targetGuid, casterGuid, spellId, amount, spellSchool, absorb, 0, resist,
-                                        auraType,
-                                        0);
-                break;
-            case game::SPELL_AURA_PERIODIC_HEAL:
-            case game::SPELL_AURA_OBS_MOD_HEALTH:
-                packet->Get(amount); // heal amount
-
-                TriggerSpellHealEvent(targetGuid, casterGuid, spellId, amount, 0, 1);
-                break;
-            case game::SPELL_AURA_OBS_MOD_MANA:
-            case game::SPELL_AURA_PERIODIC_ENERGIZE:
+                if (!packet->Overrun()) {
+                    TriggerSpellDamageEvent(targetGuid, casterGuid, spellId, amount, spellSchool, absorb, 0, resist,
+                                            auraType, 0);
+                }
+            } else if (auraType == game::SPELL_AURA_PERIODIC_HEAL || auraType == game::SPELL_AURA_OBS_MOD_HEALTH) {
+                packet->Get(amount);
+                if (!packet->Overrun()) {
+                    TriggerSpellHealEvent(targetGuid, casterGuid, spellId, amount, 0, 1);
+                }
+            } else if (auraType == game::SPELL_AURA_OBS_MOD_MANA || auraType == game::SPELL_AURA_PERIODIC_ENERGIZE) {
                 packet->Get(powerType);
-
-                packet->Get(amount); // power type amount
-
-                TriggerSpellEnergizeEvent(targetGuid, casterGuid, spellId, powerType, amount, 1);
-                break;
-            case game::SPELL_AURA_PERIODIC_MANA_LEECH:
+                packet->Get(amount);
+                if (!packet->Overrun()) {
+                    TriggerSpellEnergizeEvent(targetGuid, casterGuid, spellId, powerType, amount, 1);
+                }
+            } else if (auraType == game::SPELL_AURA_PERIODIC_MANA_LEECH) {
+                // no custom event for a leech; its power, amount and gain multiplier are skipped
+                float multiplier = 0;
                 packet->Get(powerType);
-                packet->Get(amount); // power type amount
-
-                uint32_t multiplier;
-                packet->Get(multiplier); // gain multiplier
-
-                // No custom event for these for now
+                packet->Get(amount);
+                packet->Get(multiplier);
+            } else {
                 break;
-            default:
-                break;
+            }
         }
 
         packet->m_read = rpos;
@@ -1296,25 +1295,34 @@ namespace Nampower {
 
         auto const rpos = packet->m_read;
 
-        uint32_t spellId;
+        uint32_t spellId = 0;
         packet->Get(spellId);
 
-        uint64_t casterGuid;
+        uint64_t casterGuid = 0;
         packet->Get(casterGuid);
 
-        uint8_t unk;
-        packet->Get(unk);
+        uint8_t debug = 0;
+        packet->Get(debug);
 
-        uint32_t targetCount;
+        uint32_t targetCount = 0;
         packet->Get(targetCount);
 
-        uint64_t targetGuid;
-        packet->Get(targetGuid);
+        for (uint32_t i = 0; i < targetCount && !packet->Overrun(); ++i) {
+            uint64_t targetGuid = 0;
+            packet->Get(targetGuid);
 
-        uint8_t missCondition;
-        packet->Get(missCondition);
+            uint8_t missCondition = 0;
+            packet->Get(missCondition);
 
-        TriggerSpellMissEvent(casterGuid, targetGuid, spellId, missCondition);
+            // a debug message carries two rolls per target, and the client logs none of its misses
+            if (debug != 0) {
+                float roll = 0;
+                packet->Get(roll);
+                packet->Get(roll);
+            } else if (!packet->Overrun()) {
+                TriggerSpellMissEvent(casterGuid, targetGuid, spellId, missCondition);
+            }
+        }
 
         packet->m_read = rpos;
 

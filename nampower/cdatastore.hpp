@@ -68,6 +68,10 @@ namespace Nampower {
             m_size += sizeof(T);
         }
 
+        // true once a Get has run past the end of the data
+        bool Overrun() const { return m_read > m_size; }
+
+        // leaves val as it was when the data ends first
         template<typename T>
         void Get(T &val) {
             unsigned int bytes = m_read + sizeof(T);

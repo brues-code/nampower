@@ -471,7 +471,7 @@ Parameters (same for all three events):
 2.  string casterGuid - guid of the caster like "0xF5300000000000A5"
 3.  int spellId - the spell ID that caused the energize
 4.  int powerType - the type of power restored (see below)
-5.  int amount - the amount of power restored
+5.  int amount - the amount of power restored, as the client shows it (rage in whole points, not the server's tenths)
 6.  int periodic - 1 if the energize came from a periodic aura, 0 otherwise
 
 #### Power Types

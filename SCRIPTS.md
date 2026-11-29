@@ -257,14 +257,14 @@ Searches the player's inventory for an item by ID or name and returns its locati
 
 **Returns:**
 - 1st param (number or nil): Bag index where the item was found
-  - `nil` = Equipped item (check 2nd param for equipment slot 0-18)
+  - `nil` = Equipped item (check 2nd param for equipment slot 1-19)
   - `0` = Inventory pack
   - `1-4` = Regular bags
   - `-1` = Bank item slots
   - `5-10` = Bank bags
   - `-2` = Keyring
 - 2nd param (number): Slot number within the bag (or equipment slot if 1st param is nil)
-  - For equipped items: 0-18 (equipment slots are 0-indexed)
+  - For equipped items: 1-19, the slot numbers of `GetEquippedItem` and `GetInventoryItemLink`
   - For bag 0, -1, -2: Returns **relative slot position** (1-indexed, 0-based within bag + 1)
     - Bag 0: slots 1-16 (corresponding to absolute slots 23-38)
     - Bag -1: slots 1-24 (corresponding to absolute bank slots 39-62)
@@ -310,10 +310,10 @@ Uses the first matching item found in the player's inventory (including equipped
 **Parameters:**
 - `itemIdOrName` (number|string): Item ID or item name (case-insensitive)
 - `target` (optional, string|number): Unit token (e.g. `"target"`, `"player"`) or GUID
-  - If omitted, uses `LockedTargetGuid` if set; otherwise falls back to the active player GUID.
+  - If omitted or nil, uses the current target if there is one; otherwise the player.
 
 **Returns:**
-- `1` if the item was found and `CGItem_C::Use(...)` returned non-zero
+- `1` if the item was found and `CGItem_C::Use(...)` succeeded
 - `0` if the item was not found or use failed
 
 **Examples:**
@@ -333,7 +333,7 @@ Returns a table reference containing all equipped items for the specified unit.
 
 **Returns:**
 - A Lua table reference with equipment slot indices as keys (1-19) and item info tables as values. Empty slots are nil.
-- Returns nil if the unit cannot be found or inspected
+- Returns nil if the unit cannot be found or inspected. Only the player and players close enough to inspect can be read; other units give nil.
 - Player and non-player calls return separate table references, so results do not overwrite each other
 
 For the player, item info includes:
@@ -473,11 +473,12 @@ Returns item info for a specific slot in a specific bag.
   - -1 = Bank item slots or buyback slots
   - 5-10 = Bank bags (requires bank to be open)
   - -2 = Keyring
-- `slot` (number): **1-indexed** slot number within the bag
+- `slot` (number): **1-indexed** slot number within the bag. For bag -1, slots 1-24 are the bank and slots 31-42 the buyback slots.
 
 **Returns:**
 - A Lua table reference containing the item info (same fields as GetBagItems)
-- Returns nil if the slot is empty or invalid
+- Returns nil if the slot is empty or outside the bag, or for a bank slot or bank bag while the bank is closed. The buyback slots can be read while the bank is closed.
+- Raises a Lua error if an argument is not a number or the bag index is not one of the values above
 
 **Examples:**
 ```lua
@@ -1395,7 +1396,7 @@ Learns a specific talent rank directly by tab/index.
 ---
 
 #### WriteCustomFile(filename, content, [mode])
-Writes text to a file in the `CustomData` directory.
+Writes a string to a file in the `CustomData` directory, byte for byte.
 
 **Availability:**
 - In-game Lua and GlueXML.
@@ -1405,7 +1406,6 @@ Writes text to a file in the `CustomData` directory.
 - `content` (string): Content to write.
 - `mode` (string, optional): One-character mode:
   - `"w"` = truncate/overwrite (default)
-  - `"b"` = write in binary mode
   - `"a"` = append
 
 **Returns:**
@@ -1415,18 +1415,19 @@ Writes text to a file in the `CustomData` directory.
 **Behavior:**
 - Paths are constrained to the `CustomData` directory.
 - If `mode` is omitted, `"w"` is used.
+- The content is written as it is, with no line-ending translation, so any bytes (including NUL) can be stored. `ReadCustomFile` returns exactly what was written.
 
 **Examples:**
 ```lua
 WriteCustomFile("notes.txt", "hello")
 WriteCustomFile("notes.txt", "more text\n", "a")
-WriteCustomFile("blob.bin", "raw-bytes", "b")
+WriteCustomFile("blob.bin", "raw\0bytes")
 ```
 
 ---
 
 #### ReadCustomFile(filename)
-Reads text from a file in the `CustomData` directory.
+Reads a file in the `CustomData` directory, byte for byte.
 
 **Availability:**
 - In-game Lua and GlueXML.
@@ -1441,6 +1442,7 @@ Reads text from a file in the `CustomData` directory.
 
 **Behavior:**
 - Paths are constrained to the `CustomData` directory.
+- The bytes are returned as they are. A file edited outside the game keeps its CRLF line endings.
 
 **Examples:**
 ```lua
@@ -1712,14 +1714,15 @@ DisenchantAll("Glowing Brightwood Staff", 1)
 - **REVIEW YOUR BAGS CAREFULLY BEFORE USE** - disenchanting cannot be undone!
 
 #### GetQuestLogQuestIds([useCopy])
-Returns a table of real quest IDs from the current quest log, skipping category headers and invalid entries.
+Returns a table of the quest IDs in the quest log window, in the order the window shows them, skipping category headers.
 
 **Parameters:**
 - `useCopy` (number, optional): If non-zero, returns a fresh table each call. If omitted or 0, returns a reusable table reference that is updated in place (stale entries from removed quests are set to nil automatically).
 
 **Returns:**
-- A Lua table indexed `1..N` containing quest IDs as numbers, with no gaps. Header rows and entries with an invalid quest ID are excluded.
-- Returns an empty table if the quest log is empty or contains more than 256 entries.
+- A Lua table indexed `1..N` containing quest IDs as numbers, with no gaps. Header rows are excluded.
+- Returns an empty table if the quest log is empty.
+- The table follows the rows of the quest log window. A quest whose quest record the client has not received yet has no row there, so it is missing until the record arrives and the log rebuilds (`QUEST_LOG_UPDATE`).
 
 **Examples:**
 ```lua
@@ -1745,7 +1748,7 @@ This is mainly useful while handling:
 
 **Returns:**
 - The current dialog quest ID as a number.
-- `nil` when no valid quest dialog is active.
+- `nil` when no quest dialog is open, or when the quest giver shows its greeting instead of a quest.
 
 **Examples:**
 ```

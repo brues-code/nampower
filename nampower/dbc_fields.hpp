@@ -22,6 +22,7 @@ namespace Nampower {
         GUID,   // a uint64 pushed as a GUID string
         UINT8,
         UINT16,
+        INT16,
         INLINE_STRING  // inline char array (not a pointer)
     };
 

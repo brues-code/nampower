@@ -183,6 +183,9 @@ namespace Nampower {
             case FieldType::UINT16:
                 lua_pushnumber(luaState, reinterpret_cast<const uint16_t *>(fieldPtr)[index]);
                 return;
+            case FieldType::INT16:
+                lua_pushnumber(luaState, reinterpret_cast<const int16_t *>(fieldPtr)[index]);
+                return;
             case FieldType::STRING: {
                 auto const str = reinterpret_cast<const char *const *>(fieldPtr)[index];
                 lua_pushstring(luaState, str ? str : "");
