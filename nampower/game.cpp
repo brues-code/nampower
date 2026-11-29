@@ -174,6 +174,11 @@ namespace game {
         return unit ? *reinterpret_cast<UnitFields **>(reinterpret_cast<uint8_t *>(unit) + 0x110) : nullptr;
     }
 
+    uint8_t *GetPlayerFields(uintptr_t *playerUnit) {
+        // the CGPlayer_C's player field pointer sits at byte 0xE68
+        return playerUnit ? *reinterpret_cast<uint8_t **>(reinterpret_cast<uint8_t *>(playerUnit) + 0xE68) : nullptr;
+    }
+
     UnitFields *GetActivePlayerUnitFields() {
         auto const playerGuid = ClntObjMgrGetActivePlayerGuid();
         auto *playerUnit = GetObjectPtr(playerGuid);

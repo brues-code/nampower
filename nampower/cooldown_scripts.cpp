@@ -232,7 +232,7 @@ namespace Nampower {
 
     uint32_t __fastcall Script_GetSpellIdCooldown(uintptr_t *luaState) {
         if (!lua_isnumber(luaState, 1)) {
-            lua_error(luaState, "Usage: GetSpellCooldown(spellId)");
+            lua_error(luaState, "Usage: GetSpellIdCooldown(spellId)");
             return 0;
         }
 

@@ -4,7 +4,6 @@
 
 #pragma once
 
-#include <Windows.h>
 #include "main.hpp"
 
 namespace Nampower {

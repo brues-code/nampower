@@ -12,7 +12,6 @@
 #include <string>
 #include <unordered_map>
 
-#include "dbc_fields.hpp"
 
 namespace Nampower {
     // Item data caches for change detection
@@ -42,7 +41,7 @@ namespace Nampower {
         equippedTrinketDataCache.fill(CachedTrinketData());
     }
 
-    std::string ToLowerCase(const char *str) {
+    static std::string ToLowerCase(const char *str) {
         std::string result;
         if (!str) return result;
 
@@ -90,7 +89,7 @@ namespace Nampower {
         return false;
     }
 
-    uintptr_t *GetBagPtrFromContainer(uintptr_t *containerPtr) {
+    static uintptr_t *GetBagPtrFromContainer(uintptr_t *containerPtr) {
         auto vftable = game::GetObjectVFTable(containerPtr);
         using GetBagPtrT = uintptr_t * (__thiscall *)(uintptr_t *);
         auto getBagPtrFunc = reinterpret_cast<GetBagPtrT>(vftable[4]);
@@ -158,14 +157,13 @@ namespace Nampower {
                 return false;
             }
 
-            // qualityBitmask: 0x01 green, 0x02 blue, 0x04 purple
             uint32_t qualityBit = 0;
             if (itemStats->m_quality == game::ITEM_QUALITY_UNCOMMON) {
-                qualityBit = 0x01;
+                qualityBit = DISENCHANT_QUALITY_GREEN;
             } else if (itemStats->m_quality == game::ITEM_QUALITY_RARE) {
-                qualityBit = 0x02;
+                qualityBit = DISENCHANT_QUALITY_BLUE;
             } else if (itemStats->m_quality == game::ITEM_QUALITY_EPIC) {
-                qualityBit = 0x04;
+                qualityBit = DISENCHANT_QUALITY_PURPLE;
             }
             return (qualityBitmask & qualityBit) != 0;
         });
@@ -177,35 +175,25 @@ namespace Nampower {
             uint64_t guid;
             auto itemStats = getRow(itemCache, itemId, &guid, &ItemStatsCallback, nullptr, false);
             if (itemStats) {
-                // Store in cache
-                DEBUG_LOG("Added itemId " << itemId);
                 itemStatsCache[itemId] = reinterpret_cast<game::ItemStats_C *>(itemStats);
-            } else {
-                DEBUG_LOG("Still missing " << itemId);
             }
         }
     }
 
-    // Caches the item's stats, or asks the server for them; ItemStatsCallback caches them when they arrive
-    static void LoadItem(uint32_t itemId) {
-        if (itemStatsCache.count(itemId) != 0) {
-            return;
-        }
-
-        uint64_t guid;
-        if (auto const itemStats = getRow(itemCache, itemId, &guid, &ItemStatsCallback, nullptr, true)) {
-            itemStatsCache[itemId] = reinterpret_cast<game::ItemStats_C *>(itemStats);
-        }
-    }
-
+    // The item's stats from the cache, else from the client's item cache. An item the client has not cached
+    // yet is asked of the server, and ItemStatsCallback caches it when it arrives.
     game::ItemStats_C *GetItemStats(uint32_t itemId) {
-        // Load item if not cached
-        LoadItem(itemId);
-
-        auto it = itemStatsCache.find(itemId);
+        auto const it = itemStatsCache.find(itemId);
         if (it != itemStatsCache.end()) {
             return it->second;
         }
-        return nullptr;
+
+        uint64_t guid;
+        auto const itemStats = reinterpret_cast<game::ItemStats_C *>(
+            getRow(itemCache, itemId, &guid, &ItemStatsCallback, nullptr, true));
+        if (itemStats) {
+            itemStatsCache[itemId] = itemStats;
+        }
+        return itemStats;
     }
 }

@@ -5,7 +5,6 @@
 #include "helper.hpp"
 #include "offsets.hpp"
 #include "main.hpp"
-#include "dbc_fields.hpp"
 #include <cstdlib>
 #include <algorithm>
 #include <cstring>
@@ -23,7 +22,6 @@ namespace Nampower {
     lua_typeT lua_type = reinterpret_cast<lua_typeT>(Offsets::lua_type);
     lua_isstringT lua_isstring = reinterpret_cast<lua_isstringT>(Offsets::lua_isstring);
     lua_isnumberT lua_isnumber = reinterpret_cast<lua_isnumberT>(Offsets::lua_isnumber);
-    lua_toflagT lua_toflag = reinterpret_cast<lua_toflagT>(Offsets::lua_toflag);
     lua_tostringT lua_tostring = reinterpret_cast<lua_tostringT>(Offsets::lua_tostring);
     lua_tonumberT lua_tonumber = reinterpret_cast<lua_tonumberT>(Offsets::lua_tonumber);
     lua_pushnumberT lua_pushnumber = reinterpret_cast<lua_pushnumberT>(Offsets::lua_pushnumber);
@@ -37,7 +35,6 @@ namespace Nampower {
     luaL_refT luaL_ref = reinterpret_cast<luaL_refT>(Offsets::luaL_ref);
     lua_touserdataT lua_touserdata = reinterpret_cast<lua_touserdataT>(Offsets::lua_touserdata);
     lua_rawgetiT lua_rawgeti = reinterpret_cast<lua_rawgetiT>(Offsets::lua_rawgeti);
-    luaL_unrefT luaL_unref = reinterpret_cast<luaL_unrefT>(Offsets::luaL_unref);
 
 
 
@@ -134,7 +131,7 @@ namespace Nampower {
 
     bool SpellIsAttackTradeskillOrEnchant(const game::SpellRec *spell) {
         return (
-            spell->Id == 75 || // treat autoshot as a special spell to avoid trying to queue or failing to cast
+            spell->Id == AUTO_SHOT_SPELL_ID || // treat autoshot as a special spell to avoid trying to queue or failing to cast
             spell->Effect[0] == game::SpellEffects::SPELL_EFFECT_ATTACK ||
             spell->Attributes & game::SpellAttributes::SPELL_ATTR_TRADESPELL ||
             spell->Effect[0] == game::SpellEffects::SPELL_EFFECT_TRADE_SKILL ||

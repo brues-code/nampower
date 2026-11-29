@@ -28,7 +28,6 @@ set(SOURCE_FILES
         spellcast.hpp
         spellcast.cpp
         spellchannel.cpp
-        spellevents.hpp
         spellevents.cpp
         misc_scripts.hpp
         misc_scripts.cpp
@@ -48,16 +47,12 @@ set(SOURCE_FILES
         auras.cpp
         lua_refs.hpp
         lua_refs.cpp
-        autoattack.hpp
         autoattack.cpp
         player_scripts.hpp
         player_scripts.cpp
         unit_scripts.cpp
-        pet.hpp
         pet.cpp
-        unit.hpp
         unit.cpp
-        tooltip.hpp
         tooltip.cpp
         quest.cpp
         embedded_addon.cpp

@@ -6,8 +6,6 @@
 
 #include <windows.h>
 
-#include <fstream>
-#include <mutex>
 #include <string>
 
 #include "game.hpp"
@@ -26,6 +24,9 @@ namespace Nampower {
     constexpr uint32_t DISENCHANT_QUALITY_BLUE = 0x02;    // Rare
     constexpr uint32_t DISENCHANT_QUALITY_PURPLE = 0x04;  // Epic
 
+    constexpr uint32_t DISENCHANT_SPELL_ID = 13262;
+    constexpr uint32_t AUTO_SHOT_SPELL_ID = 75;
+
     // set by the build from NAMPOWER_TAG (nampower/CMakeLists.txt)
     constexpr uint32_t MAJOR_VERSION = NAMPOWER_VERSION_MAJOR;
     constexpr uint32_t MINOR_VERSION = NAMPOWER_VERSION_MINOR;
@@ -33,7 +34,6 @@ namespace Nampower {
     constexpr bool DEVELOPMENT_BUILD = NAMPOWER_DEVELOPMENT_BUILD;
 
     constexpr int32_t LUA_REGISTRYINDEX = -10000;
-    constexpr int32_t LUA_GLOBALSINDEX = -10001;
 
     extern uint32_t gLastBufferIncreaseTimeMs;
     extern uint32_t gLastBufferDecreaseTimeMs;
@@ -130,7 +130,6 @@ namespace Nampower {
     using lua_typeT = int (__fastcall *)(uintptr_t *, int);
     using lua_isstringT = bool (__fastcall *)(uintptr_t *, int);
     using lua_isnumberT = bool (__fastcall *)(uintptr_t *, int);
-    using lua_toflagT = uint32_t (__fastcall *)(uintptr_t *, int, uint32_t);
     using lua_tostringT = char *(__fastcall *)(uintptr_t *, int);
     using lua_tonumberT = double (__fastcall *)(uintptr_t *, int);
     using lua_pushnumberT = void (__fastcall *)(uintptr_t *, double);
@@ -146,11 +145,9 @@ namespace Nampower {
     using luaL_refT = int (__fastcall *)(uintptr_t *, int);
     using lua_touserdataT = void *(__fastcall *)(uintptr_t *, int);
     using lua_rawgetiT = void (__fastcall *)(uintptr_t *, int, int);
-    using luaL_unrefT = void (__fastcall *)(uintptr_t *, int, int);
 
     using WowSysMessageOutputInitializeT = void (__fastcall *)(void);
 
-    using PlaySpellVisual = void (__stdcall *)(int **param_1, void *param_2, int param_3, void **param_4);
     using CGUnit_C_GetEquippedItemAtSlotT = game::CGItem * (__thiscall *)(uintptr_t *unit, uint32_t slot);
     using CGBag_C_GetItemAtSlotT = game::CGItem_C * (__thiscall *)(uintptr_t *bag, uint32_t slot);
     using CanInspectUnitT = bool (__fastcall *)(uintptr_t *unit);
@@ -176,7 +173,6 @@ namespace Nampower {
 
     bool InSpellQueueWindow(uint32_t remainingCastTime, uint32_t remainingGcd, bool spellIsTargeting);
 
-    bool IsNonSwingSpellQueued();
 
     void ResetChannelingFlags();
 
@@ -188,7 +184,7 @@ namespace Nampower {
 
     void ResetDisenchantState();
 
-    bool processQueues();
+    void processQueues();
 
     uint32_t EffectiveCastEndMs();
 

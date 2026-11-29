@@ -24,7 +24,6 @@ namespace Nampower {
 
     int CDataStore::InternalFetchWrite(unsigned int pos, unsigned int bytes, unsigned char *&data, unsigned int &base,
                                        unsigned int &alloc) {
-        // if (pos + bytes > alloc) {
         alloc = (pos + bytes + 255) & 0xFFFFFF00;
         unsigned char *newData = new unsigned char[alloc];
         memcpy(newData, data, pos);

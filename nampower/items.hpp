@@ -115,7 +115,6 @@ namespace Nampower {
     extern std::array<std::array<CachedTrinketData, MAX_BAG_SLOTS>, MAX_BAGS> bagTrinketDataCache;
     extern std::array<CachedTrinketData, MAX_EQUIPPED_SLOTS> equippedTrinketDataCache;
 
-    uintptr_t *GetBagPtrFromContainer(uintptr_t *containerPtr);
 
     // The player's inventory, which holds the equipped items, backpack, bank and keyring slots, or nullptr
     uintptr_t *GetPlayerInventory();

@@ -51,8 +51,7 @@ namespace Nampower {
             return 0;
         }
 
-        auto const questId = *reinterpret_cast<uint32_t *>(Offsets::QuestDialogCurrentQuestId);
-        return questId > 0 ? questId : 0;
+        return *reinterpret_cast<uint32_t *>(Offsets::QuestDialogCurrentQuestId);
     }
 
     uint32_t __fastcall Script_GetQuestLogQuestIds(uintptr_t *luaState) {

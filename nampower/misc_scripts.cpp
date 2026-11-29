@@ -6,17 +6,9 @@
 #include "misc_scripts.hpp"
 #include "logging.hpp"
 #include "offsets.hpp"
-#include "party_member_fields.hpp"
-#include "items.hpp"
-#include "dbc_fields.hpp"
-#include "unit_fields.hpp"
 #include "helper.hpp"
-#include "lua_refs.hpp"
 #include "auras.hpp"
 #include "registration.hpp"
-#include <algorithm>
-#include <cctype>
-#include <cstdlib>
 #include <cstring>
 #include <string>
 
@@ -39,8 +31,6 @@ namespace Nampower {
     }
 
     uint32_t __fastcall Script_QueueScript(uintptr_t *luaState) {
-        DEBUG_LOG("Trying to queue script");
-
         auto const currentTime = GetTime();
         auto effectiveCastEndMs = EffectiveCastEndMs();
         auto remainingEffectiveCastTime = (effectiveCastEndMs > currentTime) ? effectiveCastEndMs - currentTime : 0;

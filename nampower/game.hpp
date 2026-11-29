@@ -1592,10 +1592,6 @@ namespace game {
         __int32 m_Duration; //0x0004
         char unknown[4]; //0x0008
         __int32 m_Duration2; //0x000C
-
-        __int32 GetDuration() {
-            return ((m_Duration / 1000) / 60);
-        }
     }; //Size=0x0010
 
     enum MovementFlags : uint32_t {
@@ -1847,6 +1843,9 @@ namespace game {
 
     // the unit's fields, or nullptr for a null unit
     UnitFields *GetUnitFields(uintptr_t *unit);
+
+    // the player's fields (PLAYER_* in the update fields), or nullptr for a null player unit
+    uint8_t *GetPlayerFields(uintptr_t *playerUnit);
 
     float UnitGetCombatReach(uintptr_t *unit);
 

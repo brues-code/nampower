@@ -44,10 +44,6 @@ namespace Nampower {
             Initialize();
         }
 
-        // Read an already created buffer. Read-Only (no writing)
-        CDataStore(void *data, int length) : m_buffer((unsigned char *) data), m_base(0),
-                                             m_alloc((unsigned int) -1), m_size(length), m_read(0) {}
-
         virtual ~CDataStore() { Destroy(); }
 
         virtual void Reset();

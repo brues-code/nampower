@@ -144,7 +144,7 @@ namespace Nampower {
     }
 
     void BeginCast(uint32_t castTime, const game::SpellRec *spell, const game::SpellCast *cast) {
-        if (cast != nullptr && cast->itemTarget == 0 && cast->caster != game::ClntObjMgrGetActivePlayerGuid()) {
+        if (cast->itemTarget == 0 && cast->caster != game::ClntObjMgrGetActivePlayerGuid()) {
             DEBUG_LOG("Ignoring non active player begin cast of spell " << game::GetSpellName(cast->spellId) << " "
                 << cast->spellId);
             return;
@@ -287,9 +287,9 @@ namespace Nampower {
             TriggerSpellQueuedEvent(NORMAL_QUEUE_POPPED, gLastNormalCastParams.spellId);
             gCastData.normalSpellQueued = false;
             gCastData.castingQueuedSpell = false;
-                gCastData.targetingSpellQueued = false;
-                gCastData.targetingSpellId = 0;
-                gCastData.numRetries = 0;
+            gCastData.targetingSpellQueued = false;
+            gCastData.targetingSpellId = 0;
+            gCastData.numRetries = 0;
         }
     }
 

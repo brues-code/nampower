@@ -4,25 +4,14 @@
 #include <vector>
 
 namespace Nampower {
-    // Vector to store pointers to all registered table refs
+    // the refs GetTableRef has set; each joins once, when it is set, and cleanup unsets them all
     static std::vector<int*> registeredTableRefs;
-
-    void RegisterTableRef(int* tableRefPtr) {
-        // Only register if not already in the list
-        for (auto ref : registeredTableRefs) {
-            if (ref == tableRefPtr) {
-                return;
-            }
-        }
-        registeredTableRefs.push_back(tableRefPtr);
-    }
 
     void GetTableRef(uintptr_t* luaState, int& tableRef) {
         // Create table if needed and push onto stack
         // Check for both LUA_REFNIL (-2) and 0 (default array initialization)
         if (tableRef == LUA_REFNIL || tableRef == 0) {
-            // Register this table ref if it's a new one
-            RegisterTableRef(&tableRef);
+            registeredTableRefs.push_back(&tableRef);
 
             lua_newtable(luaState);
             tableRef = luaL_ref(luaState, LUA_REGISTRYINDEX);

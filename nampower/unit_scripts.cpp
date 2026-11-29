@@ -260,7 +260,7 @@ namespace Nampower {
         using CGPartyInfo_NumMembersT = int (__fastcall *)();
         auto const numPartyMembers =
             reinterpret_cast<CGPartyInfo_NumMembersT>(static_cast<uint32_t>(Offsets::CGPartyInfo_NumMembers));
-        auto const partyMemberCount = numPartyMembers ? numPartyMembers() : 0;
+        auto const partyMemberCount = numPartyMembers();
 
         // if not in party or raid use local version
         if (gUserSettings.enableLocalSetRaidTarget &&
@@ -297,10 +297,6 @@ namespace Nampower {
 
         const size_t tokenLen = std::strlen(nameStr);
         const bool isHexToken = (nameStr[0] == '0' && (nameStr[1] == 'x' || nameStr[1] == 'X'));
-        const bool hasHexAndUnitSuffix = isHexToken && tokenLen > 18 &&
-                                      (_stricmp(nameStr + 18, "owner") == 0 ||
-                                       _stricmp(nameStr + 18, "target") == 0 ||
-                                       _stricmp(nameStr + 18, "pet") == 0);
 
         if (_strnicmp(nameStr, "mark", 4) == 0) {
             const char digit = nameStr[4];
@@ -311,7 +307,7 @@ namespace Nampower {
             }
         }
 
-        if (!isHexToken && !hasHexAndUnitSuffix) {
+        if (!isHexToken) {
             uint64_t result = original(nameStr);
             if (result != 0) {
                 return result;

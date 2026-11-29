@@ -354,9 +354,9 @@ namespace Nampower {
     // which runs the queues too, so without this the queued cast would replay itself until the stack overflows.
     bool gQueuesProcessed = false;
 
-    bool processQueues() {
+    void processQueues() {
         if (gQueuesProcessed) {
-            return false;
+            return;
         }
         gQueuesProcessed = true;
 
@@ -364,7 +364,7 @@ namespace Nampower {
             // check for high priority script
             if (RunQueuedScript(1)) {
                 // script ran, stop processing
-                return true;
+                return;
             }
 
             // a non gcd spell retried for its cooldown joins the non gcd queue once the cooldown is up
@@ -381,14 +381,14 @@ namespace Nampower {
 
                 if (EffectiveCastEndMs() <= currentTime) {
                     CastQueuedNonGcdSpell();
-                    return true;
+                    return;
                 }
             }
 
             // check for medium priority script
             if (RunQueuedScript(2)) {
                 // script ran, stop processing
-                return true;
+                return;
             }
 
             // check for normal spell
@@ -403,7 +403,7 @@ namespace Nampower {
                     // if more than MAX_TIME_SINCE_LAST_CAST_FOR_QUEUE seconds have passed since the last cast, ignore
                     if (currentTime - gLastCastData.startTimeMs < MAX_TIME_SINCE_LAST_CAST_FOR_QUEUE) {
                         CastQueuedNormalSpell();
-                        return true;
+                        return;
                     } else {
                         DEBUG_LOG("Ignoring queued cast of " << game::GetSpellName(gLastNormalCastParams.spellId)
                             << " due to max time since last cast");
@@ -424,13 +424,13 @@ namespace Nampower {
                     gCastData.cooldownNormalSpellQueued = false;
                     gCastData.normalSpellQueued = true;
                     CastQueuedNormalSpell();
-                    return true;
+                    return;
                 }
             }
 
             if (RunQueuedScript(3)) {
                 // script ran, stop processing
-                return true;
+                return;
             }
 
             // Check for disenchant all
@@ -440,13 +440,11 @@ namespace Nampower {
                 // Try to disenchant when timer has elapsed
                 if (gNextDisenchantTimeMs <= currentTime) {
                     if (TryDisenchant()) {
-                        return true;
+                        return;
                     }
                 }
             }
         }
-
-        return false;
     }
 
     int __fastcall OnSpriteRightClickHook(uint64_t objectGUID) {

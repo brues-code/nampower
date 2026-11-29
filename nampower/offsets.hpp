@@ -100,7 +100,6 @@ enum class Offsets : std::uint32_t {
     CGGameUI_GetPartyOrRaidMember = 0x00496400,
     CGGameUI_GetPartyOrRaidPet = 0x00496420,
 
-    PlaySpellVisual = 0X0060EDF0,
 
     SpellChannelStartHandler = 0x006E7550,
     SpellChannelUpdateHandler = 0x006E75F0,
@@ -162,7 +161,6 @@ enum class Offsets : std::uint32_t {
     lua_type = 0X006F3400,
     lua_isstring = 0x006F3510,
     lua_isnumber = 0X006F34D0,
-    lua_toflag = 0X006F1C10,
     lua_tostring = 0x006F3690,
     lua_tonumber = 0X006F3620,
     lua_pushnumber = 0X006F3810,
@@ -180,7 +178,6 @@ enum class Offsets : std::uint32_t {
     lua_touserdata = 0x006F3740,
     lua_gettop = 0x006F3070,
     luaL_ref = 0x006F5310,
-    luaL_unref = 0x006F5400,
 
     CGInputControlGetActive = 0XBE1148,
     LastHardwareAction = 0X00CF0BC8,

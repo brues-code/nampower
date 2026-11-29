@@ -195,8 +195,8 @@ namespace Nampower {
             return 0;
         }
 
-        // Check if 2nd param is strictly a string (type 4), not a number that lua_isstring would also match
-        if (lua_type(luaState, 2) == 4) {
+        // Check if 2nd param is strictly a string, not a number that lua_isstring would also match
+        if (lua_type(luaState, 2) == LUA_TSTRING) {
             auto const unitToken = lua_tostring(luaState, 2);
             auto const unitGuid = GetUnitGuidFromString(unitToken);
 
@@ -674,7 +674,7 @@ namespace Nampower {
 
         if (flatModificationValue != 0 && percentModificationValue >= 100) {
             percentModificationValue -= 100;
-        } else if (modifierType == 9 && percentModificationValue >= 100) {
+        } else if (modifierType == game::SPELLMOD_NOT_LOSE_CASTING_TIME && percentModificationValue >= 100) {
             percentModificationValue -= 100;
         }
 
@@ -741,8 +741,7 @@ namespace Nampower {
             return 1;
         }
 
-        // Get player fields pointer at byte offset 0xe68
-        auto playerFields = *reinterpret_cast<uint8_t **>(reinterpret_cast<uint8_t *>(playerUnit) + 0xe68);
+        auto playerFields = game::GetPlayerFields(playerUnit);
         if (!playerFields) {
             lua_pushnil(luaState);
             return 1;

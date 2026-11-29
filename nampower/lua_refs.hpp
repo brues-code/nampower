@@ -7,12 +7,9 @@
 #include <cstdint>
 
 namespace Nampower {
-    // Register a table ref to be cleaned up on shutdown
-    void RegisterTableRef(int* tableRefPtr);
-
-    // Get or create a table reference (renamed from EnsureValidTableRef)
+    // Pushes the table tableRef refers to, creating it first while tableRef is unset (LUA_REFNIL or 0)
     void GetTableRef(uintptr_t* luaState, int& tableRef);
 
-    // Cleanup all registered table refs
+    // Unsets every tableRef GetTableRef has set, for a Lua state the client is about to replace (/reload)
     void CleanupAllLuaTableRefs();
 }

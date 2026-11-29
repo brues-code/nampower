@@ -3,7 +3,9 @@
 //
 
 #include "custom_events.hpp"
-#include "autoattack.hpp"
+#include "game.hpp"
+#include "main.hpp"
+#include "cdatastore.hpp"
 #include "helper.hpp"
 #include "offsets.hpp"
 #include "logging.hpp"
@@ -68,17 +70,19 @@ namespace Nampower {
             uint32_t totalAbsorb = 0;
             uint32_t totalResist = 0;
 
-            // Read sub damage info
-            SubDamageInfo subDamageArray[MAX_ATTACK];
-            for (uint8_t i = 0; i < subDamageCount && i < MAX_ATTACK; i++) {
-                param_2->Get(subDamageArray[i].damageSchool);
-                param_2->Get(subDamageArray[i].coefficient);
-                param_2->Get(subDamageArray[i].damage);
-                param_2->Get(subDamageArray[i].absorb);
-                param_2->Get(subDamageArray[i].resist);
+            // each sub damage is school, coefficient, damage, absorb and resist; a round has up to 3
+            for (uint8_t i = 0; i < subDamageCount && i < 3; i++) {
+                uint32_t school, damage, absorb;
+                int32_t resist;
+                float coefficient;
+                param_2->Get(school);
+                param_2->Get(coefficient);
+                param_2->Get(damage);
+                param_2->Get(absorb);
+                param_2->Get(resist);
 
-                totalAbsorb += subDamageArray[i].absorb;
-                totalResist += subDamageArray[i].resist;
+                totalAbsorb += absorb;
+                totalResist += resist;
             }
 
             uint32_t victimState;

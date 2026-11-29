@@ -72,7 +72,6 @@ enum QueueEvents {
     NORMAL_QUEUE_POPPED,
     NON_GCD_QUEUED,
     NON_GCD_QUEUE_POPPED,
-    QUEUE_EVENT_COUNT // Keep track of the number of events
 };
 
 enum CastResult {

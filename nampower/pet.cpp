@@ -2,7 +2,7 @@
 // Created by pmacc on 3/1/2026.
 //
 
-#include "pet.hpp"
+#include "main.hpp"
 
 #include "game.hpp"
 #include "helper.hpp"
@@ -16,6 +16,11 @@
 #include <string>
 
 namespace Nampower {
+    using CGPetInfo_SetPetT = void (__fastcall *)(void *thisptr, void *dummy_edx, uint32_t guid1, uint32_t guid2);
+    using TogglePetSlotAutocastT = void (__fastcall *)(uint32_t slot);
+    using CGPetInfo_GetPetSpellActionT = void (__fastcall *)(uint32_t *action);
+    using CGPetInfo_SendPetActionT = void (__fastcall *)(uint32_t *action, uint64_t *target);
+
     CGPetInfo_SetPetT CGPetInfo_SetPetOriginal = nullptr;
     TogglePetSlotAutocastT TogglePetSlotAutocastOriginal = nullptr;
     CGPetInfo_GetPetSpellActionT CGPetInfo_GetPetSpellActionOriginal = nullptr;
@@ -28,7 +33,6 @@ namespace Nampower {
     constexpr uint32_t kReactStatePassive    = 0x06000000; // REACT_PASSIVE    = 0
     constexpr uint32_t kFelguardDisplayId = 7970;
     constexpr uint32_t kDoomguardDisplayId = 1912;
-    // constexpr uint32_t kDoomguardDisplayId = 4449;  // imp for testing
     constexpr uint32_t kInfernalDisplayId = 169;
     uint32_t gPendingToggleAutocastSlot = 0;
 
@@ -114,12 +118,7 @@ namespace Nampower {
     }
 
     void SaveGreaterDemonPreferences(uint32_t spellSlot, uint32_t actionData) {
-        uint32_t displayId = GetActivePetDisplayId();
-        if (displayId != kFelguardDisplayId && displayId != kDoomguardDisplayId && displayId != kInfernalDisplayId) {
-            return;
-        }
-
-        const char *cvarName = GetAutocastCvarNameForDisplayId(displayId);
+        const char *cvarName = GetAutocastCvarNameForDisplayId(GetActivePetDisplayId());
         if (!cvarName) {
             return;
         }
@@ -191,9 +190,6 @@ namespace Nampower {
         }
 
         auto const clientServicesSend = reinterpret_cast<ClientServices_SendT>(Offsets::ClientServices_Send);
-        if (!clientServicesSend) {
-            return;
-        }
 
         constexpr uint32_t CMSG_PET_SET_ACTION = 372;
         constexpr uint32_t CMSG_PET_ACTION = 373;

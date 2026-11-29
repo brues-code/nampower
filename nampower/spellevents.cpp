@@ -3,7 +3,7 @@
 //
 
 #include "custom_events.hpp"
-#include "spellevents.hpp"
+#include "main.hpp"
 #include "offsets.hpp"
 #include "logging.hpp"
 #include "spellcast.hpp"
@@ -13,6 +13,8 @@
 #include <sstream>
 
 namespace Nampower {
+    using UnitCombatLogDispelledT = void (__fastcall *)(uint64_t *casterGuid, uint64_t *targetGuid, uint32_t spellId);
+
     PacketHandlerT CastResultHandlerOriginal = nullptr;
     FastCallPacketHandlerT SpellStartHandlerOriginal = nullptr;
     FastCallPacketHandlerT PeriodicAuraLogHandlerOriginal = nullptr;
@@ -42,10 +44,7 @@ namespace Nampower {
     uint32_t __fastcall Script_SpellTargetUnitHook(uintptr_t *luaState) {
         auto const spellTargetUnit = Script_SpellTargetUnitOriginal;
 
-        // check if valid string
-        auto const lua_isstring = reinterpret_cast<lua_isstringT>(Offsets::lua_isstring);
         if (lua_isstring(luaState, 1)) {
-            auto const lua_tostring = reinterpret_cast<lua_tostringT>(Offsets::lua_tostring);
             auto const unitName = lua_tostring(luaState, 1);
 
             auto const guid = GetUnitGuidFromString(unitName);
@@ -202,13 +201,13 @@ namespace Nampower {
         }
 
         // ignore autoshot errors
-        if (spellId == 75) {
+        if (spellId == AUTO_SHOT_SPELL_ID) {
             DEBUG_LOG("Ignoring autoshot failure with result " << int(spellResult));
             return;
         }
 
-        // Check for Disenchant (13262) failure and stop the disenchant loop
-        if (spellId == 13262) {
+        // a failed Disenchant stops the disenchant loop
+        if (spellId == DISENCHANT_SPELL_ID) {
             DEBUG_LOG("Disenchant spell failed with result " << int(spellResult) << ", stopping disenchant loop");
             ResetDisenchantState();
         }
@@ -1325,8 +1324,8 @@ namespace Nampower {
 
         packet->m_read = rpos;
 
-        // ProcResist is always SPELL_MISS_RESIST (2)
-        TriggerSpellMissEvent(casterGuid, targetGuid, spellId, 2);
+        // a proc resist is always a resist
+        TriggerSpellMissEvent(casterGuid, targetGuid, spellId, game::SPELL_MISS_RESIST);
 
         return procResistHandler(opCode, packet);
     }
@@ -1380,8 +1379,7 @@ namespace Nampower {
 
         packet->m_read = rpos;
 
-        // SPELL_MISS_IMMUNE = 7
-        TriggerSpellMissEvent(casterGuid, targetGuid, spellId, 7);
+        TriggerSpellMissEvent(casterGuid, targetGuid, spellId, game::SPELL_MISS_IMMUNE);
 
         return spellOrDamageImmuneHandler(opCode, packet);
     }

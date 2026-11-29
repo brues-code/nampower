@@ -64,17 +64,11 @@ namespace Nampower {
         return false;
     }
 
-    static bool IsAuraVisibleInPackedFlags(const game::UnitFields *unitFields, uint32_t slot, uint8_t *packedOut = nullptr,
-                                    uint8_t *nibbleOut = nullptr) {
+    static bool IsAuraVisibleInPackedFlags(const game::UnitFields *unitFields, uint32_t slot) {
+        // a nibble of flags per slot
         auto *auraFlags = reinterpret_cast<const uint8_t *>(unitFields->auraFlags);
         uint8_t packedSlotFlags = auraFlags[slot / 2];
         uint8_t nibble = (slot & 1u) != 0 ? (packedSlotFlags >> 4) : packedSlotFlags;
-        if (packedOut) {
-            *packedOut = packedSlotFlags;
-        }
-        if (nibbleOut) {
-            *nibbleOut = nibble;
-        }
         return (nibble & 0x0Eu) != 0; // (flags & (NEGATIVE | PASSIVE | PERMANENT)) != 0
     }
 
@@ -88,10 +82,7 @@ namespace Nampower {
             return true;
         }
 
-        uint8_t packedSlotFlags = 0;
-        uint8_t nibble = 0;
-        bool isVisible = IsAuraVisibleInPackedFlags(unitFields, slot, &packedSlotFlags, &nibble);
-        return !isVisible;
+        return !IsAuraVisibleInPackedFlags(unitFields, slot);
     }
 
     static bool IsHiddenAura(const game::UnitFields *unitFields, uint32_t slot, uint32_t spellId, uint32_t state) {
@@ -163,15 +154,15 @@ namespace Nampower {
 
         auto auraLevels = unitFields->auraLevels;
         auto auraStacks = unitFields->auraApplications;
-        int luaUnitSlot = CalculateLuaUnitSlotFromAuraSlot(unitFields, slot);
 
         // for some crazy reason the stack count is 0 indexed but also 0 instead of -1 when removed
         auto luaStacks = (state == 1) ? auraStacks[slot] : auraStacks[slot] + 1;
 
         bool isHidden = IsHiddenAura(unitFields, slot, spellId, state);
         static char format[] = "%s%d%d%d%d%d%d";
-        GuidString const guidStr{isSelf ? playerGuid : unitGuid};
-        int eventLuaSlot = isHidden ? 0 : luaUnitSlot;
+        GuidString const guidStr{unitGuid};
+        // a hidden aura has no slot in the client's aura list
+        int eventLuaSlot = isHidden ? 0 : CalculateLuaUnitSlotFromAuraSlot(unitFields, slot);
 
         // Trigger the event with spellId as parameter
         FireCustomEvent(

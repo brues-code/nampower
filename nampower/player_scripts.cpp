@@ -181,16 +181,7 @@ namespace Nampower {
             return 0;
         }
 
-        constexpr uint32_t DISENCHANT_SPELL_ID = 13262;
-        bool hasDisenchant = false;
-        for (uint32_t slot = 0; slot < 1024; slot++) {
-            if (SpellIdAtSlot(slot, 0) == DISENCHANT_SPELL_ID) {
-                hasDisenchant = true;
-                break;
-            }
-        }
-
-        if (!hasDisenchant) {
+        if (ConvertSpellIdToSpellSlot(DISENCHANT_SPELL_ID, 0) < 0) {
             lua_error(luaState, "You do not have the Disenchant spell");
             return 0;
         }
@@ -308,7 +299,7 @@ namespace Nampower {
         gNextDisenchantTimeMs = currentTime + 5000;
 
         auto const castSpell = reinterpret_cast<Spell_C_CastSpellT>(Offsets::Spell_C_CastSpell);
-        bool success = castSpell(playerUnit, 13262, nullptr, itemGuid);
+        bool success = castSpell(playerUnit, DISENCHANT_SPELL_ID, nullptr, itemGuid);
 
         if (!success) {
             DEBUG_LOG("Cast failed, stopping disenchant");
@@ -349,8 +340,10 @@ namespace Nampower {
         return 3;
     }
 
+    // the player's positive aura slots, the ones a player can cancel
+    constexpr uint32_t kMaxCancelAuraSlots = 32;
+
     uint32_t __fastcall Script_CancelPlayerAuraSlot(uintptr_t *luaState) {
-        constexpr uint32_t kMaxCancelAuraSlots = 32;
         if (!lua_isnumber(luaState, 1)) {
             lua_error(luaState, "Usage: CancelPlayerAuraSlot(auraSlot)");
             return 0;
@@ -382,7 +375,6 @@ namespace Nampower {
     }
 
     uint32_t __fastcall Script_CancelPlayerAuraSpellId(uintptr_t *luaState) {
-        constexpr uint32_t kMaxCancelAuraSlots = 32;
         if (!lua_isnumber(luaState, 1)) {
             lua_error(luaState, "Usage: CancelPlayerAuraSpellId(spellId, [ignoreMissing])");
             return 0;

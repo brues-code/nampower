@@ -281,7 +281,7 @@ namespace Nampower {
                 return 0;
             }
         } else {
-            targetGuid = *reinterpret_cast<uint64_t *>(Offsets::LockedTargetGuid);
+            targetGuid = game::GetCurrentTargetGuid();
             if (targetGuid == 0) {
                 targetGuid = game::ClntObjMgrGetActivePlayerGuid();
             }
@@ -342,7 +342,7 @@ namespace Nampower {
                 return 0;
             }
         } else {
-            targetGuid = *reinterpret_cast<uint64_t *>(Offsets::LockedTargetGuid);
+            targetGuid = game::GetCurrentTargetGuid();
             if (targetGuid == 0) {
                 targetGuid = game::ClntObjMgrGetActivePlayerGuid();
             }
@@ -926,7 +926,6 @@ namespace Nampower {
         return 0;
     }
 
-    // won't do anything unless you uncomment line in process queues
     uint32_t __fastcall Script_GetAmmo(uintptr_t *luaState) {
         auto playerGuid = game::ClntObjMgrGetActivePlayerGuid();
         auto playerUnit = game::GetObjectPtr(playerGuid);
@@ -936,8 +935,7 @@ namespace Nampower {
             return 1;
         }
 
-        // Get player fields pointer at byte offset 0xe68
-        auto playerFields = *reinterpret_cast<uint8_t **>(reinterpret_cast<uint8_t *>(playerUnit) + 0xe68);
+        auto playerFields = game::GetPlayerFields(playerUnit);
         if (!playerFields) {
             lua_pushnil(luaState);
             return 1;

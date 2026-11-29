@@ -15,7 +15,6 @@ namespace Nampower {
     extern lua_typeT lua_type;
     extern lua_isstringT lua_isstring;
     extern lua_isnumberT lua_isnumber;
-    extern lua_toflagT lua_toflag;
     extern lua_tostringT lua_tostring;
     extern lua_tonumberT lua_tonumber;
     extern lua_pushnumberT lua_pushnumber;
@@ -29,21 +28,11 @@ namespace Nampower {
     extern luaL_refT luaL_ref;
     extern lua_touserdataT lua_touserdata;
     extern lua_rawgetiT lua_rawgeti;
-    extern luaL_unrefT luaL_unref;
 
     // Lua 5.0 constants
-    #ifndef LUA_REFNIL
-    #define LUA_REFNIL (-2)
-    #endif
-
-    #ifndef LUA_TTABLE
-    #define LUA_TTABLE 5
-    #endif
-
-    // Lua helper function - lua_istable implementation
-    inline bool lua_istable(uintptr_t *luaState, int idx) {
-        return lua_type(luaState, idx) == LUA_TTABLE;
-    }
+    constexpr int LUA_REFNIL = -2;
+    constexpr int LUA_TSTRING = 4;
+    constexpr int LUA_TTABLE = 5;
 
     int32_t GetSpellSlotAndTypeForName(const char *spellName, uint32_t *spellType);
 
