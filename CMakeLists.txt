@@ -25,15 +25,7 @@ project(${PROJECT_NAME})
 if( NOT CMAKE_BUILD_TYPE )
     set(CMAKE_BUILD_TYPE "RelWithDebInfo")
 endif()
-if(NOT DEFINED BOOST_ROOT)
-    set(BOOST_ROOT "C:/software/boost_1_80_0/boost")
-endif()
-if(NOT DEFINED BOOST_INCLUDEDIR)
-    set(BOOST_INCLUDEDIR "C:/software/boost_1_80_0")
-endif()
-if(NOT DEFINED BOOST_LIBRARYDIR)
-    set(BOOST_LIBRARYDIR "C:/software/boost_1_80_0/lib32-msvc-14.3")
-endif()
+# Dependencies come from scripts/setup-deps.ps1; CMakePresets.json passes BOOST_ROOT and HADESMEM_ROOT.
 set (Boost_DETAILED_FAILURE_MSG ON)
 set (Boost_DEBUG ON)
 
@@ -52,38 +44,19 @@ else()
 endif()
 
 if ("x_${CMAKE_BUILD_TYPE}" STREQUAL "x_Debug")
-    set(HADESMEM_BUILD "Debug")
-    if(NOT DEFINED HADESMEM_ROOT)
-        set(HADESMEM_ROOT "C:/software/hadesmem-v142-Debug-Win32")
-    endif()
     link_directories("${Boost_LIBRARY_DIR_DEBUG}")
 else()
-    set(HADESMEM_BUILD "Release")
-    if(NOT DEFINED HADESMEM_ROOT)
-        set(HADESMEM_ROOT "C:/software/hadesmem-v142-Release-Win32")
-    endif()
     link_directories("${Boost_LIBRARY_DIR_RELEASE}")
 endif()
 
 if (CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "64-bit unsupported.  nampower integrates with the 1.12.1 client which is only 32 bit")
-else()
-    set(HADESMEM_ARCH "Win32")
 endif()
 
-if ("x_${HADESMEM_ROOT}" STREQUAL "x_")
-    if (EXISTS "${CMAKE_SOURCE_DIR}/hadesmem-v${MSVC_TOOLSET_VERSION}-${HADESMEM_BUILD}-${HADESMEM_ARCH}")
-        set(HADESMEM_ROOT "${CMAKE_SOURCE_DIR}/hadesmem-v${MSVC_TOOLSET_VERSION}-${HADESMEM_BUILD}-${HADESMEM_ARCH}")
-        set(HADESMEM_LIB_DIR "${HADESMEM_ROOT}/lib")
-    else()
-        message(FATAL_ERROR "HADESMEM_ROOT not set.  ${PROJECT_NAME} requires hadesmem, available at https://github.com/namreeb/hadesmem")
-    endif()
-else()
-    set(HADESMEM_LIB_DIR "${HADESMEM_ROOT}/lib")
-endif()
+set(HADESMEM_LIB_DIR "${HADESMEM_ROOT}/lib")
 
 if (NOT EXISTS "${HADESMEM_ROOT}/include/memory/hadesmem")
-    message(FATAL_ERROR "hadesmem not found at ${HADESMEM_ROOT}")
+    message(FATAL_ERROR "hadesmem not found at '${HADESMEM_ROOT}'.  Run scripts/setup-deps.ps1 and configure with 'cmake --preset release'")
 else()
     message(STATUS "hadesmem found at ${HADESMEM_ROOT}")
 endif()
@@ -105,10 +78,6 @@ include_directories(
 
 link_directories("${HADESMEM_LIB_DIR}")
 
-# Use dynamic CRT (/MD) to match the prebuilt hadesmem libs (asmjit, udis86)
-# which ship pre-compiled with dynamic runtime linkage.
-
-# Link static libraries
 add_subdirectory(loader)
 add_subdirectory(nampower)
 

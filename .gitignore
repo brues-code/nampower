@@ -11,3 +11,5 @@
 /nampower/cmake-build*/
 .claude/
 /Logs/
+/deps/
+/artifact/
