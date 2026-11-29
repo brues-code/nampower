@@ -751,40 +751,28 @@ namespace Nampower {
     }
 
     uint32_t __fastcall Script_GetAmmo(uintptr_t *luaState) {
-        auto playerGuid = game::ClntObjMgrGetActivePlayerGuid();
-        auto playerUnit = game::GetObjectPtr(playerGuid);
-
-        if (!playerUnit) {
-            lua_pushnil(luaState);
-            return 1;
-        }
-
-        auto playerFields = game::GetPlayerFields(playerUnit);
+        auto const playerUnit = game::GetObjectPtr(game::ClntObjMgrGetActivePlayerGuid());
+        auto const playerFields = playerUnit ? game::GetPlayerFields(playerUnit) : nullptr;
         if (!playerFields) {
             lua_pushnil(luaState);
             return 1;
         }
 
-        // Get PLAYER_AMMO_ID at byte offset 0x102c from player fields
-        auto ammoId = *reinterpret_cast<uint32_t *>(playerFields + 0x102c);
+        // PLAYER_AMMO_ID
+        auto const ammoId = *reinterpret_cast<uint32_t *>(playerFields + 0x102c);
         if (ammoId == 0) {
             lua_pushnil(luaState);
             return 1;
         }
 
-        // the stacks in the backpack and bags 1-4
-        uint32_t totalCount = 0;
-        for (int32_t bagIndex = 0; bagIndex <= 4; ++bagIndex) {
-            VisitBagSlots(bagIndex, [&](game::CGItem_C *item, uint32_t) {
-                if (item && item->itemFields && game::GetItemId(item) == ammoId) {
-                    totalCount += item->itemFields->stackCount;
-                }
-                return false;
-            });
-        }
+        // the count the ammo slot shows: CountInventoryItemsByEntry over the player's carried items (scope 0), as
+        // GetInventoryItemCount gives it
+        using CountInventoryItemsByEntryT = int32_t (__thiscall *)(uintptr_t *inventory, uint32_t entry, uint32_t scope);
+        auto const count = reinterpret_cast<CountInventoryItemsByEntryT>(Offsets::CountInventoryItemsByEntry)(
+            game::GetPlayerInventoryPtr(playerUnit), ammoId, 0);
 
         lua_pushnumber(luaState, static_cast<double>(ammoId));
-        lua_pushnumber(luaState, static_cast<double>(totalCount));
+        lua_pushnumber(luaState, static_cast<double>(count));
         return 2;
     }
 

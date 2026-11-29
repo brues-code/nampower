@@ -4,101 +4,55 @@
 
 #pragma once
 
-#include <cassert>
-#include <cstdlib>
 #include <cstdint>
-#include <logging.hpp>
 
 namespace Nampower {
 
+    // The client's data store, the type of every message it sends and receives. A store made here is one of the
+    // client's plain stores: its vtable, so the client's functions grow and free its buffer with Storm memory, and
+    // the client's own readers and writers.
     class CDataStore {
     public:
+        const void *m_vtable;
         unsigned char *m_buffer;
         unsigned int m_base;        // base offset
-        unsigned int m_alloc;        // amount of space allocated, -1 = no ownership of data
+        unsigned int m_alloc;       // amount of space allocated, -1 = no ownership of data
         unsigned int m_size;        // total written data (write position)
         unsigned int m_read;        // read position. -1 when not finalized.
 
-    protected:
+        // an empty store for writing, as the client sets one up on its stack
+        CDataStore();
 
-        // Buffer Control
-        virtual void InternalInitialize(unsigned char *&buffer, unsigned int &, unsigned int &);
+        ~CDataStore();
 
-        virtual void InternalDestroy(unsigned char *&buffer, unsigned int &, unsigned int &);
+        CDataStore(const CDataStore &) = delete;
 
-        virtual int
-        InternalFetchRead(unsigned int, unsigned int size, unsigned char *&data, unsigned int &, unsigned int &);
+        CDataStore &operator=(const CDataStore &) = delete;
 
-        virtual int InternalFetchWrite(unsigned int, unsigned int, unsigned char *&, unsigned int &, unsigned int &);
-
-        // Cleanup / Destroy
-        void Initialize();
-
-        void Destroy();
-
-    public:
-
-        // Create an empty buffer for writing
-        CDataStore() : m_buffer(0), m_base(0), m_alloc(0),
-                       m_size(0), m_read((unsigned int) -1) {
-            Initialize();
-        }
-
-        virtual ~CDataStore() { Destroy(); }
-
-        virtual void Reset();
-
-        virtual int IsRead();
-
-        virtual void Finalize();
-
-        void GetPackedGuid(uint64_t &val);
-
-        template<typename T>
-        void Put(T val) {
-            if ((m_size < m_base) || (m_size + sizeof(T) > m_alloc + m_base)) {
-                // make sure we can write sizeof(T) data
-                if (!AssertFetchWrite(m_size, sizeof(T))) {
-                    return;
-                }
-            }
-            T *pos = (T *) (m_buffer - m_base + m_size);
-            *pos = val;
-
-            m_size += sizeof(T);
-        }
+        // ends the writing, so the store can be sent
+        void Finalize() { m_read = 0; }
 
         // true once a Get has run past the end of the data
         bool Overrun() const { return m_read > m_size; }
 
-        // leaves val as it was when the data ends first
-        template<typename T>
-        void Get(T &val) {
-            unsigned int bytes = m_read + sizeof(T);
-            if (bytes > m_size) {
-                m_read = m_size + 1;
-                return;
-            }
+        // Each Get reads at the cursor and advances it. When the data ends first, the cursor moves past the end and
+        // val keeps its value.
+        void Get(uint8_t &val);
+        void Get(uint16_t &val);
+        void Get(int16_t &val);
+        void Get(uint32_t &val);
+        void Get(int32_t &val);
+        void Get(uint64_t &val);
+        void Get(float &val);
 
-            if ((m_read < m_base) || (bytes > m_alloc + m_base)) {
-                if (!AssertFetchRead(m_read, sizeof(T))) {
-                    m_read = m_alloc + 1;
-                    return;
-                }
-            }
-            val = *(T *) (m_buffer - m_base + m_read);
-            m_read += sizeof(T);
-        }
+        // a GUID written as a mask byte and its nonzero bytes
+        void GetPackedGuid(uint64_t &val);
 
-        // Assertion Methods
-        bool AssertFetchWrite(unsigned int pos, unsigned int bytes);
-
-        bool AssertFetchRead(unsigned int pos, unsigned int bytes);
-
-        // Buffer Related
-        virtual void GetBufferParams(const void **, unsigned int *, unsigned int *);
-
-        virtual void DetachBuffer(void **, unsigned *, unsigned int *);
+        void Put(uint8_t val);
+        void Put(uint16_t val);
+        void Put(uint32_t val);
+        void Put(uint64_t val);
+        void Put(float val);
     };
 
 }

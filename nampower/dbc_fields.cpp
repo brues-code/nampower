@@ -125,7 +125,9 @@ namespace Nampower {
         {"startRecoveryTime", offsetof(game::SpellRec, StartRecoveryTime), FieldType::UINT32},
         {"maxTargetLevel", offsetof(game::SpellRec, MaxTargetLevel), FieldType::UINT32},
         {"spellFamilyName", offsetof(game::SpellRec, SpellFamilyName), FieldType::UINT32},
-        {"spellFamilyFlags", offsetof(game::SpellRec, SpellFamilyFlags), FieldType::UINT64},
+        // the 64-bit mask as two exact 32-bit words, which the bit library can test
+        {"spellFamilyFlagsLow", offsetof(game::SpellRec, SpellFamilyFlags), FieldType::UINT32},
+        {"spellFamilyFlagsHigh", offsetof(game::SpellRec, SpellFamilyFlags) + 4, FieldType::UINT32},
         {"maxAffectedTargets", offsetof(game::SpellRec, MaxAffectedTargets), FieldType::UINT32},
         {"dmgClass", offsetof(game::SpellRec, DmgClass), FieldType::UINT32},
         {"preventionType", offsetof(game::SpellRec, PreventionType), FieldType::UINT32},
@@ -170,9 +172,6 @@ namespace Nampower {
                 return;
             case FieldType::FLOAT:
                 lua_pushnumber(luaState, reinterpret_cast<const float *>(fieldPtr)[index]);
-                return;
-            case FieldType::UINT64:
-                lua_pushnumber(luaState, static_cast<double>(reinterpret_cast<const uint64_t *>(fieldPtr)[index]));
                 return;
             case FieldType::GUID:
                 PushGuidString(luaState, reinterpret_cast<const uint64_t *>(fieldPtr)[index]);

@@ -105,7 +105,8 @@ Related structs live in `nampower/game.hpp` (notably `SpellRec` and `ItemStats_C
 - `recoveryTime`
 - `requiredAuraVision`
 - `school`
-- `spellFamilyFlags`
+- `spellFamilyFlagsHigh` (bits 32-63 of the spell family mask)
+- `spellFamilyFlagsLow` (bits 0-31 of the spell family mask)
 - `spellFamilyName`
 - `spellIconID`
 - `spellLevel`

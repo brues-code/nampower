@@ -51,9 +51,8 @@ namespace Nampower {
     }
 
     void EnableSpellTargeting(const game::SpellRec *spell) {
-        // set s_needtargets 00cecac0
-        auto s_needtargets = reinterpret_cast<uint32_t *>(Offsets::SpellNeedsTargets);
-        *s_needtargets = spell->Targets;
+        // the 16-bit word of target kinds the pending spell needs
+        *reinterpret_cast<uint16_t *>(Offsets::SpellNeedsTargets) = static_cast<uint16_t>(spell->Targets);
 
         auto const CursorSetCursorMode = reinterpret_cast<void (__fastcall *)(uint32_t)>(Offsets::CursorSetCursorMode);
         CursorSetCursorMode(2); // CAST_CURSOR
@@ -716,7 +715,7 @@ namespace Nampower {
         // simulate a cancel to clear the cast bar but only when there should be a cast time
         // mining/herbing have cast time but aren't on Gcd, don't cancel them
         if (!ret && gLastCastData.castTimeMs > 0 && gLastCastData.wasOnGcd && !gCastData.ignoreCancelDueToCooldown) {
-            auto inTargetingMode = *reinterpret_cast<int *>(Offsets::SpellNeedsTargets);
+            auto inTargetingMode = *reinterpret_cast<uint16_t *>(Offsets::SpellNeedsTargets);
             auto spellIsOnCooldown = IsSpellOnCooldown(spellId);
             if (inTargetingMode == 0 &&
                 !gCastData.pendingOnSwingCast &&

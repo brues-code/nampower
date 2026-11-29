@@ -133,7 +133,7 @@ namespace Nampower {
         }
 
         // Calls signal(token) for each unit token that names the unit and that the NP_EnableUnitEvents* settings
-        // let through. Like the client, player, pet, target and npc always pass.
+        // let through, in the client's order (0x515C50). Like the client, player, pet, target and npc always pass.
         template<typename Signal>
         void ForEachUnitToken(const UnitNames &names, Signal signal) {
             if (names.player)
@@ -142,10 +142,6 @@ namespace Nampower {
                 signal(UNIT_PET);
             if (names.target)
                 signal(UNIT_TARGET);
-            if (names.npc)
-                signal(UNIT_NPC);
-            if (names.mouseover && gUserSettings.enableUnitEventsMouseover)
-                signal(UNIT_MOUSEOVER);
             if (names.partyIndex > 0 && gUserSettings.enableUnitEventsParty)
                 signal(UNIT_PARTY[names.partyIndex - 1]);
             if (names.partyPetIndex > 0 && gUserSettings.enableUnitEventsParty && gUserSettings.enableUnitEventsPet)
@@ -154,6 +150,10 @@ namespace Nampower {
                 signal(UNIT_RAID[names.raidIndex - 1]);
             if (names.raidPetIndex > 0 && gUserSettings.enableUnitEventsRaid && gUserSettings.enableUnitEventsPet)
                 signal(UNIT_RAIDPET[names.raidPetIndex - 1]);
+            if (names.npc)
+                signal(UNIT_NPC);
+            if (names.mouseover && gUserSettings.enableUnitEventsMouseover)
+                signal(UNIT_MOUSEOVER);
         }
 
         // the nampower event that repeats a unit event with the unit's GUID, or Count for none

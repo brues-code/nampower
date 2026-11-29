@@ -36,6 +36,33 @@ namespace Nampower {
     // the packet counts targets in a byte
     constexpr int MAX_SPELL_TARGETS = 255;
 
+    // the targets of a spell start or go message
+    struct SpellTargetGuids {
+        uint64_t unit = 0;
+        uint64_t corpseOwner = 0; // the player whose corpse is the target
+    };
+
+    // Reads the target block at the cursor with the client's reader (0x7E4ED0), which fills a zeroed record with the
+    // mask at +0x14 and the unit, game object or corpse GUID at +0x18
+    SpellTargetGuids ReadSpellTargetGuids(CDataStore *packet) {
+        using ReadSpellCastTargetsT = void (__fastcall *)(void *targets, CDataStore *msg);
+        alignas(8) uint8_t targets[0xF0] = {};
+        reinterpret_cast<ReadSpellCastTargetsT>(Offsets::ReadSpellCastTargets)(targets, packet);
+
+        auto const mask = *reinterpret_cast<const uint16_t *>(targets + 0x14);
+        auto const objectGuid = *reinterpret_cast<const uint64_t *>(targets + 0x18);
+
+        SpellTargetGuids guids;
+        if (mask & game::TARGET_FLAG_UNIT) {
+            guids.unit = objectGuid;
+        } else if (!(mask & game::TARGET_FLAG_OBJECT) && (mask & (game::TARGET_FLAG_CORPSE | game::TARGET_FLAG_PVP_CORPSE))) {
+            if (auto *corpse = game::ClntObjMgrObjectPtr(game::TYPEMASK_CORPSE, objectGuid)) {
+                guids.corpseOwner = game::GetCorpseOwner(corpse);
+            }
+        }
+        return guids;
+    }
+
     enum SpellType : uint32_t {
         SPELL_TYPE_NORMAL = 0,
         SPELL_TYPE_CHANNELING = 1,
@@ -451,15 +478,16 @@ namespace Nampower {
 
         auto const rpos = packet->m_read;
 
-        uint32_t spellId;
+        uint32_t spellId = 0;
         packet->Get(spellId);
 
-        uint8_t status;
+        uint8_t status = 0;
         packet->Get(status);
 
-        // the reason follows only a failure
+        // as the client reads it, only status 2 is a failure, and only a failure carries a reason
+        auto const failed = status == 2;
         uint8_t spellCastResult = 0;
-        if (status != 0) {
+        if (failed) {
             packet->Get(spellCastResult);
         }
 
@@ -473,7 +501,7 @@ namespace Nampower {
 
         // if the cast was successful and the spell cast result was successful, and we have a latency
         // attempt to calculate the server delay
-        if (status == 0 && spellCastResult == 0 && currentLatency > 0) {
+        if (!failed && currentLatency > 0) {
             // try to find the cast in the history
             auto castParams = gCastHistory.findOldestWaitingForServerSpellId(spellId);
 
@@ -496,7 +524,7 @@ namespace Nampower {
         uint64_t matchingCastId = 0;
 
         // update cast history
-        if (status == 0) {
+        if (!failed) {
             auto castParams = gCastHistory.findOldestWaitingForServerSpellId(spellId);
             if (castParams) {
                 // successes normally for the oldest cast
@@ -796,10 +824,10 @@ namespace Nampower {
                      uint32_t spellId, CDataStore *packet) {
         auto const rpos = packet->m_read;
 
-        int16_t castFlags;
+        uint16_t castFlags = 0;
         packet->Get(castFlags);
 
-        uint8_t numTargetsHit;
+        uint8_t numTargetsHit = 0;
         packet->Get(numTargetsHit);
 
         static uint64_t targetHitGuids[MAX_SPELL_TARGETS];
@@ -810,43 +838,24 @@ namespace Nampower {
 
         uint64_t casterGuidValue = casterGUID ? *casterGUID : 0;
 
-        uint8_t numTargetsMissed;
+        uint8_t numTargetsMissed = 0;
         packet->Get(numTargetsMissed);
         for (int i = 0; i < numTargetsMissed; ++i) {
-            uint64_t missedTargetGuid;
+            uint64_t missedTargetGuid = 0;
             packet->Get(missedTargetGuid);
 
-            uint8_t missCondition;
+            uint8_t missCondition = 0;
             packet->Get(missCondition);
             // Reflect entries include an extra result byte in SpellGoTargets.
             if (missCondition == game::SPELL_MISS_REFLECT) {
-                uint8_t reflectResult;
+                uint8_t reflectResult = 0;
                 packet->Get(reflectResult);
             }
 
             TriggerSpellMissEvent(casterGuidValue, missedTargetGuid, spellId, missCondition);
         }
 
-        int16_t spellCastTargetMask;
-        packet->Get(spellCastTargetMask);
-
-        uint64_t unitTargetGUID = 0;
-        uint64_t corpseTargetGUID = 0;
-        if (spellCastTargetMask & (game::TARGET_FLAG_UNIT | game::TARGET_FLAG_PVP_CORPSE | game::TARGET_FLAG_OBJECT | game::TARGET_FLAG_CORPSE | game::TARGET_FLAG_UNK2)) {
-            if (spellCastTargetMask & game::TARGET_FLAG_UNIT) {
-                packet->GetPackedGuid(unitTargetGUID);
-            } else if (spellCastTargetMask & (game::TARGET_FLAG_OBJECT | game::TARGET_FLAG_OBJECT_UNK)) {
-                uint64_t goTargetGUID = 0;
-                packet->GetPackedGuid(goTargetGUID);
-            } else if (spellCastTargetMask & (game::TARGET_FLAG_CORPSE | game::TARGET_FLAG_PVP_CORPSE)) {
-                uint64_t corpseGUID = 0;
-                packet->GetPackedGuid(corpseGUID);
-                auto *corpse = game::ClntObjMgrObjectPtr(game::TYPEMASK_CORPSE, corpseGUID);
-                if (corpse) {
-                    corpseTargetGUID = game::GetCorpseOwner(corpse);
-                }
-            }
-        }
+        auto const targets = ReadSpellTargetGuids(packet);
 
         uint32_t itemId = 0;
         if (itemGUID && *itemGUID != 0 && *itemGUID != casterGuidValue) {
@@ -857,7 +866,7 @@ namespace Nampower {
             }
         }
 
-        TriggerSpellGoEvent(itemId, spellId, casterGuidValue, unitTargetGUID, corpseTargetGUID, castFlags,
+        TriggerSpellGoEvent(itemId, spellId, casterGuidValue, targets.unit, targets.corpseOwner, castFlags,
                             numTargetsHit, numTargetsMissed);
 
         // reset read pointer
@@ -912,48 +921,23 @@ namespace Nampower {
 
         if (opCode == 0x131) {
             // 8 + 8 + 4 + 2 + 4 but first 2 guids are packed
-            uint64_t itemGuid;
+            uint64_t itemGuid = 0;
             packet->GetPackedGuid(itemGuid);
 
-            uint64_t casterGuid;
+            uint64_t casterGuid = 0;
             packet->GetPackedGuid(casterGuid);
 
-            uint32_t spellId;
+            uint32_t spellId = 0;
             packet->Get(spellId);
 
-            uint16_t castFlags;
+            uint16_t castFlags = 0;
             packet->Get(castFlags);
 
-            uint32_t castTime;
+            uint32_t castTime = 0;
             packet->Get(castTime);
             auto const serverCastTime = castTime; // castTime may be replaced by the gcd below
 
-            int16_t spellCastTargetMask;
-            packet->Get(spellCastTargetMask);
-
-            uint64_t unitTargetGUID = 0;
-            uint64_t goTargetGUID = 0;
-            uint64_t corpseTargetGUID = 0;
-            uint64_t itemTargetGUID = 0;
-
-            if (spellCastTargetMask & (game::TARGET_FLAG_UNIT | game::TARGET_FLAG_PVP_CORPSE | game::TARGET_FLAG_OBJECT | game::TARGET_FLAG_CORPSE | game::TARGET_FLAG_UNK2)) {
-                if (spellCastTargetMask & game::TARGET_FLAG_UNIT) {
-                    packet->GetPackedGuid(unitTargetGUID);
-                } else if (spellCastTargetMask & (game::TARGET_FLAG_OBJECT | game::TARGET_FLAG_OBJECT_UNK)) {
-                    packet->GetPackedGuid(goTargetGUID);
-                } else if (spellCastTargetMask & (game::TARGET_FLAG_CORPSE | game::TARGET_FLAG_PVP_CORPSE)) {
-                    uint64_t corpseGUID = 0;
-                    packet->GetPackedGuid(corpseGUID);
-                    auto *corpse = game::ClntObjMgrObjectPtr(game::TYPEMASK_CORPSE, corpseGUID);
-                    if (corpse) {
-                        corpseTargetGUID = game::GetCorpseOwner(corpse);
-                    }
-                }
-            }
-
-            if (spellCastTargetMask & (game::TARGET_FLAG_ITEM | game::TARGET_FLAG_TRADE_ITEM)) {
-                packet->GetPackedGuid(itemTargetGUID);
-            }
+            auto const targets = ReadSpellTargetGuids(packet);
 
             uint32_t itemId = 0;
             if (itemGuid != 0 && itemGuid != casterGuid) {
@@ -964,7 +948,7 @@ namespace Nampower {
                 }
             }
 
-            TriggerSpellStartEvent(itemId, spellId, casterGuid, unitTargetGUID, corpseTargetGUID, castFlags, castTime);
+            TriggerSpellStartEvent(itemId, spellId, casterGuid, targets.unit, targets.corpseOwner, castFlags, castTime);
 
             if (casterGuid == game::ClntObjMgrGetActivePlayerGuid()) {
                 auto const spellInfo = game::GetSpellInfo(spellId);

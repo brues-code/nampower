@@ -514,7 +514,7 @@ Returns the player's currently equipped ammo item ID and the total quantity rema
 - If no ammo is equipped: returns `nil`
 - Otherwise returns two values:
   - 1st param (number): The ammo item ID
-  - 2nd param (number): Total ammo count across backpack and bags 1-4
+  - 2nd param (number): Total ammo count the player carries, the number the ammo slot shows (`GetInventoryItemCount("player", GetInventorySlotInfo("AmmoSlot"))`)
 
 **Examples:**
 ```lua

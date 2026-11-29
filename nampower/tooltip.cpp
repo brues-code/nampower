@@ -2,21 +2,24 @@
 
 #include "cooldown.hpp"
 #include "items.hpp"
+#include "offsets.hpp"
 #include "registration.hpp"
 
+#include <intrin.h>
 #include <cstdio>
 #include <cstring>
 #include <unordered_map>
 
 namespace Nampower {
+    // ExpandSpellText: copies the spell's description into buffer with its tokens expanded
     using SpellParserParseTextT = bool (__fastcall *)(game::SpellRec *spellRec,
                                                       char *buffer,
                                                       int bufferSize,
-                                                      float param_4,
-                                                      float param_5,
-                                                      float param_6,
-                                                      float param_7,
-                                                      float param_8);
+                                                      uint32_t pet,
+                                                      uint32_t level,
+                                                      uint32_t aura,
+                                                      uint32_t stack,
+                                                      uint32_t unmodified);
 
     using CGTooltip_SetItemT = int (__fastcall *)(void *thisptr,
                                                   void *dummy_edx,
@@ -49,29 +52,6 @@ namespace Nampower {
     };
     static uint32_t gActiveTooltipItemId = 0;
 
-    static bool ItemHasOnUseSpellId(uint32_t itemId, uint32_t spellId) {
-        auto const *itemStats = GetItemStats(itemId);
-        if (!itemStats || spellId == 0) {
-            return false;
-        }
-
-        for (int i = 0; i < 5; ++i) {
-            auto const spellCooldownMs = itemStats->m_spellCooldown[i] > 0 ? itemStats->m_spellCooldown[i] : 0;
-            auto const spellCategoryCooldownMs = itemStats->m_spellCategoryCooldown[i] > 0
-                                                     ? itemStats->m_spellCategoryCooldown[i]
-                                                     : 0;
-            auto const spellTrigger = itemStats->m_spellTrigger[i];
-            if (static_cast<uint32_t>(itemStats->m_spellID[i]) == spellId &&
-                spellTrigger != game::ITEM_SPELLTRIGGER_ON_EQUIP &&
-                spellTrigger != game::ITEM_SPELLTRIGGER_CHANCE_ON_HIT &&
-                (spellCooldownMs > 0 || spellCategoryCooldownMs > 0)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     int __fastcall CGTooltip_SetItemHook(void *thisptr,
                               void *dummy_edx,
                               uint32_t itemId,
@@ -93,13 +73,14 @@ namespace Nampower {
         return result;
     }
 
+    // the cooldown of an item's on-use spell, the longer of its own and its category's, or 0 for another spell
     static uint32_t GetTooltipItemCooldownDurationMs(uint32_t itemId, uint32_t spellId) {
         auto const detail = GetItemSpellCooldownDetail(itemId, spellId);
-        auto durationMs = detail.individualDurationMs;
-        if (detail.categoryDurationMs > durationMs) {
-            durationMs = detail.categoryDurationMs;
+        if (!detail.itemHasActiveSpell) {
+            return 0;
         }
-        return durationMs;
+        return detail.categoryDurationMs > detail.individualDurationMs ? detail.categoryDurationMs
+                                                                       : detail.individualDurationMs;
     }
 
     static uint32_t GetKnownSpellIcdDurationMs(uint32_t spellId) {
@@ -176,24 +157,40 @@ namespace Nampower {
         return AppendTooltipText(buffer, bufferSize, chanceText);
     }
 
+    // True when the expansion is for a tooltip: the passive talent, spell, item and aura builders call it from
+    // these return addresses. The craft and trainer descriptions, which Lua receives, are left as the client makes them.
+    static bool IsTooltipExpansion(uintptr_t returnAddress) {
+        switch (returnAddress) {
+            case Offsets::ExpandSpellTextReturnPassiveTalent: // BuildPassiveTalent
+            case Offsets::ExpandSpellTextReturnSpell: // BuildSpell
+            case Offsets::ExpandSpellTextReturnItemSpell: // BuildItem, the item's spells
+            case Offsets::ExpandSpellTextReturnItemSetBonus: // BuildItem, the set bonuses
+            case Offsets::ExpandSpellTextReturnAura: // BuildAura
+                return true;
+            default:
+                return false;
+        }
+    }
+
     bool __fastcall SpellParserParseTextHook(game::SpellRec *spellRec,
                                   char *buffer,
                                   int bufferSize,
-                                  float param_4,
-                                  float param_5,
-                                  float param_6,
-                                  float param_7,
-                                  float param_8) {
-        auto const spellParserParseText = SpellParserParseTextOriginal;
-        auto const result = spellParserParseText(spellRec, buffer, bufferSize, param_4, param_5, param_6, param_7,
-                                                 param_8);
+                                  uint32_t pet,
+                                  uint32_t level,
+                                  uint32_t aura,
+                                  uint32_t stack,
+                                  uint32_t unmodified) {
+        auto const returnAddress = reinterpret_cast<uintptr_t>(_ReturnAddress());
+        auto const result = SpellParserParseTextOriginal(spellRec, buffer, bufferSize, pet, level, aura, stack,
+                                                         unmodified);
 
-        if (!result || !gUserSettings.enableEnhancedTooltips || !spellRec || !buffer || bufferSize <= 0) {
+        if (!result || !gUserSettings.enableEnhancedTooltips || !spellRec || !buffer || bufferSize <= 0 ||
+            !IsTooltipExpansion(returnAddress)) {
             return result;
         }
 
         // Add item cooldown if on use spell
-        if (gActiveTooltipItemId != 0 && ItemHasOnUseSpellId(gActiveTooltipItemId, spellRec->Id)) {
+        if (gActiveTooltipItemId != 0) {
             AppendTooltipDurationText(buffer,
                                       static_cast<size_t>(bufferSize),
                                       "CD",

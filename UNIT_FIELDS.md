@@ -26,7 +26,7 @@ These fields return a single value (number).
 ### Object References (UINT64 – 0x... string in lua)
 These fields contain GUIDs (globally unique identifiers) for game objects:
 
-- **charm** - GUID of the unit that has charmed this unit
+- **charm** - GUID of the unit this unit has charmed
 - **summon** - GUID of the unit's current summon
 - **charmedBy** - GUID of the unit that charmed this unit
 - **summonedBy** - GUID of the unit that summoned this unit

@@ -159,10 +159,10 @@ namespace Nampower {
         }
 
         auto requestedRank0Index = requestedRank - 1;
-        auto dataStore = CDataStore();
-        dataStore.Put<uint32_t>(CMSG_LEARN_TALENT);
-        dataStore.Put<uint32_t>(static_cast<uint32_t>(talentId));
-        dataStore.Put<uint32_t>(static_cast<uint32_t>(requestedRank0Index));
+        CDataStore dataStore;
+        dataStore.Put(CMSG_LEARN_TALENT);
+        dataStore.Put(static_cast<uint32_t>(talentId));
+        dataStore.Put(static_cast<uint32_t>(requestedRank0Index));
         dataStore.Finalize();
 
         auto const clientServicesSend = reinterpret_cast<ClientServices_SendT>(Offsets::ClientServices_Send);

@@ -1706,7 +1706,7 @@ namespace game {
         float powerCostMultiplier[7]; // Size:7
     } UnitFields;
 
-    // sizeof = 0x148 (328 bytes)
+    // sizeof = 0xC8 (200 bytes); the member record that holds it is 0x148
     struct CGPartyMemberPetInfo {
         /* 0x000 */ uint64_t guid;                // flag 0x000800
         /* 0x008 */ char     name[80];            // flag 0x001000 — null-terminated, max 0x50 chars
@@ -1738,6 +1738,8 @@ namespace game {
         /* 0x07A */ uint16_t _auraPad[3];          // unused padding
         /* 0x080 */ CGPartyMemberPetInfo pet;
     };
+    static_assert(sizeof(CGPartyMemberPetInfo) == 0xC8, "CGPartyMemberPetInfo size");
+    static_assert(sizeof(CGPartyMemberInfo) == 0x148, "CGPartyMemberInfo size");
 
     using CGGameUI_GetPartyOrRaidMemberT = CGPartyMemberInfo *(__fastcall *)(uint64_t *guid);
     using CGGameUI_GetPartyOrRaidPetT    = CGPartyMemberPetInfo *(__fastcall *)(uint64_t *guid);

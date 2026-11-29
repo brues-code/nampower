@@ -102,7 +102,7 @@ namespace Nampower {
     }
 
     void SetSelectionTarget(uint64_t target) {
-        auto dataStore = CDataStore();
+        CDataStore dataStore;
         uint32_t opcode = 317; // CMSG_SET_SELECTION
         dataStore.Put(opcode);
         dataStore.Put(target);

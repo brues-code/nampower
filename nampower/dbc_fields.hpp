@@ -18,7 +18,6 @@ namespace Nampower {
         UINT32,
         FLOAT,
         STRING,
-        UINT64, // pushed as a number
         GUID,   // a uint64 pushed as a GUID string
         UINT8,
         UINT16,
