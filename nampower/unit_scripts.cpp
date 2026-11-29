@@ -271,8 +271,9 @@ namespace Nampower {
 
         const size_t tokenLen = std::strlen(nameStr);
         const bool isHexToken = (nameStr[0] == '0' && (nameStr[1] == 'x' || nameStr[1] == 'X'));
+        const bool isMarkToken = _strnicmp(nameStr, "mark", 4) == 0;
 
-        if (_strnicmp(nameStr, "mark", 4) == 0) {
+        if (isMarkToken) {
             const char digit = nameStr[4];
             if (digit >= '1' && digit <= '8' && nameStr[5] == '\0') {
                 const uint32_t markIndex = static_cast<uint32_t>(digit - '1');
@@ -281,7 +282,9 @@ namespace Nampower {
             }
         }
 
-        if (!isHexToken) {
+        // The original raises for a token that starts with none of its prefixes, which a mark token never does, so
+        // it would raise before the suffix forms below (mark1target, mark1pet) were reached
+        if (!isHexToken && !isMarkToken) {
             uint64_t result = original(nameStr);
             if (result != 0) {
                 return result;

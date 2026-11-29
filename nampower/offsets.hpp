@@ -218,7 +218,7 @@ enum class Offsets : std::uint32_t {
 
     CGItem_C_Use = 0x005D8D00,
     CGItem_C_GetInventoryArt = 0x005D88B0,
-    CGItem_C_ItemIsQuestOrSoulbound = 0x005DA2C0,
+    CGItem_C_IsBound = 0x005DA2C0,
 
     SpellRangeDBMaxId = 0x00c0d7a0,
     SpellRangeDBArray = 0x00c0d79c,

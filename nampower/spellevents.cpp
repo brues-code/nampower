@@ -222,6 +222,10 @@ namespace Nampower {
         TriggerSpellFailedSelfEvent(spellId, spellResult, failedByServer);
 
         ResetCastFlags();
+        // the client clears the failed spell's global cooldown only for a failure from the server (0x6E1D7C)
+        if (failedByServer) {
+            gCastData.gcdEndMs = 0;
+        }
 
         if (spellId == gCastData.onSwingSpellId) {
             ResetOnSwingFlags();

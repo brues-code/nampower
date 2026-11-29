@@ -188,18 +188,22 @@ namespace Nampower {
             auto const unitToken = lua_tostring(luaState, 2);
             auto const unitGuid = GetUnitGuidFromString(unitToken);
 
-            if (unitGuid != 0) {
-                auto const spellName = lua_tostring(luaState, 1);
-                uint32_t bookType = 0;
-                auto spellSlot = GetSpellSlotAndTypeForName(spellName, &bookType);
-
-                if (spellSlot >= 0) {
-                    auto const castSpell = reinterpret_cast<CGSpellBook_CastSpellT>(Offsets::CGSpellBook_CastSpell);
-                    castSpell(spellSlot, bookType, unitGuid);
-                }
-
+            // A token naming no unit casts nothing. The original would read it as its on-self flag, so "targettarget"
+            // would cast on the player and "party3" on the current target.
+            if (unitGuid == 0) {
                 return 0;
             }
+
+            auto const spellName = lua_tostring(luaState, 1);
+            uint32_t bookType = 0;
+            auto spellSlot = GetSpellSlotAndTypeForName(spellName, &bookType);
+
+            if (spellSlot >= 0) {
+                auto const castSpell = reinterpret_cast<CGSpellBook_CastSpellT>(Offsets::CGSpellBook_CastSpell);
+                castSpell(spellSlot, bookType, unitGuid);
+            }
+
+            return 0;
         }
 
         // Fall through to original for normal calls (no 2nd param, or number "on self" flag)
@@ -209,8 +213,8 @@ namespace Nampower {
 
 
     uint32_t __fastcall Script_CastSpellNoQueue(uintptr_t *luaState) {
-        // If 3rd arg is a unit token, resolve target and call directly
-        if (lua_isstring(luaState, 3)) {
+        // If 3rd arg is a unit token, resolve target and call directly. A number is the original's on-self flag.
+        if (lua_type(luaState, 3) == LUA_TSTRING) {
             uint32_t spellSlot = 0, bookType = 0;
             auto const getSpellSlotFromLua = reinterpret_cast<GetSpellSlotFromLuaT>(Offsets::GetSpellSlotFromLua);
             if (!getSpellSlotFromLua(luaState, &spellSlot, &bookType)) {
@@ -220,6 +224,10 @@ namespace Nampower {
 
             auto const unitToken = lua_tostring(luaState, 3);
             auto const targetGuid = GetUnitGuidFromString(unitToken);
+            // a token naming no unit casts nothing, as for CastSpellByName
+            if (targetGuid == 0) {
+                return 0;
+            }
 
             DEBUG_LOG("CastSpellNoQueue with unit token");
             gNoQueueCast = true;
@@ -255,7 +263,6 @@ namespace Nampower {
 
         ClearQueuedSpells();
         ResetCastFlags();
-        ResetChannelingFlags();
 
         auto const spellStopCasting = Script_SpellStopCastingOriginal;
         return spellStopCasting(luaState);
@@ -334,6 +341,12 @@ namespace Nampower {
 
                 auto const target = lua_isstring(luaState, 2) ? lua_tostring(luaState, 2) : "target";
                 uint64_t targetGUID = GetUnitGuidFromString(target);
+                // The range check measures the locked target for GUID 0 and answers 1 for a GUID with no object
+                // (CheckSpellTargetRange 0x6E4440), so a unit that is not there is out of range here
+                if (targetGUID == 0 || !game::ClntObjMgrObjectPtr(game::TYPEMASK_UNIT, targetGUID)) {
+                    lua_pushnumber(luaState, 0);
+                    return 1;
+                }
 
                 const auto playerGuid = game::ClntObjMgrGetActivePlayerGuid();
                 if (playerGuid == 0) {

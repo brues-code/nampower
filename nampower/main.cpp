@@ -230,10 +230,9 @@ namespace Nampower {
     }
 
     void ResetCastFlags() {
-        // don't reset delayEndMs
+        // don't reset delayEndMs, nor gcdEndMs: a cancel leaves the client's global cooldown running
         gCastData.castEndMs = 0;
         gCastData.castSpellId = 0;
-        gCastData.gcdEndMs = 0;
         ResetChannelingFlags();
     }
 

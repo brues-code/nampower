@@ -143,12 +143,16 @@ namespace Nampower {
     }
 
     // the bags only: neither equipped items nor the bank
-    PlayerItemSearchResult FindPlayerDisenchantItem(uint32_t qualityBitmask, bool includeSoulbound) {
-        auto const itemIsQuestOrSoulbound = reinterpret_cast<CGItem_C_ItemIsQuestOrSoulboundT>(
-            Offsets::CGItem_C_ItemIsQuestOrSoulbound);
+    PlayerItemSearchResult FindPlayerDisenchantItem(uint32_t itemId, uint32_t qualityBitmask, bool includeSoulbound) {
+        auto const isBound = reinterpret_cast<CGItem_C_IsBoundT>(Offsets::CGItem_C_IsBound);
 
         return FindItemInBags({0, 1, 2, 3, 4}, [&](game::CGItem_C *item) {
-            auto const *itemStats = GetItemStats(game::GetItemId(item));
+            auto const currentItemId = game::GetItemId(item);
+            if (itemId != 0 && currentItemId != itemId) {
+                return false;
+            }
+
+            auto const *itemStats = GetItemStats(currentItemId);
             if (!itemStats) {
                 return false;
             }
@@ -158,9 +162,12 @@ namespace Nampower {
                 return false;
             }
 
-            // Skip soulbound items only if includeSoulbound is false
-            if (!includeSoulbound && itemIsQuestOrSoulbound(item)) {
+            if (!includeSoulbound && isBound(item)) {
                 return false;
+            }
+
+            if (itemId != 0) {
+                return true;
             }
 
             if (itemStats->m_class != game::ITEM_CLASS_WEAPON && itemStats->m_class != game::ITEM_CLASS_ARMOR) {

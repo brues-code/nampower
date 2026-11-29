@@ -16,7 +16,7 @@ namespace Nampower {
     using DBCache_ItemCacheDBGetRowT = uint32_t * (__thiscall  *)(void *this_ptr, uint32_t itemId, uint64_t *guid, TooltipItemStatsCallbackT callback, uintptr_t *userData, bool requestIfMissing);
 
     using GetInventoryArtT = char * (__fastcall *)(uint32_t displayId);
-    using CGItem_C_ItemIsQuestOrSoulboundT = uint32_t (__fastcall *)(game::CGItem_C *item);
+    using CGItem_C_IsBoundT = bool (__fastcall *)(game::CGItem_C *item);
 
     constexpr int32_t EQUIPPED_BAG_INDEX = -3;
     constexpr int32_t BANK_BAG_INDEX = -1;
@@ -189,6 +189,8 @@ namespace Nampower {
     void ResolveCachedItemName(uint32_t &searchItemId, const char *&searchItemName);
     bool DoesItemMatch(uint32_t itemId, uint32_t searchItemId, const char *searchItemName);
     PlayerItemSearchResult FindPlayerItem(uint32_t searchItemId, const char *searchItemName);
-    PlayerItemSearchResult FindPlayerDisenchantItem(uint32_t qualityBitmask, bool includeSoulbound = false);
+    // The next item in the bags to disenchant: the item id when one is given, else a weapon or armor piece of a quality
+    // in the bitmask. Quest items are always skipped, and bound items unless includeSoulbound is set.
+    PlayerItemSearchResult FindPlayerDisenchantItem(uint32_t itemId, uint32_t qualityBitmask, bool includeSoulbound);
 
 }

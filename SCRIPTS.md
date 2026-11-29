@@ -1003,19 +1003,19 @@ For example can make a macro with
 to cast 2 frostbolts in a row.  Currently, can only queue 1 GCD spell at a time and 5 non gcd spells.  This means you can't do 3 frostbolts in a row with one macro.
 
 #### CastSpellByName(spellName, [onSelfOrUnit])
-The vanilla `CastSpellByName` is enhanced to accept a unit token string (e.g. "mouseover", "party1", "focus", etc.) or a GUID string as the second parameter to cast on that unit.  The original behavior of passing `1` to cast on self is preserved.
+The vanilla `CastSpellByName` is enhanced to accept a unit token string (e.g. "mouseover", "party1", "mark1target", etc.) or a GUID string as the second parameter to cast on that unit.  A token that names no unit casts nothing.  The original behavior of passing `1` to cast on self is preserved.
 
 #### CastSpellByNameNoQueue(spellName, [onSelfOrUnit])
 Will force a spell cast to never queue even if your settings would normally queue.  Can be used to fix addons that don't work with queued spells.  Supports the same unit string parameter as `CastSpellByName`.
 
-#### CastSpellNoQueue(spellId, spellBook [, unit])
-Same as `CastSpellByNameNoQueue` but takes a numeric spell ID and spellbook type instead of a spell name.  `spellBook` is `spell` for player spells and `pet` for pet spells.  Accepts the same spell slot formats as the enhanced `CastSpell` (numeric slot, spell name string, or `"spellId:123"` prefix).
+#### CastSpellNoQueue(spellSlot, spellBook [, unit])
+Same as `CastSpellByNameNoQueue` but takes a spellbook slot and spellbook type instead of a spell name.  `spellBook` is `spell` for player spells and `pet` for pet spells.  Accepts the same spell slot formats as the enhanced `CastSpell` (numeric slot, spell name string, or `"spellId:123"` prefix).
 
-The optional `unit` parameter accepts any unit token (e.g. `"target"`, `"mouseover"`, `"focus"`, a GUID string) to cast on a specific unit.  The original CastSpell doesn't support this as it is registered with only 2 arguments currently.
+The optional `unit` parameter accepts any unit token (e.g. `"target"`, `"mouseover"`, a GUID string) to cast on a specific unit.  A token that names no unit casts nothing.  A number in its place is the original `CastSpell` on-self flag.
 
 ```lua
--- Cast spell ID 133 (Fireball) on mouseover without queuing
-CastSpellNoQueue(133, 0, "mouseover")
+-- Cast Fireball on mouseover without queuing
+CastSpellNoQueue("spellId:133", 0, "mouseover")
 
 -- Cast by slot without a unit token (uses current target)
 CastSpellNoQueue(5, 0)
@@ -1041,7 +1041,7 @@ Takes a spell name or spell id and an optional target.  Target can the usual UNI
 
 If using spell name it must be a spell you have in your spellbook.  If using spell id it can be any spell id.
 
-Returns 1 if the spell is in range, 0 if not in range, and -1 if the spell is not valid for this check (must be TARGET_UNIT_PET, TARGET_UNIT_TARGET_ENEMY, TARGET_UNIT_TARGET_ALLY, TARGET_UNIT_TARGET_ANY).
+Returns 1 if the spell is in range, 0 if not in range or the target unit does not exist, and -1 if the spell is not valid for this check (must be TARGET_UNIT_PET, TARGET_UNIT_TARGET_ENEMY, TARGET_UNIT_TARGET_ALLY, TARGET_UNIT_TARGET_ANY).
 This is because this uses the same underlying function as `IsActionInRange` which returns 1 for spells that are not single target which can be misleading.
 
 On-next-swing spells (Heroic Strike, Raptor Strike, Maul, Cleave) are checked against melee swing range: the 2D distance to the target must be less than both units' combat reach plus 4/3 yards, and the range is never less than 5 yards. The client alone treats these spells as in range anywhere within 100 yards.
