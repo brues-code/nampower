@@ -30,9 +30,7 @@ namespace Nampower {
     // Maps to store separate references for nested array fields (for main table functions)
     static std::unordered_map<std::string, int> unitFieldsNestedArrayRefs;
 
-    uint32_t Script_GetRaidTargets(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
-
+    uint32_t __fastcall Script_GetRaidTargets(uintptr_t *luaState) {
         auto raidTargets =
             reinterpret_cast<uint64_t *>(static_cast<uint32_t>(Offsets::CGRaidInfo_m_raidtargets));
 
@@ -47,9 +45,7 @@ namespace Nampower {
         return 1;
     }
 
-    uint32_t Script_GetUnitData(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr(); // pcall leads to corrupted lua state pointer on added scripts, not sure why
-
+    uint32_t __fastcall Script_GetUnitData(uintptr_t *luaState) {
         if (!lua_isstring(luaState, 1)) {
             lua_error(luaState, "Usage: GetUnitData(unitToken, [copy]) - unitToken can be 'player', 'target', 'pet', etc., or a GUID string");
             return 0;
@@ -122,9 +118,7 @@ namespace Nampower {
         return 1;
     }
 
-    uint32_t Script_GetUnitField(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr(); // pcall leads to corrupted lua state pointer on added scripts, not sure why
-
+    uint32_t __fastcall Script_GetUnitField(uintptr_t *luaState) {
         if (!lua_isstring(luaState, 1) || !lua_isstring(luaState, 2)) {
             lua_error(luaState, "Usage: GetUnitField(unitToken, fieldName, [copy]) - unitToken can be 'player', 'target', 'pet', etc., or a GUID string");
             return 0;
@@ -233,9 +227,7 @@ namespace Nampower {
         return 0;
     }
 
-    uint32_t Script_SetMouseoverUnit(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
-
+    uint32_t __fastcall Script_SetMouseoverUnit(uintptr_t *luaState) {
         uint64_t guid = 0;
         if (lua_isstring(luaState, 1)) {
             const char *unitToken = lua_tostring(luaState, 1);
@@ -259,9 +251,7 @@ namespace Nampower {
         return 1;
     }
 
-    uint32_t Script_SetLocalRaidTargetIndex(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
-
+    uint32_t __fastcall Script_SetLocalRaidTargetIndex(uintptr_t *luaState) {
         if (!lua_isstring(luaState, 1) || !lua_isnumber(luaState, 2)) {
             lua_error(luaState, "Usage: SetLocalRaidTargetIndex(unitStr, raidTargetIndex)");
             return 0;
@@ -365,9 +355,7 @@ namespace Nampower {
         return original(luaState);
     }
 
-    uint32_t Script_GetUnitGUID(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
-
+    uint32_t __fastcall Script_GetUnitGUID(uintptr_t *luaState) {
         if (!lua_isstring(luaState, 1)) {
             lua_error(luaState, "Usage: GetUnitGUID(unitToken)");
             return 0;
@@ -472,8 +460,6 @@ namespace Nampower {
     }
 
     uint32_t __fastcall CSimpleFrame_GetNameHook(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
-
         static auto typeIdCounter = reinterpret_cast<uint32_t *>(0x00CEEF6C);
         static auto nameplateTypeId = reinterpret_cast<uint32_t *>(0x00CF0C3C);
 

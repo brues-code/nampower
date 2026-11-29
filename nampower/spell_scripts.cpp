@@ -39,9 +39,7 @@ namespace Nampower {
     // Map to store separate references for nested array fields (for main table function)
     static std::unordered_map<std::string, int> spellRecNestedArrayRefs;
 
-    uint32_t Script_GetCurrentCastingInfo(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr(); // pcall leads to corrupted lua state pointer on added scripts, not sure why
-
+    uint32_t __fastcall Script_GetCurrentCastingInfo(uintptr_t *luaState) {
         auto const castingSpellId = reinterpret_cast<uint32_t *>(Offsets::CastingSpellId);
         lua_pushnumber(luaState, *castingSpellId);
 
@@ -83,9 +81,7 @@ namespace Nampower {
         return 7;
     }
 
-    uint32_t Script_GetCastInfo(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr(); // pcall leads to corrupted lua state pointer on added scripts, not sure why
-
+    uint32_t __fastcall Script_GetCastInfo(uintptr_t *luaState) {
         uint32_t activeSpellId = 0;
         uint32_t castEndTime = 0;
 
@@ -142,9 +138,7 @@ namespace Nampower {
         return 1;
     }
 
-    uint32_t Script_ChannelStopCastingNextTick(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr(); // pcall leads to corrupted lua state pointer on added scripts, not sure why
-
+    uint32_t __fastcall Script_ChannelStopCastingNextTick(uintptr_t *luaState) {
         if (gCastData.channeling) {
             DEBUG_LOG("ChannelStopCastingNextTick activated, canceling next tick");
             gCastData.cancelChannelNextTick = true;
@@ -153,9 +147,7 @@ namespace Nampower {
         return 0;
     }
 
-    uint32_t Script_GetSpellIconTexture(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr(); // pcall leads to corrupted lua state pointer on added scripts, not sure why
-
+    uint32_t __fastcall Script_GetSpellIconTexture(uintptr_t *luaState) {
         if (!lua_isnumber(luaState, 1)) {
             lua_error(luaState, "Usage: GetSpellIconTexture(spellIconId)");
             return 0;
@@ -187,9 +179,7 @@ namespace Nampower {
         return 1;
     }
 
-    uint32_t Script_CastSpellByNameNoQueue(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr(); // pcall leads to corrupted lua state pointer on added scripts, not sure why
-
+    uint32_t __fastcall Script_CastSpellByNameNoQueue(uintptr_t *luaState) {
         DEBUG_LOG("Casting next spell without queuing");
         // turn on forceQueue and then call regular CastSpellByName
         gNoQueueCast = true;
@@ -201,8 +191,6 @@ namespace Nampower {
     }
 
     uint32_t __fastcall Script_CastSpellByNameHook(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
-
         if (!lua_isstring(luaState, 1)) {
             lua_error(luaState, "Usage: CastSpellByName(name [, onSelfOrUnit])");
             return 0;
@@ -233,9 +221,7 @@ namespace Nampower {
     }
 
 
-    uint32_t Script_CastSpellNoQueue(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
-
+    uint32_t __fastcall Script_CastSpellNoQueue(uintptr_t *luaState) {
         // If 3rd arg is a unit token, resolve target and call directly
         if (lua_isstring(luaState, 3)) {
             uint32_t spellSlot = 0, bookType = 0;
@@ -266,9 +252,7 @@ namespace Nampower {
         return result;
     }
 
-    uint32_t Script_QueueSpellByName(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr(); // pcall leads to corrupted lua state pointer on added scripts, not sure why
-
+    uint32_t __fastcall Script_QueueSpellByName(uintptr_t *luaState) {
         DEBUG_LOG("Force queuing next cast spell");
         // turn on forceQueue and then call regular CastSpellByName
         gForceQueueCast = true;
@@ -308,9 +292,7 @@ namespace Nampower {
         return dx * dx + dy * dy < reach * reach;
     }
 
-    uint32_t Script_IsSpellInRange(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr(); // pcall leads to corrupted lua state pointer on added scripts, not sure why
-
+    uint32_t __fastcall Script_IsSpellInRange(uintptr_t *luaState) {
         auto param1IsString = lua_isstring(luaState, 1);
         auto param1IsNumber = lua_isnumber(luaState, 1);
         if (param1IsString || param1IsNumber) {
@@ -412,9 +394,7 @@ namespace Nampower {
         return 0;
     }
 
-    uint32_t Script_IsSpellUsable(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr(); // pcall leads to corrupted lua state pointer on added scripts, not sure why
-
+    uint32_t __fastcall Script_IsSpellUsable(uintptr_t *luaState) {
         auto param1IsString = lua_isstring(luaState, 1);
         auto param1IsNumber = lua_isnumber(luaState, 1);
 
@@ -469,9 +449,7 @@ namespace Nampower {
         return 0;
     }
 
-    uint32_t Script_GetSpellIdForName(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr(); // pcall leads to corrupted lua state pointer on added scripts, not sure why
-
+    uint32_t __fastcall Script_GetSpellIdForName(uintptr_t *luaState) {
         if (lua_isstring(luaState, 1)) {
             auto const spellName = lua_tostring(luaState, 1);
             auto const spellId = GetSpellIdFromSpellName(spellName);
@@ -484,9 +462,7 @@ namespace Nampower {
         return 0;
     }
 
-    uint32_t Script_GetSpellNameAndRankForId(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr(); // pcall leads to corrupted lua state pointer on added scripts, not sure why
-
+    uint32_t __fastcall Script_GetSpellNameAndRankForId(uintptr_t *luaState) {
         if (lua_isnumber(luaState, 1)) {
             auto const spellId = uint32_t(lua_tonumber(luaState, 1));
             auto const spell = game::GetSpellInfo(spellId);
@@ -507,9 +483,7 @@ namespace Nampower {
         return 0;
     }
 
-    uint32_t Script_GetSpellSlotTypeIdForName(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr(); // pcall leads to corrupted lua state pointer on added scripts, not sure why
-
+    uint32_t __fastcall Script_GetSpellSlotTypeIdForName(uintptr_t *luaState) {
         if (lua_isstring(luaState, 1)) {
             auto const spellName = lua_tostring(luaState, 1);
             uint32_t bookType;
@@ -559,9 +533,7 @@ namespace Nampower {
         return 0;
     }
 
-    uint32_t Script_GetSpellRec(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr(); // pcall leads to corrupted lua state pointer on added scripts, not sure why
-
+    uint32_t __fastcall Script_GetSpellRec(uintptr_t *luaState) {
         if (!lua_isnumber(luaState, 1)) {
             lua_error(luaState, "Usage: GetSpellRec(spellId, [copy])");
             return 0;
@@ -617,9 +589,7 @@ namespace Nampower {
         return 1; // Return the table
     }
 
-    uint32_t Script_GetSpellRecField(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr(); // pcall leads to corrupted lua state pointer on added scripts, not sure why
-
+    uint32_t __fastcall Script_GetSpellRecField(uintptr_t *luaState) {
         if (!lua_isnumber(luaState, 1) || !lua_isstring(luaState, 2)) {
             lua_error(luaState, "Usage: GetSpellRecField(spellId, fieldName, [copy])");
             return 0;
@@ -742,9 +712,7 @@ namespace Nampower {
         return 0;
     }
 
-    uint32_t Script_GetSpellModifiers(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr(); // pcall leads to corrupted lua state pointer on added scripts, not sure why
-
+    uint32_t __fastcall Script_GetSpellModifiers(uintptr_t *luaState) {
         if (!lua_isnumber(luaState, 1) || !lua_isnumber(luaState, 2)) {
             lua_error(luaState, "Usage: GetSpellModifiers(spellId, modifierType) - modifierType: 0=DAMAGE, 1=DURATION, 2=THREAT, 3=ATTACK_POWER, 4=CHARGES, 5=RANGE, 6=RADIUS, 7=CRITICAL_CHANCE, 8=ALL_EFFECTS, 9=NOT_LOSE_CASTING_TIME, 10=CASTING_TIME, 11=COOLDOWN, 12=SPEED, 14=COST, 15=CRIT_DAMAGE_BONUS, 16=RESIST_MISS_CHANCE, 17=JUMP_TARGETS, 18=CHANCE_OF_SUCCESS, 19=ACTIVATION_TIME, 20=EFFECT_PAST_FIRST, 21=CASTING_TIME_OLD, 22=DOT, 23=HASTE, 24=SPELL_BONUS_DAMAGE, 27=MULTIPLE_VALUE, 28=RESIST_DISPEL_CHANCE");
             return 0;
@@ -794,8 +762,6 @@ namespace Nampower {
     }
 
     uint32_t __fastcall GetSpellSlotFromLuaHook(uintptr_t *luaState, uint32_t *slot, uint32_t *type) {
-        luaState = GetLuaStatePtr();
-
         // Check if first parameter is not a number
         if (lua_isnumber(luaState, 1) == 0) {
             const char *spellStr = lua_tostring(luaState, 1);
@@ -860,9 +826,7 @@ namespace Nampower {
         return 0;
     }
 
-    uint32_t Script_GetSpellPower(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
-
+    uint32_t __fastcall Script_GetSpellPower(uintptr_t *luaState) {
         auto playerGuid = game::ClntObjMgrGetActivePlayerGuid();
         auto playerUnit = game::GetObjectPtr(playerGuid);
 
@@ -906,9 +870,7 @@ namespace Nampower {
         return 7;
     }
 
-    uint32_t Script_GetSpellDuration(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
-
+    uint32_t __fastcall Script_GetSpellDuration(uintptr_t *luaState) {
         if (!lua_isnumber(luaState, 1)) {
             lua_error(luaState, "Usage: GetSpellDuration(spellId [, ignoreModifiers])");
             return 0;
@@ -943,9 +905,7 @@ namespace Nampower {
     //  +0x08  maxRange  (float)
     //  +0x0c  flags     (uint32)
     //  +0x10  name      (char* x8 locales + uint32 mask = 36 bytes)
-    uint32_t Script_GetSpellRangeData(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
-
+    uint32_t __fastcall Script_GetSpellRangeData(uintptr_t *luaState) {
         if (!lua_isnumber(luaState, 1)) {
             lua_error(luaState, "Usage: GetSpellRangeData(rangeIndex)");
             return 0;

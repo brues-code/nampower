@@ -64,9 +64,7 @@ namespace Nampower {
     static char textureKey[] = "texture";
     static char itemLevelKey[] = "itemLevel";
 
-    uint32_t Script_GetItemIconTexture(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr(); // pcall leads to corrupted lua state pointer on added scripts, not sure why
-
+    uint32_t __fastcall Script_GetItemIconTexture(uintptr_t *luaState) {
         if (!lua_isnumber(luaState, 1)) {
             lua_error(luaState, "Usage: GetItemIconTexture(displayInfoId)");
             return 0;
@@ -306,9 +304,7 @@ namespace Nampower {
         }
     }
 
-    uint32_t Script_FindPlayerItemSlot(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
-
+    uint32_t __fastcall Script_FindPlayerItemSlot(uintptr_t *luaState) {
         auto playerGuid = game::ClntObjMgrGetActivePlayerGuid();
         auto playerUnit = game::GetObjectPtr(playerGuid);
 
@@ -351,9 +347,7 @@ namespace Nampower {
         return 2;
     }
 
-    uint32_t Script_UseItemIdOrName(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
-
+    uint32_t __fastcall Script_UseItemIdOrName(uintptr_t *luaState) {
         if (!lua_isnumber(luaState, 1) && !lua_isstring(luaState, 1)) {
             lua_error(luaState, "Usage: UseItemIdOrName(itemIdOrName, [target])");
             return 0;
@@ -406,9 +400,7 @@ namespace Nampower {
         return 1;
     }
 
-    uint32_t Script_UseTrinket(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
-
+    uint32_t __fastcall Script_UseTrinket(uintptr_t *luaState) {
         if (!lua_isnumber(luaState, 1) && !lua_isstring(luaState, 1)) {
             lua_error(luaState, "Usage: UseTrinket(slot|itemIdOrName, [target])");
             return 0;
@@ -492,9 +484,7 @@ namespace Nampower {
         return 1;
     }
 
-    uint32_t Script_GetTrinkets(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
-
+    uint32_t __fastcall Script_GetTrinkets(uintptr_t *luaState) {
         auto const getBagItem = reinterpret_cast<CGBag_C_GetItemAtSlotT>(Offsets::CGBag_C_GetItemAtSlot);
         auto const getContainerGuid = reinterpret_cast<GetContainerGuidT>(Offsets::GetContainerGuid);
         auto const getInventoryArt = reinterpret_cast<GetInventoryArtT>(Offsets::CGItem_C_GetInventoryArt);
@@ -693,9 +683,7 @@ namespace Nampower {
         return 1;
     }
 
-    uint32_t Script_GetEquippedItems(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
-
+    uint32_t __fastcall Script_GetEquippedItems(uintptr_t *luaState) {
         uint64_t guid;
 
         if (lua_gettop(luaState) >= 1) {
@@ -765,9 +753,7 @@ namespace Nampower {
         return 1;
     }
 
-    uint32_t Script_GetEquippedItem(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
-
+    uint32_t __fastcall Script_GetEquippedItem(uintptr_t *luaState) {
         if (lua_gettop(luaState) < 2) {
             lua_error(luaState, "Usage: GetEquippedItem(unitStr, slot) or GetEquippedItem(guid, slot)");
             return 0;
@@ -842,9 +828,7 @@ namespace Nampower {
         }
     }
 
-    uint32_t Script_GetBagItem(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
-
+    uint32_t __fastcall Script_GetBagItem(uintptr_t *luaState) {
         if (lua_gettop(luaState) < 2) {
             lua_error(luaState, "Usage: GetBagItem(bagIndex, slot)");
             return 0;
@@ -1143,9 +1127,7 @@ namespace Nampower {
         return 1;
     }
 
-    uint32_t Script_GetBagItems(uintptr_t* luaState) {
-        luaState = GetLuaStatePtr();
-
+    uint32_t __fastcall Script_GetBagItems(uintptr_t *luaState) {
         if (lua_gettop(luaState) == 1) {
             if (!lua_isnumber(luaState, 1)) {
                 lua_error(luaState, "Bag index must be a number");
@@ -1159,9 +1141,7 @@ namespace Nampower {
         return GetAllBagItems(luaState);
     }
 
-    uint32_t Script_GetItemLevel(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr(); // pcall leads to corrupted lua state pointer on added scripts, not sure why
-
+    uint32_t __fastcall Script_GetItemLevel(uintptr_t *luaState) {
         if (lua_isnumber(luaState, 1)) {
             auto const itemId = static_cast<uint32_t>(lua_tonumber(luaState, 1));
 
@@ -1194,9 +1174,7 @@ namespace Nampower {
         return 0;
     }
 
-    uint32_t Script_GetItemStats(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr(); // pcall leads to corrupted lua state pointer on added scripts, not sure why
-
+    uint32_t __fastcall Script_GetItemStats(uintptr_t *luaState) {
         if (!lua_isnumber(luaState, 1)) {
             lua_error(luaState, "Usage: GetItemStats(itemId, [copy])");
             return 0;
@@ -1243,9 +1221,7 @@ namespace Nampower {
         return 1; // Return the table
     }
 
-    uint32_t Script_GetItemStatsField(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr(); // pcall leads to corrupted lua state pointer on added scripts, not sure why
-
+    uint32_t __fastcall Script_GetItemStatsField(uintptr_t *luaState) {
         if (!lua_isnumber(luaState, 1) || !lua_isstring(luaState, 2)) {
             lua_error(luaState, "Usage: GetItemStatsField(itemId, fieldName, [copy])");
             return 0;
@@ -1356,14 +1332,12 @@ namespace Nampower {
     }
 
     // won't do anything unless you uncomment line in process queues
-    uint32_t Script_StartItemExport(uintptr_t *luaState) {
+    uint32_t __fastcall Script_StartItemExport(uintptr_t *luaState) {
         StartItemExport();
         return 0;
     }
 
-    uint32_t Script_GetAmmo(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
-
+    uint32_t __fastcall Script_GetAmmo(uintptr_t *luaState) {
         auto playerGuid = game::ClntObjMgrGetActivePlayerGuid();
         auto playerUnit = game::GetObjectPtr(playerGuid);
 

@@ -343,9 +343,7 @@ namespace Nampower {
         return 0;
     }
 
-    uint32_t Script_WriteCustomFile(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
-
+    uint32_t __fastcall Script_WriteCustomFile(uintptr_t *luaState) {
         const int argCount = lua_gettop(luaState);
         if (argCount < 2 || argCount > 3) {
             lua_error(luaState, "Usage: WriteCustomFile(filename, content, [mode])");
@@ -385,8 +383,7 @@ namespace Nampower {
         return WriteFileToDirectory(luaState, "CustomData", false, filename, mode, content);
     }
 
-    uint32_t Script_ReadCustomFile(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
+    uint32_t __fastcall Script_ReadCustomFile(uintptr_t *luaState) {
         if (!lua_isstring(luaState, 1)) {
             lua_error(luaState, "Usage: ReadCustomFile(filename)");
             return 0;
@@ -399,8 +396,7 @@ namespace Nampower {
         return ReadFileFromDirectory(luaState, "CustomData", false, true);
     }
 
-    uint32_t Script_CustomFileExists(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
+    uint32_t __fastcall Script_CustomFileExists(uintptr_t *luaState) {
         if (!lua_isstring(luaState, 1)) {
             lua_error(luaState, "Usage: CustomFileExists(filename)");
             return 0;
@@ -432,8 +428,7 @@ namespace Nampower {
         return 1;
     }
 
-    uint32_t Script_ImportFile(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
+    uint32_t __fastcall Script_ImportFile(uintptr_t *luaState) {
         if (!lua_isstring(luaState, 1)) {
             lua_error(luaState, "Usage: ImportFile(filename)");
             return 0;
@@ -447,8 +442,7 @@ namespace Nampower {
         return ReadFileFromDirectory(luaState, "Imports", true, true);
     }
 
-    uint32_t Script_ExportFile(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
+    uint32_t __fastcall Script_ExportFile(uintptr_t *luaState) {
         if (lua_gettop(luaState) != 2 || !lua_isstring(luaState, 1) || !lua_isstring(luaState, 2)) {
             lua_error(luaState, "Usage: ExportFile(filename, text)");
             return 0;
@@ -464,8 +458,7 @@ namespace Nampower {
         return WriteFileToDirectory(luaState, "Imports", true, filename, 'w', content);
     }
 
-    uint32_t Script_ExecuteCustomLuaFile(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
+    uint32_t __fastcall Script_ExecuteCustomLuaFile(uintptr_t *luaState) {
         if (!lua_isstring(luaState, 1)) {
             lua_error(luaState, "Usage: ExecuteCustomLuaFile(filename)");
             return 0;
@@ -497,9 +490,7 @@ namespace Nampower {
         return 0;
     }
 
-    uint32_t Script_EncryptPassword(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
-
+    uint32_t __fastcall Script_EncryptPassword(uintptr_t *luaState) {
         if (!lua_isstring(luaState, 1)) {
             lua_error(luaState, "Usage: EncryptPassword(password)");
             return 0;
@@ -536,9 +527,7 @@ namespace Nampower {
         return 1;
     }
 
-    uint32_t Script_EncryptedServerLogin(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
-
+    uint32_t __fastcall Script_EncryptedServerLogin(uintptr_t *luaState) {
         if (!lua_isstring(luaState, 1) || !lua_isstring(luaState, 2)) {
             lua_error(luaState, "Usage: EncryptedServerLogin(username, encryptedPasswordBase64String)");
             return 0;

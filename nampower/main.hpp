@@ -203,8 +203,6 @@ namespace Nampower {
 
     void LuaCall(const char *code);
 
-    uintptr_t *GetLuaStatePtr();
-
     uint64_t GetWowTimeMs();
 
     uint32_t GetLatencyMs();

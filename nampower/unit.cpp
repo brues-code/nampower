@@ -55,33 +55,31 @@ namespace Nampower {
         auto const GetPartyMemberPet = reinterpret_cast<CGGameUI_GetPartyMemberPetT>(
             Offsets::CGGameUI_GetPartyMemberPet);
 
-        if (GetPartyMember && GetPartyMemberPet) {
-            for (uint32_t i = 0; i < 4; i++) {
-                if (*guid == GetPartyMember(i)) {
-                    names.partyIndex = static_cast<int>(i) + 1;
-                    break;
-                }
-                if (*guid == GetPartyMemberPet(i)) {
-                    names.partyPetIndex = static_cast<int>(i) + 1;
-                    break;
-                }
+        for (uint32_t i = 0; i < 4; i++) {
+            if (*guid == GetPartyMember(i)) {
+                names.partyIndex = static_cast<int>(i) + 1;
+                break;
+            }
+            if (*guid == GetPartyMemberPet(i)) {
+                names.partyPetIndex = static_cast<int>(i) + 1;
+                break;
             }
         }
 
-        // raid members (0-39, stored 1-indexed in struct)
+        // raid members (0-39, stored 1-indexed in struct). The roster lookups answer 0 from the member count on
+        // (0x491940), so only the filled slots are searched, and none outside a raid.
         auto const GetRaidMember = reinterpret_cast<CGGameUI_GetRaidMemberT>(Offsets::CGGameUI_GetRaidMember);
         auto const GetRaidMemberPet = reinterpret_cast<CGGameUI_GetRaidMemberPetT>(Offsets::CGGameUI_GetRaidMemberPet);
+        auto const raidMemberCount = *reinterpret_cast<uint32_t *>(Offsets::CGRaidInfo_m_numRaidMembers);
 
-        if (GetRaidMember && GetRaidMemberPet) {
-            for (uint32_t i = 0; i < 40; i++) {
-                if (*guid == GetRaidMember(i)) {
-                    names.raidIndex = static_cast<int>(i) + 1;
-                    break;
-                }
-                if (*guid == GetRaidMemberPet(i)) {
-                    names.raidPetIndex = static_cast<int>(i) + 1;
-                    break;
-                }
+        for (uint32_t i = 0; i < raidMemberCount && i < 40; i++) {
+            if (*guid == GetRaidMember(i)) {
+                names.raidIndex = static_cast<int>(i) + 1;
+                break;
+            }
+            if (*guid == GetRaidMemberPet(i)) {
+                names.raidPetIndex = static_cast<int>(i) + 1;
+                break;
             }
         }
 
@@ -125,12 +123,12 @@ namespace Nampower {
         if (names.raidPetIndex > 0 && gUserSettings.enableUnitEventsRaid && gUserSettings.enableUnitEventsPet)
             SignalEventParam(eventCode, format, UNIT_RAIDPET[names.raidPetIndex - 1]);
         if (names.guid != 0 && gUserSettings.enableUnitEventsGuid) {
-            // when filtering is enabled, suppress high-frequency guid events that cause spam in older addons:
-            // skip eventCodes below UNIT_COMBAT(182), and skip UNIT_NAME_UPDATE(183), UNIT_PORTRAIT_UPDATE(184),
-            // UNIT_INVENTORY_CHANGED(186), PLAYER_GUILD_UPDATE(345) — these cover UNIT_AURA/UNIT_HEALTH/UNIT_MANA etc.
+            // when filtering is enabled, suppress high-frequency guid events that cause spam in older addons: the
+            // unit events before UNIT_COMBAT (UNIT_AURA, UNIT_HEALTH, UNIT_MANA etc.) and a few after it
             bool filtered = gUserSettings.enableUnitEventsGuidFiltering &&
-                            (eventCode < 182 || eventCode == 183 || eventCode == 184 ||
-                             eventCode == 186 || eventCode == 345);
+                            (eventCode < game::UNIT_COMBAT || eventCode == game::UNIT_NAME_UPDATE ||
+                             eventCode == game::UNIT_PORTRAIT_UPDATE || eventCode == game::UNIT_INVENTORY_CHANGED ||
+                             eventCode == game::PLAYER_GUILD_UPDATE);
             if (!filtered) {
                 char *guidStr = ConvertGuidToString(names.guid);
                 SignalEventParam(eventCode, format, guidStr);

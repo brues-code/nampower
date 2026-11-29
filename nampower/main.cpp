@@ -27,39 +27,28 @@
     either expressed or implied, of the FreeBSD Project.
 */
 
-#include "logging.hpp"
-#include "offsets.hpp"
-#include "game.hpp"
 #include "main.hpp"
-#include "spellevents.hpp"
+#include "game.hpp"
+#include "offsets.hpp"
+#include "logging.hpp"
 #include "spellcast.hpp"
 #include "misc_scripts.hpp"
 #include "chat.hpp"
 #include "player_scripts.hpp"
 #include "helper.hpp"
 #include "items.hpp"
-#include "auras.hpp"
 #include "lua_refs.hpp"
-#include "autoattack.hpp"
-#include "unit.hpp"
-#include "pet.hpp"
-#include "tooltip.hpp"
 #include "custom_events.hpp"
 #include "settings.hpp"
 #include "registration.hpp"
 
-#include <cstdint>
-#include <memory>
-
 #include <chrono>
-#include <iostream>
-#include <iomanip>
-#include <sstream>
+#include <cstdint>
 #include <cstdio>
-#include <cstring>
+#include <mutex>
+#include <string>
 #include <windows.h>
 #include <MinHook.h>
-#include <sys/stat.h>
 
 namespace Nampower {
     OnSpriteRightClickT OnSpriteRightClickOriginal = nullptr;
@@ -115,20 +104,6 @@ namespace Nampower {
                    std::chrono::high_resolution_clock::now().time_since_epoch()).count()) - gStartTime;
     }
 
-    std::string GetHumanReadableTime() {
-        auto now = std::chrono::system_clock::now();
-        auto in_time_t = std::chrono::system_clock::to_time_t(now);
-        auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()) % 1000;
-
-        std::tm buf;
-        localtime_s(&buf, &in_time_t);
-
-        std::stringstream ss;
-        ss << std::put_time(&buf, "%Y-%m-%d %X");
-        ss << '.' << std::setfill('0') << std::setw(3) << ms.count();
-        return ss.str();
-    }
-
     uint64_t GetWowTimeMs() {
         auto const osGetAsyncTimeMs = reinterpret_cast<GetTimeMsT>(Offsets::OsGetAsyncTimeMs);
         return osGetAsyncTimeMs();
@@ -138,12 +113,6 @@ namespace Nampower {
         auto function = (LuaCallT) Offsets::lua_call;
         function(code, "Unused");
     }
-    uintptr_t *GetLuaStatePtr() {
-        typedef uintptr_t *(__fastcall *GETCONTEXT)(void);
-        static auto p_GetContext = reinterpret_cast<GETCONTEXT>(Offsets::lua_state_ptr);
-        return p_GetContext();
-    }
-
     void SetTarget(uint64_t target) {
         auto setTargetFn = reinterpret_cast<TargetUnitT>(Offsets::ScriptTargetUnit);
         setTargetFn(&target);
@@ -549,6 +518,8 @@ namespace Nampower {
 
         gQueuesProcessed = false;
 
+        FlushLog();
+
         return iSceneEnd(ptr);
     }
 
@@ -612,28 +583,20 @@ namespace Nampower {
         gStartTime = static_cast<uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::high_resolution_clock::now().time_since_epoch()).count());
 
-        // create logs directory if it doesn't exist
         CreateDirectoryA("Logs", NULL);
 
-        // move any existing logs from root directory to Logs folder
-        if (GetFileAttributesA("nampower_debug.log") != INVALID_FILE_ATTRIBUTES)
-            safeRename("nampower_debug.log", "Logs\\nampower_debug.log");
-        if (GetFileAttributesA("nampower_debug.log.1") != INVALID_FILE_ATTRIBUTES)
-            safeRename("nampower_debug.log.1", "Logs\\nampower_debug.log.1");
-        if (GetFileAttributesA("nampower_debug.log.2") != INVALID_FILE_ATTRIBUTES)
-            safeRename("nampower_debug.log.2", "Logs\\nampower_debug.log.2");
-        if (GetFileAttributesA("nampower_debug.log.3") != INVALID_FILE_ATTRIBUTES)
-            safeRename("nampower_debug.log.3", "Logs\\nampower_debug.log.3");
+        // keep the last three sessions' logs: nampower_debug.log.1 is the previous one
+        auto const logName = [](int age) {
+            std::string name = "Logs\\nampower_debug.log";
+            return age == 0 ? name : name + "." + std::to_string(age);
+        };
+        constexpr int kKeptLogs = 3;
+        safeRemove(logName(kKeptLogs).c_str());
+        for (int age = kKeptLogs - 1; age >= 0; --age) {
+            safeRename(logName(age).c_str(), logName(age + 1).c_str());
+        }
 
-        // remove/rename previous logs
-        safeRemove("Logs\\nampower_debug.log.3");
-        safeRename("Logs\\nampower_debug.log.2", "Logs\\nampower_debug.log.3");
-        safeRename("Logs\\nampower_debug.log.1", "Logs\\nampower_debug.log.2");
-        safeRename("Logs\\nampower_debug.log", "Logs\\nampower_debug.log.1");
-
-
-        // open new log file
-        debugLogFile.open("Logs\\nampower_debug.log");
+        debugLogFile.open(logName(0));
 
         DEBUG_LOG("Loading nampower v" << MAJOR_VERSION << "." << MINOR_VERSION << "." << PATCH_VERSION
             << (DEVELOPMENT_BUILD ? " (development build)" : ""));
@@ -648,6 +611,7 @@ namespace Nampower {
         auto const applied = ok ? MH_ApplyQueued() : MH_UNKNOWN;
         if (applied != MH_OK) {
             DEBUG_LOG("Hook initialization failed, no hooks were applied: " << MH_StatusToString(applied));
+            FlushLog();
             MessageBoxA(nullptr, "Nampower failed to install its hooks and is disabled. See the nampower debug log.",
                         "Nampower Error", MB_OK | MB_ICONERROR);
             return false;

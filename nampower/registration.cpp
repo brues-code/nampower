@@ -38,7 +38,7 @@ namespace Nampower {
             if (function->scope == scope || function->scope == LuaScope::GameAndGlue) {
                 DEBUG_LOG("Registering " << function->name);
                 // the client copies the name
-                registerFunction(const_cast<char *>(function->name), function->function);
+                registerFunction(const_cast<char *>(function->name), reinterpret_cast<uintptr_t *>(function->function));
             }
         }
     }

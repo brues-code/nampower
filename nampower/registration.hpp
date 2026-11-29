@@ -47,17 +47,16 @@ namespace Nampower {
     enum class LuaScope { Game, Glue, GameAndGlue };
 
     // A Lua function that RegisterLuaFunctions adds to the client's global environment of scope: the in-game one
-    // (rebuilt on every /reload) or the login screen's.
+    // (rebuilt on every /reload) or the login screen's. The client calls it with the Lua state in ECX.
     class LuaFunctionRegistration : public AutoList<LuaFunctionRegistration> {
     public:
-        template<typename FuncT>
-        LuaFunctionRegistration(const char *name, FuncT function, LuaScope scope = LuaScope::Game)
-            : name(name), function(reinterpret_cast<uintptr_t *>(function)), scope(scope) {
-            static_assert(std::is_function<std::remove_pointer_t<FuncT>>::value, "a Lua function must be a function");
-        }
+        using Function = uint32_t (__fastcall *)(uintptr_t *luaState);
+
+        LuaFunctionRegistration(const char *name, Function function, LuaScope scope = LuaScope::Game)
+            : name(name), function(function), scope(scope) {}
 
         const char *name;
-        uintptr_t *function;
+        Function function;
         LuaScope scope;
     };
 

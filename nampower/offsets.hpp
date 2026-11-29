@@ -186,8 +186,6 @@ enum class Offsets : std::uint32_t {
 
     SStrDupA = 0X0064A620,
 
-    lua_state_ptr = 0x7040D0,
-
     lua_type = 0X006F3400,
     lua_isstring = 0x006F3510,
     lua_isnumber = 0X006F34D0,

@@ -55,9 +55,7 @@ namespace Nampower {
         return questId > 0 ? questId : 0;
     }
 
-    uint32_t Script_GetQuestLogQuestIds(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
-
+    uint32_t __fastcall Script_GetQuestLogQuestIds(uintptr_t *luaState) {
         bool useCopy = false;
         if (lua_isnumber(luaState, 1)) {
             useCopy = static_cast<int>(lua_tonumber(luaState, 1)) != 0;
@@ -110,9 +108,7 @@ namespace Nampower {
         return 1;
     }
 
-    uint32_t Script_GetQuestDialogQuestId(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
-
+    uint32_t __fastcall Script_GetQuestDialogQuestId(uintptr_t *luaState) {
         auto const questId = GetQuestDialogQuestIdRaw();
         if (questId == 0) {
             lua_pushnil(luaState);

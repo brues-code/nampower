@@ -27,9 +27,7 @@ namespace Nampower {
     int gScriptPriority = 1;
     char *queuedScript;
 
-    uint32_t Script_GetNampowerVersion(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr(); // pcall leads to corrupted lua state pointer on added scripts, not sure why
-
+    uint32_t __fastcall Script_GetNampowerVersion(uintptr_t *luaState) {
         lua_pushnumber(luaState, MAJOR_VERSION);
         lua_pushnumber(luaState, MINOR_VERSION);
         lua_pushnumber(luaState, PATCH_VERSION);
@@ -37,9 +35,7 @@ namespace Nampower {
         return 3;
     }
 
-    uint32_t Script_QueueScript(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr(); // pcall leads to corrupted lua state pointer on added scripts, not sure why
-
+    uint32_t __fastcall Script_QueueScript(uintptr_t *luaState) {
         DEBUG_LOG("Trying to queue script");
 
         auto const currentTime = GetTime();
@@ -100,9 +96,7 @@ namespace Nampower {
         return false;
     }
 
-    uint32_t Script_IsAuraHidden(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
-
+    uint32_t __fastcall Script_IsAuraHidden(uintptr_t *luaState) {
         if (!lua_isnumber(luaState, 1)) {
             lua_error(luaState, "Usage: IsAuraHidden(spellId)");
             return 0;
@@ -117,9 +111,7 @@ namespace Nampower {
         return 1;
     }
 
-    uint32_t Script_CombatLogFlush(uintptr_t *luaState) {
-        luaState = GetLuaStatePtr();
-
+    uint32_t __fastcall Script_CombatLogFlush(uintptr_t *luaState) {
         auto const slogFlush = reinterpret_cast<void(__stdcall *)(uint32_t)>(Offsets::SLogFlush);
         auto const combatLogFileHandle = *reinterpret_cast<uint32_t *>(Offsets::CombatLogFileHandle);
         slogFlush(combatLogFileHandle);
