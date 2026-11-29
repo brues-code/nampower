@@ -2,6 +2,7 @@
 // Created by pmacc on 1/8/2025.
 //
 
+#include "custom_events.hpp"
 #include "misc_scripts.hpp"
 #include "logging.hpp"
 #include "offsets.hpp"
@@ -125,15 +126,15 @@ namespace Nampower {
         return 0;
     }
 
-    void EmitKeyEvent(uint32_t eventCode, EVENT_DATA_KEY *keyData) {
+    void EmitKeyEvent(CustomEvent event, EVENT_DATA_KEY *keyData) {
         // don't trigger events until player exists as event won't be registered
         if (!gUserSettings.enableKeyPressEvents || keyData == nullptr || game::ClntObjMgrGetActivePlayerGuid() == 0) {
             return;
         }
 
         static char format[] = "%d%d%d%d";
-        reinterpret_cast<int (__cdecl *)(int, char *, uint32_t, uint32_t, uint32_t, uint32_t)>(Offsets::SignalEventParam)(
-            eventCode,
+        FireCustomEvent(
+            event,
             format,
             keyData->key,
             keyData->metaKeyState,
@@ -145,7 +146,7 @@ namespace Nampower {
         auto const onKeyDown = CSimpleTop_OnKeyDownOriginal;
         auto result = onKeyDown(keyData, param_2);
 
-        EmitKeyEvent(game::KEY_DOWN, keyData);
+        EmitKeyEvent(CustomEvent::KEY_DOWN, keyData);
 
         return result;
     }
@@ -154,7 +155,7 @@ namespace Nampower {
         auto const onKeyUp = CSimpleTop_OnKeyUpOriginal;
         auto result = onKeyUp(keyData, param_2);
 
-        EmitKeyEvent(game::KEY_UP, keyData);
+        EmitKeyEvent(CustomEvent::KEY_UP, keyData);
 
         return result;
     }

@@ -52,6 +52,7 @@
 #include "pet.hpp"
 #include "tooltip.hpp"
 #include "quest.hpp"
+#include "custom_events.hpp"
 
 #include <cstdint>
 #include <memory>
@@ -1473,202 +1474,11 @@ namespace Nampower {
         });
     }
 
-    void addCustomEvent(uint32_t code, char *name) {
-        char **FrameScript_EventObject_Data = *reinterpret_cast<char ***>(Offsets::Framescript_EventObject_Data);
-
-        auto SStrDupA = reinterpret_cast<char* (__stdcall *)(char *, char *, int)>(Offsets::SStrDupA);
-        FrameScript_EventObject_Data[code * 4] = SStrDupA(name, name, 1308);
-
-        DEBUG_LOG("Added custom event code:" << code << " " << name);
-    }
-
-
-    void initCustomEvents() {
-        char SPELL_QUEUE_EVENT[] = "SPELL_QUEUE_EVENT";
-        addCustomEvent(game::SPELL_QUEUE_EVENT, SPELL_QUEUE_EVENT);
-
-        char SPELL_CAST_EVENT[] = "SPELL_CAST_EVENT";
-        addCustomEvent(game::SPELL_CAST_EVENT, SPELL_CAST_EVENT);
-
-        char SPELL_DAMAGE_EVENT_SELF[] = "SPELL_DAMAGE_EVENT_SELF";
-        addCustomEvent(game::SPELL_DAMAGE_EVENT_SELF, SPELL_DAMAGE_EVENT_SELF);
-
-        char SPELL_DAMAGE_EVENT_OTHER[] = "SPELL_DAMAGE_EVENT_OTHER";
-        addCustomEvent(game::SPELL_DAMAGE_EVENT_OTHER, SPELL_DAMAGE_EVENT_OTHER);
-
-        char DEBUFF_ADDED_SELF[] = "DEBUFF_ADDED_SELF";
-        addCustomEvent(game::DEBUFF_ADDED_SELF, DEBUFF_ADDED_SELF);
-
-        char DEBUFF_REMOVED_SELF[] = "DEBUFF_REMOVED_SELF";
-        addCustomEvent(game::DEBUFF_REMOVED_SELF, DEBUFF_REMOVED_SELF);
-
-        char DEBUFF_ADDED_OTHER[] = "DEBUFF_ADDED_OTHER";
-        addCustomEvent(game::DEBUFF_ADDED_OTHER, DEBUFF_ADDED_OTHER);
-
-        char DEBUFF_REMOVED_OTHER[] = "DEBUFF_REMOVED_OTHER";
-        addCustomEvent(game::DEBUFF_REMOVED_OTHER, DEBUFF_REMOVED_OTHER);
-
-        char BUFF_ADDED_SELF[] = "BUFF_ADDED_SELF";
-        addCustomEvent(game::BUFF_ADDED_SELF, BUFF_ADDED_SELF);
-
-        char BUFF_REMOVED_SELF[] = "BUFF_REMOVED_SELF";
-        addCustomEvent(game::BUFF_REMOVED_SELF, BUFF_REMOVED_SELF);
-
-        char BUFF_ADDED_OTHER[] = "BUFF_ADDED_OTHER";
-        addCustomEvent(game::BUFF_ADDED_OTHER, BUFF_ADDED_OTHER);
-
-        char BUFF_REMOVED_OTHER[] = "BUFF_REMOVED_OTHER";
-        addCustomEvent(game::BUFF_REMOVED_OTHER, BUFF_REMOVED_OTHER);
-
-        char UNIT_DIED[] = "UNIT_DIED";
-        addCustomEvent(game::UNIT_DIED, UNIT_DIED);
-
-        char AURA_CAST_ON_SELF[] = "AURA_CAST_ON_SELF";
-        addCustomEvent(game::AURA_CAST_ON_SELF, AURA_CAST_ON_SELF);
-
-        char AURA_CAST_ON_OTHER[] = "AURA_CAST_ON_OTHER";
-        addCustomEvent(game::AURA_CAST_ON_OTHER, AURA_CAST_ON_OTHER);
-
-        char AUTO_ATTACK_SELF[] = "AUTO_ATTACK_SELF";
-        addCustomEvent(game::AUTO_ATTACK_SELF, AUTO_ATTACK_SELF);
-
-        char AUTO_ATTACK_OTHER[] = "AUTO_ATTACK_OTHER";
-        addCustomEvent(game::AUTO_ATTACK_OTHER, AUTO_ATTACK_OTHER);
-
-        char SPELL_START_SELF[] = "SPELL_START_SELF";
-        addCustomEvent(game::SPELL_START_SELF, SPELL_START_SELF);
-
-        char SPELL_START_OTHER[] = "SPELL_START_OTHER";
-        addCustomEvent(game::SPELL_START_OTHER, SPELL_START_OTHER);
-
-        char SPELL_GO_SELF[] = "SPELL_GO_SELF";
-        addCustomEvent(game::SPELL_GO_SELF, SPELL_GO_SELF);
-
-        char SPELL_GO_OTHER[] = "SPELL_GO_OTHER";
-        addCustomEvent(game::SPELL_GO_OTHER, SPELL_GO_OTHER);
-
-        char SPELL_FAILED_SELF[] = "SPELL_FAILED_SELF";
-        addCustomEvent(game::SPELL_FAILED_SELF, SPELL_FAILED_SELF);
-
-        char SPELL_FAILED_OTHER[] = "SPELL_FAILED_OTHER";
-        addCustomEvent(game::SPELL_FAILED_OTHER, SPELL_FAILED_OTHER);
-
-        char SPELL_DELAYED_SELF[] = "SPELL_DELAYED_SELF";
-        addCustomEvent(game::SPELL_DELAYED_SELF, SPELL_DELAYED_SELF);
-
-        char SPELL_DELAYED_OTHER[] = "SPELL_DELAYED_OTHER";
-        addCustomEvent(game::SPELL_DELAYED_OTHER, SPELL_DELAYED_OTHER);
-
-        char SPELL_CHANNEL_START[] = "SPELL_CHANNEL_START";
-        addCustomEvent(game::SPELL_CHANNEL_START, SPELL_CHANNEL_START);
-
-        char SPELL_CHANNEL_UPDATE[] = "SPELL_CHANNEL_UPDATE";
-        addCustomEvent(game::SPELL_CHANNEL_UPDATE, SPELL_CHANNEL_UPDATE);
-
-        char SPELL_HEAL_BY_SELF[] = "SPELL_HEAL_BY_SELF";
-        addCustomEvent(game::SPELL_HEAL_BY_SELF, SPELL_HEAL_BY_SELF);
-
-        char SPELL_HEAL_BY_OTHER[] = "SPELL_HEAL_BY_OTHER";
-        addCustomEvent(game::SPELL_HEAL_BY_OTHER, SPELL_HEAL_BY_OTHER);
-
-        char SPELL_HEAL_ON_SELF[] = "SPELL_HEAL_ON_SELF";
-        addCustomEvent(game::SPELL_HEAL_ON_SELF, SPELL_HEAL_ON_SELF);
-
-        char SPELL_ENERGIZE_BY_SELF[] = "SPELL_ENERGIZE_BY_SELF";
-        addCustomEvent(game::SPELL_ENERGIZE_BY_SELF, SPELL_ENERGIZE_BY_SELF);
-
-        char SPELL_ENERGIZE_BY_OTHER[] = "SPELL_ENERGIZE_BY_OTHER";
-        addCustomEvent(game::SPELL_ENERGIZE_BY_OTHER, SPELL_ENERGIZE_BY_OTHER);
-
-        char SPELL_ENERGIZE_ON_SELF[] = "SPELL_ENERGIZE_ON_SELF";
-        addCustomEvent(game::SPELL_ENERGIZE_ON_SELF, SPELL_ENERGIZE_ON_SELF);
-
-        char BUFF_UPDATE_DURATION_SELF[] = "BUFF_UPDATE_DURATION_SELF";
-        addCustomEvent(game::BUFF_UPDATE_DURATION_SELF, BUFF_UPDATE_DURATION_SELF);
-
-        char DEBUFF_UPDATE_DURATION_SELF[] = "DEBUFF_UPDATE_DURATION_SELF";
-        addCustomEvent(game::DEBUFF_UPDATE_DURATION_SELF, DEBUFF_UPDATE_DURATION_SELF);
-
-        char SPELL_MISS_SELF[] = "SPELL_MISS_SELF";
-        addCustomEvent(game::SPELL_MISS_SELF, SPELL_MISS_SELF);
-
-        char SPELL_MISS_OTHER[] = "SPELL_MISS_OTHER";
-        addCustomEvent(game::SPELL_MISS_OTHER, SPELL_MISS_OTHER);
-
-        char UNIT_COMBAT_GUID[] = "UNIT_COMBAT_GUID";
-        addCustomEvent(game::UNIT_COMBAT_GUID, UNIT_COMBAT_GUID);
-
-        char UNIT_NAME_UPDATE_GUID[] = "UNIT_NAME_UPDATE_GUID";
-        addCustomEvent(game::UNIT_NAME_UPDATE_GUID, UNIT_NAME_UPDATE_GUID);
-
-        char UNIT_PORTRAIT_UPDATE_GUID[] = "UNIT_PORTRAIT_UPDATE_GUID";
-        addCustomEvent(game::UNIT_PORTRAIT_UPDATE_GUID, UNIT_PORTRAIT_UPDATE_GUID);
-
-        char UNIT_MODEL_CHANGED_GUID[] = "UNIT_MODEL_CHANGED_GUID";
-        addCustomEvent(game::UNIT_MODEL_CHANGED_GUID, UNIT_MODEL_CHANGED_GUID);
-
-        char UNIT_INVENTORY_CHANGED_GUID[] = "UNIT_INVENTORY_CHANGED_GUID";
-        addCustomEvent(game::UNIT_INVENTORY_CHANGED_GUID, UNIT_INVENTORY_CHANGED_GUID);
-
-        char UNIT_PET_GUID[] = "UNIT_PET_GUID";
-        addCustomEvent(game::UNIT_PET_GUID, UNIT_PET_GUID);
-
-        char UNIT_HEALTH_GUID[] = "UNIT_HEALTH_GUID";
-        addCustomEvent(game::UNIT_HEALTH_GUID, UNIT_HEALTH_GUID);
-
-        char UNIT_MANA_GUID[] = "UNIT_MANA_GUID";
-        addCustomEvent(game::UNIT_MANA_GUID, UNIT_MANA_GUID);
-
-        char UNIT_RAGE_GUID[] = "UNIT_RAGE_GUID";
-        addCustomEvent(game::UNIT_RAGE_GUID, UNIT_RAGE_GUID);
-
-        char UNIT_ENERGY_GUID[] = "UNIT_ENERGY_GUID";
-        addCustomEvent(game::UNIT_ENERGY_GUID, UNIT_ENERGY_GUID);
-
-        char UNIT_FLAGS_GUID[] = "UNIT_FLAGS_GUID";
-        addCustomEvent(game::UNIT_FLAGS_GUID, UNIT_FLAGS_GUID);
-
-        char UNIT_AURA_GUID[] = "UNIT_AURA_GUID";
-        addCustomEvent(game::UNIT_AURA_GUID, UNIT_AURA_GUID);
-
-        char UNIT_DYNAMIC_FLAGS_GUID[] = "UNIT_DYNAMIC_FLAGS_GUID";
-        addCustomEvent(game::UNIT_DYNAMIC_FLAGS_GUID, UNIT_DYNAMIC_FLAGS_GUID);
-
-        char PLAYER_GUILD_UPDATE_GUID[] = "PLAYER_GUILD_UPDATE_GUID";
-        addCustomEvent(game::PLAYER_GUILD_UPDATE_GUID, PLAYER_GUILD_UPDATE_GUID);
-
-        char KEY_DOWN[] = "KEY_DOWN";
-        addCustomEvent(game::KEY_DOWN, KEY_DOWN);
-
-        char KEY_UP[] = "KEY_UP";
-        addCustomEvent(game::KEY_UP, KEY_UP);
-
-        char ENVIRONMENTAL_DMG_SELF[] = "ENVIRONMENTAL_DMG_SELF";
-        addCustomEvent(game::ENVIRONMENTAL_DMG_SELF, ENVIRONMENTAL_DMG_SELF);
-
-        char ENVIRONMENTAL_DMG_OTHER[] = "ENVIRONMENTAL_DMG_OTHER";
-        addCustomEvent(game::ENVIRONMENTAL_DMG_OTHER, ENVIRONMENTAL_DMG_OTHER);
-
-        char DAMAGE_SHIELD_SELF[] = "DAMAGE_SHIELD_SELF";
-        addCustomEvent(game::DAMAGE_SHIELD_SELF, DAMAGE_SHIELD_SELF);
-
-        char DAMAGE_SHIELD_OTHER[] = "DAMAGE_SHIELD_OTHER";
-        addCustomEvent(game::DAMAGE_SHIELD_OTHER, DAMAGE_SHIELD_OTHER);
-
-        char SPELL_DISPEL_BY_SELF[] = "SPELL_DISPEL_BY_SELF";
-        addCustomEvent(game::SPELL_DISPEL_BY_SELF, SPELL_DISPEL_BY_SELF);
-
-        char SPELL_DISPEL_BY_OTHER[] = "SPELL_DISPEL_BY_OTHER";
-        addCustomEvent(game::SPELL_DISPEL_BY_OTHER, SPELL_DISPEL_BY_OTHER);
-    }
-
     void __fastcall FrameScript_CreateEventsHook(int param_1, uint32_t maxEventId) {
         auto const createEvents = FrameScript_CreateEventsOriginal;
         createEvents(param_1, maxEventId);
 
-        if (maxEventId > 200) {
-            initCustomEvents();
-        }
+        ForgetCustomEventSlots();
     }
 
     void EnableEvents(void *thisPtr, const char *eventName) {
@@ -1723,6 +1533,9 @@ namespace Nampower {
 
     uint32_t __fastcall FrameScript_Object_RegisterScriptEventHook(void *thisPtr,
                                                         void *dummy_edx, char *eventName) {
+        // before the original looks the name up, so it finds nampower's events
+        ClaimCustomEventSlots();
+
         auto const registerScriptEvent = FrameScript_Object_RegisterScriptEventOriginal;
         auto const result = registerScriptEvent(thisPtr, dummy_edx, eventName);
         EnableEvents(thisPtr, eventName);
@@ -1734,8 +1547,10 @@ namespace Nampower {
         auto const setEventCount = Framescript_SetEventCountOriginal;
 
         if (count > 200) {
+            // room for the custom events, which claim free records past the in-game names (custom_events.cpp);
+            // SuperWoW raises the count to the same 700
             DEBUG_LOG("Increasing event count from " << count << " to 700");
-            count = 700; // extend to support additional custom events (this matches how superwow does it)
+            count = 700;
         }
 
         setEventCount(thisPtr, dummy_edx, count);

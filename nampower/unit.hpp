@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "custom_events.hpp"
 #include "main.hpp"
 
 namespace Nampower {
@@ -69,11 +70,9 @@ namespace Nampower {
 
     using CGGameUI_ShowCombatFeedbackT = void (__fastcall *)(uint64_t *guid, const char *action, int damage, int school, int hitInfo);
     using SignalEventParamUnitCombatT  = int (__cdecl *)(uint32_t eventCode, const char *format, const char *unit, const char *action, const char *critIndicator, int damage, int school);
-    using SignalEventParamGuidT        = int (__cdecl *)(uint32_t eventCode, const char *format, const char *guid, int isPlayer, int isTarget, int isMouseover, int isPet, int partyIndex, int raidIndex);
-    using SignalEventParamUnitCombatGuidT = int (__cdecl *)(uint32_t eventCode, const char *format, const char *guid, const char *action, int damage, int school, int hitInfo, int isPet, int partyIndex, int raidIndex);
 
     UnitNames GetUnitNames(uint64_t *guid);
-    void FireUnitGuidEvent(const UnitNames &names, uint32_t guidEventCode);
+    void FireUnitGuidEvent(const UnitNames &names, CustomEvent event);
     void TriggerUnitEvents(const UnitNames &names, uint32_t eventCode);
 
     extern SendUnitSignalT SendUnitSignalOriginal;

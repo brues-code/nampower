@@ -2,6 +2,7 @@
 // Created for autoattack hook
 //
 
+#include "custom_events.hpp"
 #include "autoattack.hpp"
 #include "helper.hpp"
 #include "offsets.hpp"
@@ -16,25 +17,15 @@ namespace Nampower {
         static char format[] = "%s%s%d%d%d%d%d%d%d";
 
         auto const activePlayerGuid = game::ClntObjMgrGetActivePlayerGuid();
-        auto eventToTrigger = game::AUTO_ATTACK_OTHER;
+        auto eventToTrigger = CustomEvent::AUTO_ATTACK_OTHER;
         if (attackerGuid == activePlayerGuid) {
-            eventToTrigger = game::AUTO_ATTACK_SELF;
+            eventToTrigger = CustomEvent::AUTO_ATTACK_SELF;
         }
 
         char *attackerGuidStr = ConvertGuidToString(attackerGuid);
         char *targetGuidStr = ConvertGuidToString(targetGuid);
 
-        reinterpret_cast<int (__cdecl *)(int eventCode,
-                                         char *fmt,
-                                         char *attackerGuidParam,
-                                         char *targetGuidParam,
-                                         uint32_t totalDamageParam,
-                                         uint32_t hitInfoParam,
-                                         uint32_t victimStateParam,
-                                         uint32_t subDamageCountParam,
-                                         uint32_t blockedAmountParam,
-                                         uint32_t totalAbsorbParam,
-                                         uint32_t totalResistParam)>(Offsets::SignalEventParam)(
+        FireCustomEvent(
             eventToTrigger,
             format,
             attackerGuidStr,

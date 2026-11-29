@@ -14,6 +14,8 @@ set(SOURCE_FILES
         game.cpp
         main.hpp
         main.cpp
+        custom_events.hpp
+        custom_events.cpp
         chat.hpp
         chat.cpp
         offsets.hpp

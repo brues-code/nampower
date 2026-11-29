@@ -2,6 +2,7 @@
 // Created by pmacc on 2/19/2026.
 //
 
+#include "custom_events.hpp"
 #include "unit.hpp"
 #include "offsets.hpp"
 #include "game.hpp"
@@ -138,70 +139,64 @@ namespace Nampower {
 
         // trigger the appropriate guid event for curated subset of the most useful unit events
         if (names.guid != 0) {
-            uint32_t guidEventCode = 0;
             switch (eventCode) {
                 case game::UNIT_PET:
                 case game::UNIT_PET_02:
-                    guidEventCode = game::UNIT_PET_GUID;
+                    FireUnitGuidEvent(names, CustomEvent::UNIT_PET_GUID);
                     break;
                 case game::UNIT_HEALTH:
-                    guidEventCode = game::UNIT_HEALTH_GUID;
+                    FireUnitGuidEvent(names, CustomEvent::UNIT_HEALTH_GUID);
                     break;
                 case game::UNIT_MANA:
                 case game::UNIT_MANA1:
                 case game::UNIT_MANA2:
-                    guidEventCode = game::UNIT_MANA_GUID;
+                    FireUnitGuidEvent(names, CustomEvent::UNIT_MANA_GUID);
                     break;
                 case game::UNIT_RAGE:
-                    guidEventCode = game::UNIT_RAGE_GUID;
+                    FireUnitGuidEvent(names, CustomEvent::UNIT_RAGE_GUID);
                     break;
                 case game::UNIT_ENERGY:
-                    guidEventCode = game::UNIT_ENERGY_GUID;
+                    FireUnitGuidEvent(names, CustomEvent::UNIT_ENERGY_GUID);
                     break;
                 case game::UNIT_FLAGS:
-                    guidEventCode = game::UNIT_FLAGS_GUID;
+                    FireUnitGuidEvent(names, CustomEvent::UNIT_FLAGS_GUID);
                     break;
                 case game::UNIT_AURA:
                 case game::UNIT_AURA_02:
-                    guidEventCode = game::UNIT_AURA_GUID;
+                    FireUnitGuidEvent(names, CustomEvent::UNIT_AURA_GUID);
                     break;
                 case game::UNIT_DYNAMIC_FLAGS:
-                    guidEventCode = game::UNIT_DYNAMIC_FLAGS_GUID;
+                    FireUnitGuidEvent(names, CustomEvent::UNIT_DYNAMIC_FLAGS_GUID);
                     break;
                 case game::UNIT_NAME_UPDATE:
-                    guidEventCode = game::UNIT_NAME_UPDATE_GUID;
+                    FireUnitGuidEvent(names, CustomEvent::UNIT_NAME_UPDATE_GUID);
                     break;
                 case game::UNIT_PORTRAIT_UPDATE:
-                    guidEventCode = game::UNIT_PORTRAIT_UPDATE_GUID;
+                    FireUnitGuidEvent(names, CustomEvent::UNIT_PORTRAIT_UPDATE_GUID);
                     break;
                 case game::UNIT_MODEL_CHANGED:
-                    guidEventCode = game::UNIT_MODEL_CHANGED_GUID;
+                    FireUnitGuidEvent(names, CustomEvent::UNIT_MODEL_CHANGED_GUID);
                     break;
                 case game::UNIT_INVENTORY_CHANGED:
-                    guidEventCode = game::UNIT_INVENTORY_CHANGED_GUID;
+                    FireUnitGuidEvent(names, CustomEvent::UNIT_INVENTORY_CHANGED_GUID);
                     break;
                 case game::PLAYER_GUILD_UPDATE:
-                    guidEventCode = game::PLAYER_GUILD_UPDATE_GUID;
+                    FireUnitGuidEvent(names, CustomEvent::PLAYER_GUILD_UPDATE_GUID);
                     break;
                 default: break;
-            }
-
-            if (guidEventCode != 0) {
-                FireUnitGuidEvent(names, guidEventCode);
             }
         }
     }
 
-    void FireUnitGuidEvent(const UnitNames &names, uint32_t guidEventCode) {
+    void FireUnitGuidEvent(const UnitNames &names, CustomEvent event) {
         // these fire for every matching unit event, so skip building the guid string when nobody listens
-        if (!game::EventHasListeners(guidEventCode)) {
+        if (!CustomEventHasListeners(event)) {
             return;
         }
 
         static constexpr char kGuidFormat[] = "%s%d%d%d%d%d%d";
-        auto const SignalGuidEvent = reinterpret_cast<SignalEventParamGuidT>(Offsets::SignalEventParam);
         char *guidStr = ConvertGuidToString(names.guid);
-        SignalGuidEvent(guidEventCode, kGuidFormat,
+        FireCustomEvent(event, kGuidFormat,
                         guidStr,
                         names.player ? 1 : 0,
                         names.target ? 1 : 0,
@@ -266,9 +261,8 @@ namespace Nampower {
 
         if (names.guid != 0) {
             static constexpr char kCombatGuidFormat[] = "%s%s%d%d%d%d%d%d";
-            auto const SignalCombatGuid = reinterpret_cast<SignalEventParamUnitCombatGuidT>(Offsets::SignalEventParam);
             char *guidStr = ConvertGuidToString(names.guid);
-            SignalCombatGuid(game::UNIT_COMBAT_GUID, kCombatGuidFormat,
+            FireCustomEvent(CustomEvent::UNIT_COMBAT_GUID, kCombatGuidFormat,
                              guidStr,
                              action,
                              damage,
@@ -292,11 +286,11 @@ namespace Nampower {
         static char format[] = "%s%d%d%d%d";
         char *unitGuidStr = ConvertGuidToString(unitGuid);
 
-        auto event = game::ENVIRONMENTAL_DMG_OTHER;
+        auto event = CustomEvent::ENVIRONMENTAL_DMG_OTHER;
         if (unitGuid == game::ClntObjMgrGetActivePlayerGuid())
-            event = game::ENVIRONMENTAL_DMG_SELF;
+            event = CustomEvent::ENVIRONMENTAL_DMG_SELF;
 
-        ((int (__cdecl *)(int, char *, char *, int, int, int, int)) Offsets::SignalEventParam)(
+        FireCustomEvent(
             event,
             format,
             unitGuidStr,
@@ -319,11 +313,11 @@ namespace Nampower {
         char *targetGuidString = targetGuid ? ConvertGuidToString(*targetGuid) : nullptr;
         char *unitGuidStr   = ConvertGuidToString(*unitGuid);
 
-        auto event = game::DAMAGE_SHIELD_OTHER;
+        auto event = CustomEvent::DAMAGE_SHIELD_OTHER;
         if (*unitGuid == game::ClntObjMgrGetActivePlayerGuid())
-            event = game::DAMAGE_SHIELD_SELF;
+            event = CustomEvent::DAMAGE_SHIELD_SELF;
 
-        ((int (__cdecl *)(int, char *, char *, char *, uint32_t, uint32_t)) Offsets::SignalEventParam)(
+        FireCustomEvent(
             event,
             format,
             unitGuidStr,

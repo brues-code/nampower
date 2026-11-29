@@ -2,6 +2,7 @@
 // Created by pmacc on 9/21/2024.
 //
 
+#include "custom_events.hpp"
 #include "spellchannel.hpp"
 #include "spellcast.hpp"
 #include "logging.hpp"
@@ -21,12 +22,8 @@ namespace Nampower {
 
         char *targetGuidStr = ConvertGuidToString(unitTargetGuid);
 
-        ((int (__cdecl *)(int eventCode,
-                          char *fmt,
-                          uint32_t spellIdParam,
-                          char *targetGuidParam,
-                          uint32_t durationParam)) Offsets::SignalEventParam)(
-            game::SPELL_CHANNEL_START,
+        FireCustomEvent(
+            CustomEvent::SPELL_CHANNEL_START,
             format,
             spellId,
             targetGuidStr,
@@ -41,12 +38,8 @@ namespace Nampower {
         auto channelTargetGuid = *reinterpret_cast<uint64_t *>(Offsets::ChannelTargetGuid);
         char *targetGuidStr = ConvertGuidToString(channelTargetGuid);
 
-        ((int (__cdecl *)(int eventCode,
-                          char *fmt,
-                          uint32_t spellIdParam,
-                          char *targetGuidParam,
-                          uint32_t remainingParam)) Offsets::SignalEventParam)(
-            game::SPELL_CHANNEL_UPDATE,
+        FireCustomEvent(
+            CustomEvent::SPELL_CHANNEL_UPDATE,
             format,
             spellId,
             targetGuidStr,

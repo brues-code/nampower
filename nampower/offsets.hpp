@@ -163,6 +163,7 @@ enum class Offsets : std::uint32_t {
     FrameScript_Object_RegisterScriptEvent = 0x00702140,
     FrameScript_CreateEvents = 0X00703D90,
     Framescript_SetEventCount = 0X007053B0,
+    Framescript_EventObject_Count = 0x00CEEF64,
     Framescript_EventObject_Data = 0x00CEEF68,
 
     FrameScript_Execute = 0x00704CF0,

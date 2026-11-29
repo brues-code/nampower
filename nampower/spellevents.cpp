@@ -2,6 +2,7 @@
 // Created by pmacc on 9/21/2024.
 //
 
+#include "custom_events.hpp"
 #include "spellevents.hpp"
 #include "offsets.hpp"
 #include "logging.hpp"
@@ -68,12 +69,8 @@ namespace Nampower {
                                      bool failedByServer) {
         static char format[] = "%d%d%d";
 
-        ((int (__cdecl *)(int eventCode,
-                          char *fmt,
-                          uint32_t spellIdParam,
-                          uint32_t spellResultParam,
-                          uint32_t failedByServerParam)) Offsets::SignalEventParam)(
-            game::SPELL_FAILED_SELF,
+        FireCustomEvent(
+            CustomEvent::SPELL_FAILED_SELF,
             format,
             spellId,
             static_cast<uint32_t>(spellResult),
@@ -86,11 +83,8 @@ namespace Nampower {
 
         char *casterGuidStr = ConvertGuidToString(casterGuid);
 
-        ((int (__cdecl *)(int eventCode,
-                          char *fmt,
-                          char *casterGuidParam,
-                          uint32_t spellIdParam)) Offsets::SignalEventParam)(
-            game::SPELL_FAILED_OTHER,
+        FireCustomEvent(
+            CustomEvent::SPELL_FAILED_OTHER,
             format,
             casterGuidStr,
             spellId);
@@ -113,19 +107,12 @@ namespace Nampower {
         auto const activePlayerGuid = game::ClntObjMgrGetActivePlayerGuid();
 
         // SPELL_HEAL_BY_SELF/SPELL_HEAL_BY_OTHER based on caster
-        auto casterEvent = game::SPELL_HEAL_BY_OTHER;
+        auto casterEvent = CustomEvent::SPELL_HEAL_BY_OTHER;
         if (casterGuid == activePlayerGuid) {
-            casterEvent = game::SPELL_HEAL_BY_SELF;
+            casterEvent = CustomEvent::SPELL_HEAL_BY_SELF;
         }
 
-        ((int (__cdecl *)(int eventCode,
-                          char *format,
-                          char *targetGuid,
-                          char *casterGuid,
-                          uint32_t spellId,
-                          uint32_t amount,
-                          uint32_t critical,
-                          uint32_t periodic)) Offsets::SignalEventParam)(
+        FireCustomEvent(
             casterEvent,
             format,
             targetGuidStr,
@@ -137,15 +124,8 @@ namespace Nampower {
 
         // SPELL_HEAL_ON_SELF based on target
         if (targetGuid == activePlayerGuid) {
-            ((int (__cdecl *)(int eventCode,
-                              char *format,
-                              char *targetGuid,
-                              char *casterGuid,
-                              uint32_t spellId,
-                              uint32_t amount,
-                              uint32_t critical,
-                              uint32_t periodic)) Offsets::SignalEventParam)(
-                game::SPELL_HEAL_ON_SELF,
+            FireCustomEvent(
+                CustomEvent::SPELL_HEAL_ON_SELF,
                 format,
                 targetGuidStr,
                 casterGuidStr,
@@ -174,19 +154,12 @@ namespace Nampower {
         auto const activePlayerGuid = game::ClntObjMgrGetActivePlayerGuid();
 
         // SPELL_ENERGIZE_BY_SELF/SPELL_ENERGIZE_BY_OTHER based on caster
-        auto casterEvent = game::SPELL_ENERGIZE_BY_OTHER;
+        auto casterEvent = CustomEvent::SPELL_ENERGIZE_BY_OTHER;
         if (casterGuid == activePlayerGuid) {
-            casterEvent = game::SPELL_ENERGIZE_BY_SELF;
+            casterEvent = CustomEvent::SPELL_ENERGIZE_BY_SELF;
         }
 
-        ((int (__cdecl *)(int eventCode,
-                          char *format,
-                          char *targetGuid,
-                          char *casterGuid,
-                          uint32_t spellId,
-                          uint32_t powerType,
-                          uint32_t amount,
-                          uint32_t periodic)) Offsets::SignalEventParam)(
+        FireCustomEvent(
             casterEvent,
             format,
             targetGuidStr,
@@ -198,15 +171,8 @@ namespace Nampower {
 
         // SPELL_ENERGIZE_ON_SELF based on target
         if (targetGuid == activePlayerGuid) {
-            ((int (__cdecl *)(int eventCode,
-                              char *format,
-                              char *targetGuid,
-                              char *casterGuid,
-                              uint32_t spellId,
-                              uint32_t powerType,
-                              uint32_t amount,
-                              uint32_t periodic)) Offsets::SignalEventParam)(
-                game::SPELL_ENERGIZE_ON_SELF,
+            FireCustomEvent(
+                CustomEvent::SPELL_ENERGIZE_ON_SELF,
                 format,
                 targetGuidStr,
                 casterGuidStr,
@@ -420,15 +386,12 @@ namespace Nampower {
 
         char *casterGuidStr = ConvertGuidToString(casterGuid);
 
-        auto event = game::SPELL_DELAYED_OTHER;
+        auto event = CustomEvent::SPELL_DELAYED_OTHER;
         if (casterGuid == game::ClntObjMgrGetActivePlayerGuid()) {
-            event = game::SPELL_DELAYED_SELF;
+            event = CustomEvent::SPELL_DELAYED_SELF;
         }
 
-        ((int (__cdecl *)(int eventCode,
-                          char *fmt,
-                          char *casterGuidParam,
-                          uint32_t delayParam)) Offsets::SignalEventParam)(
+        FireCustomEvent(
             event,
             format,
             casterGuidStr,
@@ -616,9 +579,9 @@ namespace Nampower {
                                       uint32_t duration) {
         static char format[] = "%d%s%s%d%d%d%d%d%d";
 
-        auto eventToTrigger = game::AURA_CAST_ON_OTHER;
+        auto eventToTrigger = CustomEvent::AURA_CAST_ON_OTHER;
         if (targetGuid == activePlayerGuid) {
-            eventToTrigger = game::AURA_CAST_ON_SELF;
+            eventToTrigger = CustomEvent::AURA_CAST_ON_SELF;
         }
 
         auto auraName = spell->EffectApplyAuraName[spellEffectIndex];
@@ -642,17 +605,7 @@ namespace Nampower {
         auto auraCapStatus = static_cast<uint32_t>(targetIsBuffCapped) |
                              (static_cast<uint32_t>(targetIsDebuffCapped) << 1);
 
-        reinterpret_cast<int (__cdecl *)(int eventCode,
-                                         char *fmt,
-                                         uint32_t spellIdParam,
-                                         char *casterGuidStrParam,
-                                         char *targetGuidStrParam,
-                                         uint32_t effectParam,
-                                         uint32_t auraNameParam,
-                                         uint32_t effectAmplitudeParam,
-                                         uint32_t effectMiscValueParam,
-                                         uint32_t durationParam,
-                                         uint32_t auraCapStatusParam)>(Offsets::SignalEventParam)(
+        FireCustomEvent(
             eventToTrigger,
             format,
             spell->Id,
@@ -780,22 +733,12 @@ namespace Nampower {
             }
         }
 
-        auto event = game::SPELL_START_OTHER;
+        auto event = CustomEvent::SPELL_START_OTHER;
         if (casterGuid == game::ClntObjMgrGetActivePlayerGuid()) {
-            event = game::SPELL_START_SELF;
+            event = CustomEvent::SPELL_START_SELF;
         }
 
-        ((int (__cdecl *)(int eventCode,
-                          char *fmt,
-                          uint32_t itemIdParam,
-                          uint32_t spellIdParam,
-                          char *casterGuidParam,
-                          char *targetGuidParam,
-                          uint32_t castFlagsParam,
-                          uint32_t castTimeParam,
-                          uint32_t durationParam,
-                          uint32_t spellTypeParam,
-                          char *corpseTargetGuidParam)) Offsets::SignalEventParam)(
+        FireCustomEvent(
             event,
             format,
             itemId,
@@ -828,21 +771,12 @@ namespace Nampower {
         char *targetGuidStr = ConvertGuidToString(targetGuid);
         char *corpseOwnerGuidStr = corpseOwnerGuid ? ConvertGuidToString(corpseOwnerGuid) : nullptr;
 
-        auto event = game::SPELL_GO_OTHER;
+        auto event = CustomEvent::SPELL_GO_OTHER;
         if (casterGuidValue == game::ClntObjMgrGetActivePlayerGuid()) {
-            event = game::SPELL_GO_SELF;
+            event = CustomEvent::SPELL_GO_SELF;
         }
 
-        ((int (__cdecl *)(int eventCode,
-                          char *fmt,
-                          uint32_t itemIdParam,
-                          uint32_t spellIdParam,
-                          char *casterGuidParam,
-                          char *targetGuidParam,
-                          uint32_t castFlagsParam,
-                          uint32_t numTargetsHitParam,
-                          uint32_t numTargetsMissedParam,
-                          char *corpseTargetGuidParam)) Offsets::SignalEventParam)(
+        FireCustomEvent(
             event,
             format,
             itemId,
@@ -868,17 +802,12 @@ namespace Nampower {
         char *casterGuidStr = ConvertGuidToString(casterGuid);
         char *targetGuidStr = ConvertGuidToString(targetGuid);
 
-        auto event = game::SPELL_MISS_OTHER;
+        auto event = CustomEvent::SPELL_MISS_OTHER;
         if (casterGuid == game::ClntObjMgrGetActivePlayerGuid()) {
-            event = game::SPELL_MISS_SELF;
+            event = CustomEvent::SPELL_MISS_SELF;
         }
 
-        ((int (__cdecl *)(int eventCode,
-                          char *fmt,
-                          char *casterGuidParam,
-                          char *targetGuidParam,
-                          uint32_t spellIdParam,
-                          uint32_t missInfoParam)) Offsets::SignalEventParam)(
+        FireCustomEvent(
             event,
             format,
             casterGuidStr,
@@ -1179,10 +1108,10 @@ namespace Nampower {
 
         char *casterGuidStr = ConvertGuidToString(casterGuid);
 
-        auto event = game::SPELL_DAMAGE_EVENT_OTHER;
+        auto event = CustomEvent::SPELL_DAMAGE_EVENT_OTHER;
 
         if (casterGuid == game::ClntObjMgrGetActivePlayerGuid()) {
-            event = game::SPELL_DAMAGE_EVENT_SELF;
+            event = CustomEvent::SPELL_DAMAGE_EVENT_SELF;
 
             if (gCastData.channeling && gCastData.channelSpellId == spellId) {
                 gCastData.channelNumTicks++;
@@ -1203,16 +1132,7 @@ namespace Nampower {
         // add aura type to the end
         effectsAuraTypeStream << "," << auraType;
 
-        ((int (__cdecl *)(int eventCode,
-                          char *format,
-                          char *targetGuid,
-                          char *casterGuid,
-                          uint32_t spellId,
-                          uint32_t amount,
-                          const char *mitigationStr,
-                          uint32_t hitInfo,
-                          uint32_t spellSchool,
-                          const char *effectAuraStr)) Offsets::SignalEventParam)(
+        FireCustomEvent(
             event,
             format,
             targetGuidStr,
@@ -1502,11 +1422,11 @@ namespace Nampower {
         char *casterGuidStr = ConvertGuidToString(*casterGuid);
         char *targetGuidStr = targetGuid ? ConvertGuidToString(*targetGuid) : nullptr;
 
-        auto event = game::SPELL_DISPEL_BY_OTHER;
+        auto event = CustomEvent::SPELL_DISPEL_BY_OTHER;
         if (*casterGuid == game::ClntObjMgrGetActivePlayerGuid())
-            event = game::SPELL_DISPEL_BY_SELF;
+            event = CustomEvent::SPELL_DISPEL_BY_SELF;
 
-        ((int (__cdecl *)(int, char *, char *, char *, uint32_t)) Offsets::SignalEventParam)(
+        FireCustomEvent(
             event,
             format,
             casterGuidStr,

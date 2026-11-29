@@ -2,6 +2,7 @@
 // Created by pmacc on 12/7/2025.
 //
 
+#include "custom_events.hpp"
 #include "auras.hpp"
 #include "offsets.hpp"
 #include "logging.hpp"
@@ -134,7 +135,7 @@ namespace Nampower {
         bool isBuff = slot < 32; // slots 0-31 are buffs
 
         // Trigger the appropriate event based on buff/debuff, add/remove, and self/other
-        game::Events eventToTrigger;
+        CustomEvent eventToTrigger;
 
         auto *unitFields = *reinterpret_cast<game::UnitFields **>(unit + 68);
 
@@ -148,18 +149,18 @@ namespace Nampower {
         if (isBuff) {
             if (wasAdded) {
                 // Buff added
-                eventToTrigger = isSelf ? game::BUFF_ADDED_SELF : game::BUFF_ADDED_OTHER;
+                eventToTrigger = isSelf ? CustomEvent::BUFF_ADDED_SELF : CustomEvent::BUFF_ADDED_OTHER;
             } else {
                 // Buff removed
-                eventToTrigger = isSelf ? game::BUFF_REMOVED_SELF : game::BUFF_REMOVED_OTHER;
+                eventToTrigger = isSelf ? CustomEvent::BUFF_REMOVED_SELF : CustomEvent::BUFF_REMOVED_OTHER;
             }
         } else {
             if (wasAdded) {
                 // Debuff added
-                eventToTrigger = isSelf ? game::DEBUFF_ADDED_SELF : game::DEBUFF_ADDED_OTHER;
+                eventToTrigger = isSelf ? CustomEvent::DEBUFF_ADDED_SELF : CustomEvent::DEBUFF_ADDED_OTHER;
             } else {
                 // Debuff removed
-                eventToTrigger = isSelf ? game::DEBUFF_REMOVED_SELF : game::DEBUFF_REMOVED_OTHER;
+                eventToTrigger = isSelf ? CustomEvent::DEBUFF_REMOVED_SELF : CustomEvent::DEBUFF_REMOVED_OTHER;
             }
         }
 
@@ -169,8 +170,7 @@ namespace Nampower {
         int eventLuaSlot = isHidden ? 0 : luaUnitSlot;
 
         // Trigger the event with spellId as parameter
-        ((int (__cdecl *)(int, char *, char *, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t))
-            Offsets::SignalEventParam)(
+        FireCustomEvent(
             eventToTrigger,
             format,
             guidStr,
@@ -237,7 +237,7 @@ namespace Nampower {
             gAuraExpirationTime[auraSlot] = expirationTime;
 
             bool isBuff = auraSlot < 32;
-            game::Events eventToTrigger = isBuff ? game::BUFF_UPDATE_DURATION_SELF : game::DEBUFF_UPDATE_DURATION_SELF;
+            CustomEvent eventToTrigger = isBuff ? CustomEvent::BUFF_UPDATE_DURATION_SELF : CustomEvent::DEBUFF_UPDATE_DURATION_SELF;
 
             uint32_t spellId = 0;
             auto *unitFields = game::GetActivePlayerUnitFields();
@@ -246,7 +246,7 @@ namespace Nampower {
             }
 
             static char format[] = "%d%d%d%d";
-            ((int (__cdecl *)(int, char *, uint32_t, int, uint32_t, uint32_t)) Offsets::SignalEventParam)(
+            FireCustomEvent(
                 eventToTrigger,
                 format,
                 auraSlot,
@@ -266,8 +266,8 @@ namespace Nampower {
         static char format[] = "%s";
         char *guidStr = ConvertGuidToString(guid);
 
-        ((int (__cdecl *)(int, char *, char *)) Offsets::SignalEventParam)(
-            game::UNIT_DIED,
+        FireCustomEvent(
+            CustomEvent::UNIT_DIED,
             format,
             guidStr);
 

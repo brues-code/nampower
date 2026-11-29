@@ -62,7 +62,8 @@ namespace game {
         // A null node or one with the low bit set (the list terminator) means no listeners; this is the
         // test the client's own SignalEvent (0x703F50) makes before running any handler.
         auto const table = *reinterpret_cast<uintptr_t *>(Offsets::Framescript_EventObject_Data);
-        if (table == 0) {
+        auto const count = *reinterpret_cast<uint32_t *>(Offsets::Framescript_EventObject_Count);
+        if (table == 0 || eventCode >= count) {
             return false;
         }
 

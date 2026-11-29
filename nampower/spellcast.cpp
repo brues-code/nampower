@@ -2,6 +2,7 @@
 // Created by pmacc on 9/21/2024.
 //
 
+#include "custom_events.hpp"
 #include "spellcast.hpp"
 #include "helper.hpp"
 #include "offsets.hpp"
@@ -327,8 +328,8 @@ namespace Nampower {
     }
 
     void TriggerSpellQueuedEvent(QueueEvents queueEventCode, uint32_t spellId) {
-        ((int (__cdecl *)(int, char *, uint32_t, uint32_t)) Offsets::SignalEventParam)(
-            game::SPELL_QUEUE_EVENT, // SPELL_QUEUE_EVENT event we are adding
+        FireCustomEvent(
+            CustomEvent::SPELL_QUEUE_EVENT, // SPELL_QUEUE_EVENT event we are adding
             (char *) Offsets::IntIntParamFormat,
             queueEventCode,
             spellId);
@@ -344,8 +345,8 @@ namespace Nampower {
         }
         char *guidStr = ConvertGuidToString(guid);
 
-        ((int (__cdecl *)(int, char *, uint32_t, uint32_t, uint32_t, char *, uint32_t)) Offsets::SignalEventParam)(
-            game::SPELL_CAST_EVENT, // SPELL_CAST_EVENT event we are adding
+        FireCustomEvent(
+            CustomEvent::SPELL_CAST_EVENT, // SPELL_CAST_EVENT event we are adding
             format,
             result,
             spellId,
