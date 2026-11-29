@@ -190,7 +190,7 @@ Examples:
 The built-in `CSimpleFrame:GetName()` method is hooked to support an optional argument for retrieving the GUID of the unit associated with a nameplate frame.
 
 - `frame:GetName()` - Returns the frame name (original behavior).
-- `frame:GetName(1)` - Returns the GUID string (e.g., `"0x0000000000000001"`) of the unit associated with the nameplate frame.
+- `frame:GetName(1)` - Returns the GUID string (e.g., `"0x0000000000000001"`) of the unit associated with the nameplate frame, or nil for a frame that is not a nameplate.
 
 Example:
 ```

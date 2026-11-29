@@ -302,17 +302,13 @@ namespace Nampower {
             }
         }
 
-        // if looking for trinket by name and not equipped, search bags to try to find item id
-        if (!item && searchItemName != nullptr) {
-            // look for item name in bags
-            auto result = FindPlayerItem(0, searchItemName);
-            if (result.found()) {
-                searchItemId = game::GetItemId(result.item);
-            }
+        // an empty slot, or a trinket that is not equipped
+        if (!item) {
+            lua_pushnumber(luaState, -1);
+            return 1;
         }
 
-        uint32_t itemId = (item) ? game::GetItemId(item) : searchItemId;
-        auto const cooldown = GetItemCooldownDetail(itemId);
+        auto const cooldown = GetItemCooldownDetail(game::GetItemId(item));
 
         PushCooldownDetailTable(luaState, cooldown);
         return 1;

@@ -49,7 +49,6 @@ namespace Nampower {
     // the spellbook slot that holds spellId, or -1
     int32_t ConvertSpellIdToSpellSlot(uint32_t spellId, uint32_t bookType);
 
-    void ClearSpellSlotCaches();
 
     bool SpellIsOnGcd(const game::SpellRec *spell);
 

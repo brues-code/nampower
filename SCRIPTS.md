@@ -660,8 +660,8 @@ Returns the current spell modifiers applied to a spell for the player. This incl
 
 **Returns:**
 - 1st param (number): Flat modification value (e.g., +50 damage)
-- 2nd param (number): Percent modification value (e.g., 10 for +10%)
-- 3rd param (number): Return value from the function (whether there was any percent or flat modifier)
+- 2nd param (number): Percent modification value (e.g., 10 for +10%, -20 for -20%), or 0 when there is no modifier
+- 3rd param (number): 1 if any percent or flat modifier applies, else 0
 
 **Modifier Types:**
 - 0 = DAMAGE
@@ -973,7 +973,7 @@ Assigns a unit to a local raid-target slot.
 
 This uses the same extended unit-token parsing as `GetUnitGUID`, so standard unit tokens, `markN` tokens, suffix forms, and raw GUID strings are all supported.
 
-If the selected slot already has a unit assigned, that slot is cleared first and the previous unit's nameplate raid-target state is refreshed before the new unit is assigned.
+If the selected slot already has a unit assigned, that slot is cleared first and the previous unit's nameplate raid-target state is refreshed before the new unit is assigned. A change fires `RAID_TARGET_UPDATE`, as a server update does, so the target frame and addons refresh their icons. The unit must be a unit (not a game object or item) in the object manager.
 
 **Parameters:**
 - `unitToken` (string): The unit to assign
@@ -1024,7 +1024,7 @@ CastSpellNoQueue(5, 0)
 #### QueueScript(script, [priority])
 Queues any arbitrary script using the same logic as a regular spell using NP_SpellQueueWindowMs as the window.  If no spell is being cast and you are not on the gcd the script will be run immediately.
 
-Priority is optional and defaults to 1.  
+Priority is optional and defaults to 1. Any value other than 1, 2 or 3 raises a Lua error.  
 Priority 1 means the script will run before any other queued spells.
 Priority 2 means the script will run after any queued non gcd spells but before any queued normal spells.
 Priority 3 means the script will run after any type of queued spells.
@@ -1041,8 +1041,9 @@ Takes a spell name or spell id and an optional target.  Target can the usual UNI
 
 If using spell name it must be a spell you have in your spellbook.  If using spell id it can be any spell id.
 
-Returns 1 if the spell is in range, 0 if not in range or the target unit does not exist, and -1 if the spell is not valid for this check (must be TARGET_UNIT_PET, TARGET_UNIT_TARGET_ENEMY, TARGET_UNIT_TARGET_ALLY, TARGET_UNIT_TARGET_ANY).
-This is because this uses the same underlying function as `IsActionInRange` which returns 1 for spells that are not single target which can be misleading.
+Returns 1 if the spell is in range, 0 if not in range or the target unit does not exist, and -1 if the spell is not valid for this check.
+A spell is valid when its first effect's implicit target is one that `IsActionInRange` gives a real answer for: an enemy (6), a friend (21), a game object (23), any unit (25), the locked target (26), a party member (35), a chain heal target (45), a raid member (57) or a raid member of a class (61).
+For any other target, such as the caster or its pet, the client's range check returns 1 without measuring, which can be misleading.
 
 On-next-swing spells (Heroic Strike, Raptor Strike, Maul, Cleave) are checked against melee swing range: the 2D distance to the target must be less than both units' combat reach plus 4/3 yards, and the range is never less than 5 yards. The client alone treats these spells as in range anywhere within 100 yards.
 

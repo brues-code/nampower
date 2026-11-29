@@ -37,6 +37,13 @@ namespace Nampower {
         auto remainingGcd = RemainingMs(gCastData.gcdEndMs, currentTime);
         auto inSpellQueueWindow = InSpellQueueWindow(remainingEffectiveCastTime, remainingGcd, false);
 
+        // processQueues runs a queued script only at priority 1, 2 or 3
+        auto const priority = lua_isnumber(luaState, 2) ? static_cast<int>(lua_tonumber(luaState, 2)) : 1;
+        if (priority < 1 || priority > 3) {
+            lua_error(luaState, "QueueScript: priority must be 1, 2 or 3");
+            return 0;
+        }
+
         if (inSpellQueueWindow) {
             // check if valid string
             if (lua_isstring(luaState, 1)) {
@@ -45,7 +52,7 @@ namespace Nampower {
                 if (script != nullptr && strlen(script) > 0) {
                     // save the script to be run later
                     queuedScript = script;
-                    gScriptPriority = lua_isnumber(luaState, 2) ? static_cast<int>(lua_tonumber(luaState, 2)) : 1;
+                    gScriptPriority = priority;
                     DEBUG_LOG("Queuing script priority " << gScriptPriority << ": " << queuedScript);
                 }
             } else {

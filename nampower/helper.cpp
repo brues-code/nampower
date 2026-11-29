@@ -5,6 +5,7 @@
 #include "helper.hpp"
 #include "offsets.hpp"
 #include "main.hpp"
+#include "registration.hpp"
 #include <cstdlib>
 #include <algorithm>
 #include <cstring>
@@ -103,11 +104,25 @@ namespace Nampower {
         return -1;
     }
 
-    void ClearSpellSlotCaches() {
-        DEBUG_LOG("Clearing spell slot and spellId -> spell slot caches");
-        gSpellSlotCache.clear();
-        gSpellIdToSlotCache.clear();
+    using SortSpellBookT = void (__fastcall *)(bool sortBook, bool sortPet);
+    SortSpellBookT SortSpellBookOriginal = nullptr;
+
+    // Every change to the player's or the pet's book (a learned or removed spell, the initial spells, the pet's
+    // spells) sorts it here before SPELLS_CHANGED fires, so the slots cached above are dropped with it: a name
+    // without a rank must find a newly learned higher rank
+    void __fastcall SortSpellBookHook(bool sortBook, bool sortPet) {
+        SortSpellBookOriginal(sortBook, sortPet);
+
+        if (sortBook || sortPet) {
+            DEBUG_LOG("Spell book changed, clearing spell slot caches");
+            gSpellSlotCache.clear();
+            gSpellIdToSlotCache.clear();
+        }
     }
+
+    const HookRegistration kHooks[] = {
+        {Offsets::SortSpellBook, &SortSpellBookHook, &SortSpellBookOriginal},
+    };
 
 
     // the global cooldown: its StartRecoveryCategory and its length

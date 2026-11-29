@@ -38,7 +38,11 @@ namespace Nampower {
 
         lua_newtable(luaState);
 
+        // an empty mark has no entry, so it reads as nil
         for (uint32_t i = 0; i < 8; ++i) {
+            if (raidTargets[i] == 0) {
+                continue;
+            }
             lua_pushnumber(luaState, i + 1);
             PushGuidString(luaState, raidTargets[i]);
             lua_settable(luaState, -3);
@@ -67,7 +71,8 @@ namespace Nampower {
             return 1;
         }
 
-        auto unit = game::GetObjectPtr(guid);
+        // the unit fields exist only on units
+        auto unit = game::ClntObjMgrObjectPtr(game::TYPEMASK_UNIT, guid);
         if (!unit) {
             lua_pushnil(luaState);
             return 1;
@@ -111,7 +116,8 @@ namespace Nampower {
             return 1;
         }
 
-        auto unit = game::GetObjectPtr(guid);
+        // the unit fields exist only on units; a group member out of range has only its group record
+        auto unit = game::ClntObjMgrObjectPtr(game::TYPEMASK_UNIT, guid);
         if (!unit) {
             if (auto *info = game::GetPartyOrRaidMemberInfo(guid)) {
                 if (!PushFieldByName(luaState, info, partyMemberFieldSet, fieldName,
@@ -169,24 +175,14 @@ namespace Nampower {
         return 1;
     }
 
-    uint32_t __fastcall Script_SetLocalRaidTargetIndex(uintptr_t *luaState) {
-        if (!lua_isstring(luaState, 1) || !lua_isnumber(luaState, 2)) {
-            lua_error(luaState, "Usage: SetLocalRaidTargetIndex(unitStr, raidTargetIndex)");
-            return 0;
-        }
-
-        // 1-8 picks a mark, 0 clears the unit's mark
-        auto const raidTargetIndex = static_cast<int32_t>(lua_tonumber(luaState, 2)) - 1;
-        if (raidTargetIndex < -1 || raidTargetIndex >= 8) {
-            lua_error(luaState, "SetLocalRaidTargetIndex: raidTargetIndex must be in range 0-8");
-            return 0;
-        }
-
-        auto const targetGuid = GetUnitGuidFromString(lua_tostring(luaState, 1));
-        auto const targetUnit = targetGuid ? game::GetObjectPtr(targetGuid) : nullptr;
+    // Puts the unit's mark in slot 0-7 of the client's raid target table, or clears it for any other slot, as the
+    // server's MSG_RAID_TARGET_UPDATE would (0x4BA220): a unit holds one mark, the nameplates of the old and new
+    // holders refresh, and RAID_TARGET_UPDATE fires so the target frame and addons see it. False when the GUID
+    // names no unit.
+    bool SetLocalRaidTarget(uint64_t targetGuid, int32_t slot) {
+        auto const targetUnit = targetGuid ? game::ClntObjMgrObjectPtr(game::TYPEMASK_UNIT, targetGuid) : nullptr;
         if (!targetUnit) {
-            lua_pushnumber(luaState, 0);
-            return 1;
+            return false;
         }
 
         using CGUnit_C_NamePlateUpdateRaidTargetT = void (__thiscall *)(uintptr_t *thisPtr);
@@ -197,32 +193,57 @@ namespace Nampower {
         auto const raidTargets =
             reinterpret_cast<uint64_t *>(static_cast<uint32_t>(Offsets::CGRaidInfo_m_raidtargets));
 
-        if (raidTargetIndex >= 0 && raidTargets[raidTargetIndex] == targetGuid) {
-            lua_pushnumber(luaState, 1);
-            return 1;
+        auto const isMarkSlot = slot >= 0 && slot < 8;
+        if (isMarkSlot && raidTargets[slot] == targetGuid) {
+            return true;
         }
+
+        bool changed = false;
 
         // a unit holds at most one mark
         for (uint32_t i = 0; i < 8; ++i) {
             if (raidTargets[i] == targetGuid) {
                 raidTargets[i] = 0;
+                changed = true;
             }
         }
 
-        if (raidTargetIndex >= 0) {
+        if (isMarkSlot) {
             // the mark moves off the unit that held it
-            auto const previousTargetGuid = raidTargets[raidTargetIndex];
-            raidTargets[raidTargetIndex] = targetGuid;
+            auto const previousTargetGuid = raidTargets[slot];
+            raidTargets[slot] = targetGuid;
+            changed = true;
             if (previousTargetGuid != 0) {
-                if (auto const previousTargetUnit = game::GetObjectPtr(previousTargetGuid)) {
+                if (auto const previousTargetUnit =
+                        game::ClntObjMgrObjectPtr(game::TYPEMASK_UNIT, previousTargetGuid)) {
                     namePlateUpdateRaidTarget(previousTargetUnit);
                 }
             }
         }
 
-        namePlateUpdateRaidTarget(targetUnit);
+        if (changed) {
+            namePlateUpdateRaidTarget(targetUnit);
+            auto const signalEvent = reinterpret_cast<SignalEventT>(Offsets::SignalEvent);
+            signalEvent(game::RAID_TARGET_UPDATE);
+        }
+        return true;
+    }
 
-        lua_pushnumber(luaState, 1);
+    uint32_t __fastcall Script_SetLocalRaidTargetIndex(uintptr_t *luaState) {
+        if (!lua_isstring(luaState, 1) || !lua_isnumber(luaState, 2)) {
+            lua_error(luaState, "Usage: SetLocalRaidTargetIndex(unitStr, raidTargetIndex)");
+            return 0;
+        }
+
+        // 1-8 picks a mark, 0 clears the unit's mark
+        auto const raidTargetIndex = static_cast<int32_t>(lua_tonumber(luaState, 2));
+        if (raidTargetIndex < 0 || raidTargetIndex > 8) {
+            lua_error(luaState, "SetLocalRaidTargetIndex: raidTargetIndex must be in range 0-8");
+            return 0;
+        }
+
+        auto const set = SetLocalRaidTarget(GetUnitGuidFromString(lua_tostring(luaState, 1)), raidTargetIndex - 1);
+        lua_pushnumber(luaState, set ? 1 : 0);
         return 1;
     }
 
@@ -236,10 +257,17 @@ namespace Nampower {
             reinterpret_cast<CGPartyInfo_NumMembersT>(static_cast<uint32_t>(Offsets::CGPartyInfo_NumMembers));
         auto const partyMemberCount = numPartyMembers();
 
-        // if not in party or raid use local version
+        // if not in party or raid use local version, with the stock arguments: an index outside 1-8 clears, and
+        // nothing is returned
         if (gUserSettings.enableLocalSetRaidTarget &&
             (activePlayerGuid == 0 || (numRaidMembers == 0 && partyMemberCount == 0))) {
-            return Script_SetLocalRaidTargetIndex(luaState);
+            if (!lua_isstring(luaState, 1) || !lua_isnumber(luaState, 2)) {
+                lua_error(luaState, "Usage: SetRaidTarget(unit, index)");
+                return 0;
+            }
+            SetLocalRaidTarget(GetUnitGuidFromString(lua_tostring(luaState, 1)),
+                               static_cast<int32_t>(lua_tonumber(luaState, 2)) - 1);
+            return 0;
         }
 
         auto const original = Script_SetRaidTargetOriginal;
@@ -350,14 +378,15 @@ namespace Nampower {
     }
 
     uint32_t __fastcall CSimpleFrame_GetNameHook(uintptr_t *luaState) {
-        static auto typeIdCounter = reinterpret_cast<uint32_t *>(0x00CEEF6C);
-        static auto nameplateTypeId = reinterpret_cast<uint32_t *>(0x00CF0C3C);
+        // the script type id of Region (s_regionTypeId), which the client hands out on first use from s_lastTypeId
+        static auto lastTypeId = reinterpret_cast<uint32_t *>(0x00CEEF6C);
+        static auto regionTypeId = reinterpret_cast<uint32_t *>(0x00CF0C3C);
 
-        if (*nameplateTypeId == 0) {
-            *typeIdCounter = *typeIdCounter + 1;
-            *nameplateTypeId = *typeIdCounter;
+        if (*regionTypeId == 0) {
+            *lastTypeId = *lastTypeId + 1;
+            *regionTypeId = *lastTypeId;
         }
-        uint32_t typeId = *nameplateTypeId;
+        uint32_t typeId = *regionTypeId;
 
         uintptr_t *frameObj = nullptr;
         uintptr_t *vtable = nullptr;
@@ -391,7 +420,9 @@ namespace Nampower {
         }
 
         if (lua_isnumber(luaState, 2) && static_cast<int>(lua_tonumber(luaState, 2)) != 0) {
-            if (!IsReadableMemory(frameObj + 0x13a, 2 * sizeof(uint32_t))) {
+            // only a nameplate has the unit GUID, at +0x4E8 (CGNamePlateFrame::Bind 0x7CB6D0); other frames are
+            // smaller or hold something else there
+            if (reinterpret_cast<uintptr_t>(vtable) != static_cast<uintptr_t>(Offsets::NamePlateVtable)) {
                 lua_pushnil(luaState);
             } else {
                 uint32_t guidLow = frameObj[0x13a];

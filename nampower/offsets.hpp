@@ -71,6 +71,7 @@ enum class Offsets : std::uint32_t {
     CancelNextSwingSpells = 0x6E6F30,
     SpellDelayed = 0x6E74F0,
     SignalEvent = 0x703E50,
+    SortSpellBook = 0x004B2FD0,
     SignalEventParam = 0x703F50,
     // CSimpleTop's per-frame render callback (__stdcall, bounds and elapsed): the UI layout pass and then the
     // strata walk. The HLAYER drain runs it once a frame under either graphics backend, in glue and in world.
@@ -204,6 +205,7 @@ enum class Offsets : std::uint32_t {
     GetContainerGuid = 0x004f93e0,
     CanInspectUnit = 0x004944a0,
     CGUnit_C_NamePlateUpdateRaidTarget = 0x00608a90,
+    NamePlateVtable = 0x0081DE50,
     CGUnit_C_OnAuraRemoved = 0x00612320,
     CGUnit_C_OnAuraAdded = 0x006123f0,
     CGUnit_C_OnAuraStacksChanged = 0x00612450,

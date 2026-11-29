@@ -284,11 +284,11 @@ namespace Nampower {
         return dx * dx + dy * dy < reach * reach;
     }
 
-    // whether the spell's first effect targets something a range check can measure
+    // Whether the spell's first effect targets something the range check measures: the implicit targets for which
+    // the client's IsActionInRange answers 0 or 1 (spell/checks.md). For the others, such as the caster or its pet,
+    // the check passes without measuring.
     bool HasRangeCheckedTarget(const game::SpellRec *spell) {
         switch (spell->EffectImplicitTargetA[0]) {
-            case game::TARGET_UNIT_CASTER:
-            case game::TARGET_UNIT_CASTER_PET:
             case game::TARGET_UNIT_ENEMY:
             case game::TARGET_UNIT_FRIEND:
             case game::TARGET_GAMEOBJECT:
@@ -296,10 +296,8 @@ namespace Nampower {
             case game::TARGET_LOCKED:
             case game::TARGET_UNIT_PARTY:
             case game::TARGET_UNIT_FRIEND_CHAIN_HEAL:
-            case game::TARGET_LOCATION_CASTER_TARGET_POSITION:
             case game::TARGET_UNIT_RAID:
             case game::TARGET_UNIT_RAID_AND_CLASS:
-            case game::TARGET_LOCATION_UNIT_POSITION:
                 return true;
             default:
                 return false;
@@ -611,28 +609,20 @@ namespace Nampower {
         }
 
         // Call Spell_C_GetSpellModifierValues
-        using Spell_C_GetSpellModifierValuesT = uint32_t (__fastcall *)(game::SpellRec *spellRec, int mod, int *flatMod, uint32_t *percentMod);
+        using Spell_C_GetSpellModifierValuesT = bool (__fastcall *)(game::SpellRec *spellRec, int mod, int *flatMod, int *percentMod);
         auto const getModifierValues = reinterpret_cast<Spell_C_GetSpellModifierValuesT>(Offsets::Spell_C_GetSpellModifierValues);
 
         int flatModificationValue = 0;
-        uint32_t percentModificationValue = 0;
+        int percentModificationValue = 0;
 
-        auto ret = getModifierValues(const_cast<game::SpellRec *>(spell), modifierType, &flatModificationValue, &percentModificationValue);
+        // With any modifier it returns true and the percent as 100 plus their sum, floored at 0; with none, or for
+        // another class's spell, it returns false and a percent of 0 or 100 (records.md, 0x6E6B30)
+        auto const hasModifier = getModifierValues(const_cast<game::SpellRec *>(spell), modifierType,
+                                                   &flatModificationValue, &percentModificationValue);
 
-        // show flat modifications
         lua_pushnumber(luaState, flatModificationValue);
-
-        if (flatModificationValue != 0 && percentModificationValue >= 100) {
-            percentModificationValue -= 100;
-        } else if (modifierType == game::SPELLMOD_NOT_LOSE_CASTING_TIME && percentModificationValue >= 100) {
-            percentModificationValue -= 100;
-        }
-
-        // show percent modifications
-        lua_pushnumber(luaState, percentModificationValue);
-
-        // show return
-        lua_pushnumber(luaState, ret);
+        lua_pushnumber(luaState, hasModifier ? percentModificationValue - 100 : 0);
+        lua_pushnumber(luaState, hasModifier ? 1 : 0);
 
         return 3;
     }
