@@ -69,11 +69,12 @@ namespace Nampower {
             uint32_t totalAbsorb = 0;
             uint32_t totalResist = 0;
 
-            // each sub damage is school, coefficient, damage, absorb and resist; a round has up to 3
-            for (uint8_t i = 0; i < subDamageCount && i < 3; i++) {
-                uint32_t school, damage, absorb;
-                int32_t resist;
-                float coefficient;
+            // each sub damage is school, coefficient, damage, absorb and resist; the client reads all of them, so
+            // the fields after them are read from the right place
+            for (uint8_t i = 0; i < subDamageCount; i++) {
+                uint32_t school = 0, damage = 0, absorb = 0;
+                int32_t resist = 0;
+                float coefficient = 0;
                 param_2->Get(school);
                 param_2->Get(coefficient);
                 param_2->Get(damage);

@@ -121,7 +121,6 @@ struct CastData {
     uint32_t delayEndMs; // can't be reset by looking at CastingSpellId
     uint32_t castEndMs;
     uint32_t gcdEndMs;
-    uint32_t attemptedCastTimeMs; // this ignoring on swing spells as they are independent
 
 
     uint32_t castSpellId; // spell id for the active cast (when castEndMs is active)

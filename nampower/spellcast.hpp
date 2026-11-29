@@ -16,7 +16,4 @@ namespace Nampower {
     void ReplayCast(const CastSpellParams &params);
 
     void TriggerSpellQueuedEvent(QueueEvents queueEventCode, uint32_t spellId);
-
-    // the duration from the spell's DurationIndex, or 0 when it has none
-    uint32_t GetChannelBaseDuration(const game::SpellRec *spell);
 }

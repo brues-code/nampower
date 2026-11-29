@@ -1536,14 +1536,6 @@ namespace game {
     };
 
 
-    class CDuration {
-    public:
-        char m_DurationIndex; //0x0000
-        __int32 m_Duration; //0x0004
-        char unknown[4]; //0x0008
-        __int32 m_Duration2; //0x000C
-    }; //Size=0x0010
-
     enum MovementFlags : uint32_t {
         MOVEFLAG_NONE = 0x00000000,
         MOVEFLAG_FORWARD = 0x00000001,
@@ -1759,11 +1751,8 @@ namespace game {
 
     std::uint32_t GetCastTime(void *unit, uint32_t spellId);
 
-    CDuration *GetDurationObject(uint32_t durationIndex);
-
+    // the duration at the player's level, with the player's duration modifiers unless ignoreModifiers
     int GetSpellDuration(const SpellRec *spellRec, bool ignoreModifiers);
-
-    int GetSpellModifier(const SpellRec *spellRec, SpellModOp spellMod);
 
     const SpellRec *GetSpellInfo(uint32_t spellId);
 

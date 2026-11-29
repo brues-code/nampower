@@ -15,6 +15,7 @@ namespace Nampower {
     Spell_C_CastSpellT Spell_C_CastSpellOriginal = nullptr;
     SendCastT SendCastOriginal = nullptr;
     CancelSpellT CancelSpellOriginal = nullptr;
+    CancelNextSwingSpellsT CancelNextSwingSpellsOriginal = nullptr;
     Spell_C_TargetSpellT Spell_C_TargetSpellOriginal = nullptr;
     Spell_C_HandleTerrainClickT Spell_C_HandleTerrainClickOriginal = nullptr;
     CGWorldFrame_OnLayerTrackTerrainT CGWorldFrame_OnLayerTrackTerrainOriginal = nullptr;
@@ -32,11 +33,12 @@ namespace Nampower {
 
     void SetControlBit(uint32_t input) {
         uint32_t activeControl = *reinterpret_cast<uint32_t *>(Offsets::CGInputControlGetActive);
-        auto *LastHardwareAction = reinterpret_cast<uintptr_t *>(Offsets::LastHardwareAction);
+        auto const lastHardwareActionMs = *reinterpret_cast<uint32_t *>(Offsets::LastHardwareAction);
 
-        typedef void (__thiscall *SetControlBitT)(uint32_t, uint32_t, uint32_t, uintptr_t *, int);
+        // CInputControl::SetCommands(commands, press, time, extra)
+        typedef uint32_t (__thiscall *SetControlBitT)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
         auto SetControlBit = reinterpret_cast<SetControlBitT>(Offsets::CGInputControlSetControlBit);
-        SetControlBit(activeControl, 2, input, LastHardwareAction, 0);
+        SetControlBit(activeControl, 2, input, lastHardwareActionMs, 0);
     }
 
     void CameraOrSelectOrMoveStart() {
@@ -134,21 +136,17 @@ namespace Nampower {
         return result;
     }
 
-    uint32_t GetChannelBaseDuration(const game::SpellRec *spell) {
-        auto const duration = game::GetDurationObject(spell->DurationIndex);
-        if (duration == nullptr) {
-            DEBUG_LOG("GetChannelBaseDuration: Duration object is null for spell " << game::GetSpellName(spell->Id));
-            return 0;
-        }
-        return duration->m_Duration;
-    }
-
-    void BeginCast(uint32_t castTime, const game::SpellRec *spell, const game::SpellCast *cast) {
-        if (cast->itemTarget == 0 && cast->caster != game::ClntObjMgrGetActivePlayerGuid()) {
+    void BeginCast(const game::SpellRec *spell, const game::SpellCast *cast) {
+        auto const playerGuid = game::ClntObjMgrGetActivePlayerGuid();
+        if (cast->itemTarget == 0 && cast->caster != playerGuid) {
             DEBUG_LOG("Ignoring non active player begin cast of spell " << game::GetSpellName(cast->spellId) << " "
                 << cast->spellId);
             return;
         }
+
+        // the cast time of the spell sent, which a terrain click or unit bind sends after later attempts
+        auto const playerUnit = game::GetObjectPtr(playerGuid);
+        auto const castTime = playerUnit ? game::GetCastTime(playerUnit, spell->Id) : 0;
 
         auto currentTime = GetTime();
 
@@ -157,7 +155,8 @@ namespace Nampower {
         gCastData.channeling = SpellIsChanneling(spell);
 
         if (gCastData.channeling) {
-            gCastData.channelDuration = GetChannelBaseDuration(spell);
+            auto const duration = game::GetSpellDuration(spell, false);
+            gCastData.channelDuration = duration > 0 ? static_cast<uint32_t>(duration) : 0;
             gCastData.channelEndMs = currentTime + gCastData.channelDuration;
         }
 
@@ -166,7 +165,7 @@ namespace Nampower {
 
         auto lastCastParams = gCastHistory.peek();
         uint64_t lastCastId = 0;
-        if (lastCastParams != nullptr) {
+        if (lastCastParams != nullptr && lastCastParams->spellId == spell->Id) {
             lastCastParams->castResult = CastResult::WAITING_FOR_SERVER;
             lastCastId = lastCastParams->castId;
         }
@@ -336,13 +335,14 @@ namespace Nampower {
             return false;
         }
 
-        // casting now would interrupt the current cast
-        if (gCastData.channeling || EffectiveCastEndMs() >= GetTime()) {
-            return true;
-        }
-
+        // another spell goes on as usual
         if (gLastCastData.attemptSpellId != spellId) {
             return false;
+        }
+
+        // quickcasting now would interrupt the current cast
+        if (gCastData.channeling || EffectiveCastEndMs() >= GetTime()) {
+            return true;
         }
 
         // don't mess with summon guardian
@@ -413,7 +413,6 @@ namespace Nampower {
         auto const spellName = game::GetSpellName(spellId);
         auto currentTime = GetTime();
         auto const castTime = game::GetCastTime(casterUnit, spellId);
-        gCastData.attemptedCastTimeMs = castTime;
 
         auto const spellOnGcd = SpellIsOnGcd(spell);
         auto const spellIsChanneling = SpellIsChanneling(spell);
@@ -563,19 +562,11 @@ namespace Nampower {
             inSpellQueueWindow = false;
         }
 
-        if (spellOnGcd) {
-            auto castType = NORMAL;
-            if (spellIsTargeting) {
-                castType = TARGETING;
-            } else if (spellIsChanneling) {
-                castType = CHANNEL;
-            }
-
-            gLastNormalCastParams = makeCastParams(castType, guid, currentTime, 0);
-        }
-
         // Queues the spell for when the cast and GCD end. A targeting spell shows its targeting circle now.
         auto const queueNormal = [&](const char *desc, bool targeting) {
+            auto const castType = spellIsTargeting ? TARGETING : spellIsChanneling ? CHANNEL : NORMAL;
+            gLastNormalCastParams = makeCastParams(castType, guid, currentTime, 0);
+
             if (targeting) {
                 EnableSpellTargeting(spell);
                 gCastData.targetingSpellQueued = true;
@@ -678,8 +669,9 @@ namespace Nampower {
                     return false;
                 } else {
                     castParams = gCastHistory.findNewestSuccessfulSpellId(spellId);
+                    // the history keeps the current target for a cast at none
                     if (castParams &&
-                        castParams->guid == guid &&
+                        castParams->guid == guidForHistory &&
                         currentTime - castParams->castStartTimeMs < 500) {
                         DEBUG_LOG("Ignoring " << spellName
                             << " cast recently succeeded for the same spell and target");
@@ -779,6 +771,15 @@ namespace Nampower {
         return cancelSpell(failed, notifyServer, reason);
     }
 
+    // A melee stop (CGPlayer_C::StopMeleeAttack 0x5ECAC0) cancels the next-swing spells, which then never resolve
+    // with a SMSG_SPELL_GO
+    void __cdecl CancelNextSwingSpellsHook() {
+        ResetOnSwingFlags();
+
+        auto const cancelNextSwingSpells = CancelNextSwingSpellsOriginal;
+        cancelNextSwingSpells();
+    }
+
     void __fastcall SendCastHook(game::SpellCast *cast, char unk) {
         // After sending, the client plays the player's precast visual only when the spell differs from the
         // one the player unit still shows. Chaining the same spell before the previous cast's SMSG_SPELL_GO
@@ -792,7 +793,9 @@ namespace Nampower {
         sendCast(cast, unk);
 
         auto const spell = game::GetSpellInfo(cast->spellId);
-        BeginCast(gCastData.attemptedCastTimeMs, spell, cast);
+        if (spell) {
+            BeginCast(spell, cast);
+        }
 
         auto const castParams = gCastHistory.peek();
         if (castParams && castParams->spellId == static_cast<uint32_t>(cast->spellId)) {
@@ -806,6 +809,7 @@ namespace Nampower {
         {Offsets::Spell_C_CastSpell, &Spell_C_CastSpellHook, &Spell_C_CastSpellOriginal},
         {Offsets::SendCast, &SendCastHook, &SendCastOriginal},
         {Offsets::CancelSpell, &CancelSpellHook, &CancelSpellOriginal},
+        {Offsets::CancelNextSwingSpells, &CancelNextSwingSpellsHook, &CancelNextSwingSpellsOriginal},
         {Offsets::Spell_C_TargetSpell, &Spell_C_TargetSpellHook, &Spell_C_TargetSpellOriginal},
         {Offsets::Spell_C_HandleTerrainClick, &Spell_C_HandleTerrainClickHook, &Spell_C_HandleTerrainClickOriginal},
         {Offsets::CGWorldFrame_OnLayerTrackTerrain, &CGWorldFrame_OnLayerTrackTerrainHook, &CGWorldFrame_OnLayerTrackTerrainOriginal},

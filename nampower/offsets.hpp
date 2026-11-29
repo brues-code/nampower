@@ -42,7 +42,6 @@ enum class Offsets : std::uint32_t {
     CGlueMgr_DefaultServerLogin = 0x0046AFB0,
     GetUnitFromName = 0x00515940,
     SendUnitSignal = 0x00515e50,
-    GetDurationObject = 0x00C0D828,
     GetCastingTimeIndex = 0x2D,
     Language = 0xC0E080,
     SpellDb = 0xC0D780,
@@ -56,7 +55,6 @@ enum class Offsets : std::uint32_t {
     GetSpellSlotAndType = 0X004B3950,
     GetSpellSlotFromLua = 0X004B3EC0,
     OsGetAsyncTimeMs = 0X0042B790,
-    ChannelTargetGuid = 0xC4D980,
     NameplateDistanceSq = 0xC4D988, // float containing the distance squared ready to be pythagorean'd
     ChatBubbleDistanceSq = 0x00806798,
     InvQuestionMark = 0X00847FE4,
@@ -71,6 +69,7 @@ enum class Offsets : std::uint32_t {
     GetSpellIdFromAction = 0x004E5A50,
 
     CancelSpell = 0x6E4940,
+    CancelNextSwingSpells = 0x6E6F30,
     SpellDelayed = 0x6E74F0,
     SignalEvent = 0x703E50,
     SignalEventParam = 0x703F50,
@@ -124,7 +123,6 @@ enum class Offsets : std::uint32_t {
     Spell_C_GetSpellCooldown = 0X006E2EA0,
     Spell_C_IsSpellUsable = 0X006E3D60,
     Spell_C_GetDuration = 0X006EA000,
-    Spell_C_ApplySpellModifiers = 0x006e6af0,
     Spell_C_GetSpellModifierValues = 0x006e6b30,
 
     CVarLookup = 0x0063DEC0,

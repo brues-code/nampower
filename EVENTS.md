@@ -192,7 +192,7 @@ Parameters:
 ### SPELL_CHANNEL_START and SPELL_CHANNEL_UPDATE
 Fire when the active player starts or updates a channeled spell. These are self-only events.
 
-Channel target guid is read from `ChannelTargetGuid = 0xC4D980` and included in these events.
+`SPELL_CHANNEL_START` reports the player's current target, because the channel object is not set yet when the start arrives. `SPELL_CHANNEL_UPDATE` reports the player's `UNIT_FIELD_CHANNEL_OBJECT`.
 
 Parameters for `SPELL_CHANNEL_START`:
 1.  int spellId

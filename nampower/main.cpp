@@ -78,7 +78,6 @@ namespace Nampower {
 
     uint64_t gNextCastId = 1;
 
-    uint32_t gRunningAverageLatencyMs;
     uint32_t gLastServerSpellDelayMs;
 
     UserSettings gUserSettings;
@@ -133,22 +132,12 @@ namespace Nampower {
         auto connectionPtr = getConnection();
 
         float bytesIn, bytesOut;
-        uint32_t latency;
+        uint32_t latency = 0;
 
+        // the latency is already the mean of the client's last 15 round trips
         getNetStats(connectionPtr, &bytesIn, &bytesOut, &latency);
 
-        // update running average
-        if (latency > 0) {
-            if (gRunningAverageLatencyMs == 0) {
-                // first time
-                gRunningAverageLatencyMs = latency;
-                // ignore big spikes
-            } else if (latency < gRunningAverageLatencyMs * 2) {
-                gRunningAverageLatencyMs = (gRunningAverageLatencyMs * 9 + latency) / 10;
-            }
-        }
-
-        return gRunningAverageLatencyMs;
+        return latency;
     }
 
     uint32_t GetServerDelayMs() {
@@ -239,6 +228,7 @@ namespace Nampower {
     void ResetOnSwingFlags() {
         gCastData.onSwingQueued = false;
         gCastData.onSwingSpellId = 0;
+        gCastData.pendingOnSwingCast = false;
     }
 
     void ClearQueuedSpells() {
@@ -391,8 +381,9 @@ namespace Nampower {
                 auto delay = effectiveCastEndMs > gCastData.gcdEndMs ? effectiveCastEndMs : gCastData.gcdEndMs;
 
                 if (delay <= currentTime) {
-                    // if more than MAX_TIME_SINCE_LAST_CAST_FOR_QUEUE seconds have passed since the last cast, ignore
-                    if (currentTime - gLastCastData.startTimeMs < MAX_TIME_SINCE_LAST_CAST_FOR_QUEUE) {
+                    // drop a spell queued more than MAX_TIME_SINCE_LAST_CAST_FOR_QUEUE ago; measuring from the
+                    // queueing, not the cast, keeps a spell queued at the end of a long channel
+                    if (currentTime - gLastNormalCastParams.castStartTimeMs < MAX_TIME_SINCE_LAST_CAST_FOR_QUEUE) {
                         CastQueuedNormalSpell();
                         return;
                     } else {

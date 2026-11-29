@@ -50,7 +50,6 @@ namespace Nampower {
 
     extern uint64_t gNextCastId;
 
-    extern uint32_t gRunningAverageLatencyMs;
     extern uint32_t gLastServerSpellDelayMs;
 
     /* Configurable settings set by user */
@@ -75,6 +74,7 @@ namespace Nampower {
                                            std::uint64_t targetGuid);
     using SendCastT = void (__fastcall *)(game::SpellCast *, char unk);
     using CancelSpellT = void (__fastcall *)(bool, bool, game::SpellCastResult);
+    using CancelNextSwingSpellsT = void (__cdecl *)();
     using SignalEventT = void (__fastcall *)(game::Events);
     using PacketHandlerT = int (__stdcall *)(uint32_t *opCode, CDataStore *packet);
     using FastCallPacketHandlerT = int (__fastcall *)(uint32_t unk, uint32_t opCode, uint32_t unk2, CDataStore *packet);
@@ -101,7 +101,6 @@ namespace Nampower {
     using Spell_C_GetSpellCooldownT = int (__fastcall *)(uint32_t spellId, uint32_t isPetSpell,
                                                          uint32_t *duration, uint32_t *startTime, uint32_t *enable);
     using Spell_C_IsSpellUsableT = int (__fastcall *)(const game::SpellRec *spellRec, uint32_t *usesManaReturn);
-    using Spell_C_GetSpellModifiersT = void (__fastcall *)(const game::SpellRec *spellRec, int *returnVal, game::SpellModOp modOp);
 
     using AttackRoundInfo_ReadPacketT = void (__fastcall *)(void *thisptr, void *dummy_edx, CDataStore *param_2);
     using CGActionBar_UseActionT = void (__fastcall *)(uint32_t param_1, int param_2, int param_3);

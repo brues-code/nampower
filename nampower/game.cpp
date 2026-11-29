@@ -86,37 +86,12 @@ namespace game {
         return getSpellCastingTime(unit, spellId);
     }
 
-    CDuration *GetDurationObject(uint32_t durationIndex) {
-        auto const durationListPtr = *reinterpret_cast<std::uint32_t *>(Offsets::GetDurationObject);
-        if (durationListPtr) {
-            auto const durationObjectPtr = *reinterpret_cast<std::uint32_t *>(durationListPtr + durationIndex*4);
-            if (durationObjectPtr) {
-                return reinterpret_cast<CDuration *>(durationObjectPtr);
-            }
-        }
-        return nullptr;
-    }
-
     int GetSpellDuration(const SpellRec *spellRec, bool ignoreModifiers) {
-        using Spell_C_GetDurationT = int (__fastcall *)(const SpellRec *spellRec, int unknownFlag, char ignoreModifiers);
+        // pet selects the pet's level for the duration row's per-level term, else the player's
+        using Spell_C_GetDurationT = int (__fastcall *)(const SpellRec *spellRec, uint8_t pet, uint8_t unmodified);
 
         auto const getDuration = reinterpret_cast<Spell_C_GetDurationT>(Offsets::Spell_C_GetDuration);
-        if (ignoreModifiers){
-            return getDuration(spellRec, 1, 1);
-        } else {
-            return getDuration(spellRec, 1, 0);
-        }
-    }
-
-    int GetSpellModifier(const SpellRec *spellRec, SpellModOp spellMod) {
-        using Spell_C_GetSpellModifiersT = void (__fastcall *)(const SpellRec *spellRec, int *returnVal, SpellModOp modOp);
-
-        auto const getModifiers = reinterpret_cast<Spell_C_GetSpellModifiersT>(Offsets::Spell_C_ApplySpellModifiers);
-        auto modificationPercentage = 0;
-
-        getModifiers(spellRec, &modificationPercentage, spellMod);
-
-        return modificationPercentage;
+        return getDuration(spellRec, 0, ignoreModifiers ? 1 : 0);
     }
 
     const SpellRec *GetSpellInfo(uint32_t spellId) {

@@ -106,12 +106,12 @@ namespace Nampower {
 
     void CDataStore::GetPackedGuid(uint64_t &val) {
         uint64_t guid = 0;
-        uint8_t mask; // Read the bitmap
+        uint8_t mask = 0; // Read the bitmap; a read past the end leaves it unwritten
         Get(mask);
 
         for (uint8_t i = 0; i < 8; ++i) {
             if (mask & (1 << i)) {
-                uint8_t byte;
+                uint8_t byte = 0;
                 Get(byte);
 
                 guid |= static_cast<uint64_t>(byte) << (i * 8);
