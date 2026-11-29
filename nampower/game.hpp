@@ -289,14 +289,6 @@ namespace game {
         uint32_t pad;
     };
 
-    struct ObjectFields {
-        uint64_t guid;
-        uint32_t type;
-        uint32_t entry;
-        uint32_t scaleX;
-        uint32_t padding;
-    };
-
     struct ItemEnchantment {
         int id;
         int duration;
@@ -745,24 +737,6 @@ namespace game {
         SPELL_FAILED_TARGET_UNSKINNABLE = 116, // 0x74
         SPELL_FAILED_THIRST_SATIATED = 117, // 0x75
         SPELL_FAILED_TOO_CLOSE = 118
-    };
-
-    enum HitInfo {
-        HITINFO_NORMALSWING = 0,
-        HITINFO_UNK0 = 0x1,
-        HITINFO_AFFECTS_VICTIM = 0x2,
-        HITINFO_LEFTSWING = 0x4,
-        HITINFO_UNK3 = 0x8,
-        HITINFO_MISS = 0x10,
-        HITINFO_ABSORB = 0x20,
-        HITINFO_RESIST = 0x40,
-        HITINFO_CRITICALHIT = 0x80,
-        HITINFO_UNK8 = 0x100,
-        HITINFO_UNK9 = 0x2000,
-        HITINFO_GLANCING = 0x4000,
-        HITINFO_CRUSHING = 0x8000,
-        HITINFO_NOACTION = 0x10000,
-        HITINFO_SWINGNOHITSOUND = 0x80000
     };
 
     enum SpellAttributes {
@@ -1469,17 +1443,6 @@ namespace game {
         CHAT_MSG_BATTLEGROUND = 546,
         CHAT_MSG_BATTLEGROUND_LEADER = 547,
         LOTTERY_ITEM_UPDATE = 548,
-    };
-
-    /// Type of environmental damages
-    enum EnvironmentalDamageType {
-        DAMAGE_EXHAUSTED = 0,
-        DAMAGE_DROWNING = 1,
-        DAMAGE_FALL = 2,
-        DAMAGE_LAVA = 3,
-        DAMAGE_SLIME = 4,
-        DAMAGE_FIRE = 5,
-        DAMAGE_FALL_TO_VOID = 6 // seems to be unused, server converts to DAMAGE_FALL
     };
 
     typedef enum CHAT_COMMAND_ID {

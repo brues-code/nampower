@@ -117,8 +117,7 @@ namespace Nampower {
     }
 
     void EmitKeyEvent(CustomEvent event, EVENT_DATA_KEY *keyData) {
-        // don't trigger events until player exists as event won't be registered
-        if (!gUserSettings.enableKeyPressEvents || keyData == nullptr || game::ClntObjMgrGetActivePlayerGuid() == 0) {
+        if (keyData == nullptr || !CustomEventHasListeners(event)) {
             return;
         }
 

@@ -112,6 +112,10 @@ namespace Nampower {
         if (casterGuid == activePlayerGuid) {
             casterEvent = CustomEvent::SPELL_HEAL_BY_SELF;
         }
+        auto const onSelf = targetGuid == activePlayerGuid && CustomEventHasListeners(CustomEvent::SPELL_HEAL_ON_SELF);
+        if (!onSelf && !CustomEventHasListeners(casterEvent)) {
+            return;
+        }
 
         FireCustomEvent(
             casterEvent,
@@ -124,7 +128,7 @@ namespace Nampower {
             periodic);
 
         // SPELL_HEAL_ON_SELF based on target
-        if (targetGuid == activePlayerGuid) {
+        if (onSelf) {
             FireCustomEvent(
                 CustomEvent::SPELL_HEAL_ON_SELF,
                 format,
@@ -157,6 +161,10 @@ namespace Nampower {
         if (casterGuid == activePlayerGuid) {
             casterEvent = CustomEvent::SPELL_ENERGIZE_BY_SELF;
         }
+        auto const onSelf = targetGuid == activePlayerGuid && CustomEventHasListeners(CustomEvent::SPELL_ENERGIZE_ON_SELF);
+        if (!onSelf && !CustomEventHasListeners(casterEvent)) {
+            return;
+        }
 
         FireCustomEvent(
             casterEvent,
@@ -169,7 +177,7 @@ namespace Nampower {
             periodic);
 
         // SPELL_ENERGIZE_ON_SELF based on target
-        if (targetGuid == activePlayerGuid) {
+        if (onSelf) {
             FireCustomEvent(
                 CustomEvent::SPELL_ENERGIZE_ON_SELF,
                 format,
@@ -253,7 +261,7 @@ namespace Nampower {
                                 gCastData.cooldownNonGcdEndMs = spellCooldown + currentTime;
 
                                 TriggerSpellQueuedEvent(QueueEvents::NON_GCD_QUEUED, spellId);
-                                gNonGcdCastQueue.push(*castParams, gUserSettings.replaceMatchingNonGcdCategory);
+                                gCooldownNonGcdCastParams = *castParams;
                             } else {
                                 DEBUG_LOG("Spell " << game::GetSpellName(spellId) << " is still on cooldown "
                                     << spellCooldown
@@ -745,7 +753,7 @@ namespace Nampower {
 
     void TriggerSpellGoEvent(uint32_t itemId,
                              uint32_t spellId,
-                             const uint64_t *casterGuid,
+                             uint64_t casterGuid,
                              uint64_t targetGuid,
                              uint64_t corpseOwnerGuid,
                              uint16_t castFlags,
@@ -753,14 +761,16 @@ namespace Nampower {
                              uint8_t numTargetsMissed) {
         static char format[] = "%d%d%s%s%d%d%d%s";
 
-        uint64_t casterGuidValue = casterGuid ? *casterGuid : 0;
-        GuidString const casterGuidStr{casterGuidValue};
+        GuidString const casterGuidStr{casterGuid};
         GuidString const targetGuidStr{targetGuid};
         GuidString const corpseOwnerGuidStr{corpseOwnerGuid};
 
         auto event = CustomEvent::SPELL_GO_OTHER;
-        if (casterGuidValue == game::ClntObjMgrGetActivePlayerGuid()) {
+        if (casterGuid == game::ClntObjMgrGetActivePlayerGuid()) {
             event = CustomEvent::SPELL_GO_SELF;
+        }
+        if (!CustomEventHasListeners(event)) {
+            return;
         }
 
         FireCustomEvent(
@@ -865,10 +875,8 @@ namespace Nampower {
             }
         }
 
-        if (gUserSettings.enableSpellGoEvents) {
-            TriggerSpellGoEvent(itemId, spellId, casterGUID, unitTargetGUID, corpseTargetGUID, castFlags,
-                                numTargetsHit, numTargetsMissed);
-        }
+        TriggerSpellGoEvent(itemId, spellId, casterGuidValue, unitTargetGUID, corpseTargetGUID, castFlags,
+                            numTargetsHit, numTargetsMissed);
 
         // reset read pointer
         packet->m_read = rpos;
@@ -909,8 +917,8 @@ namespace Nampower {
             }
         }
 
-        if (gUserSettings.enableAuraCastEvents && doesSpellApplyAura(spell)) {
-            TriggerAuraCastEvent(spell, *casterGUID, targetHitGuids, numTargetsHit, activePlayerGuid,
+        if (doesSpellApplyAura(spell)) {
+            TriggerAuraCastEvent(spell, casterGuidValue, targetHitGuids, numTargetsHit, activePlayerGuid,
                                  castByActivePlayer);
         }
     }
@@ -977,9 +985,7 @@ namespace Nampower {
                 }
             }
 
-            if (gUserSettings.enableSpellStartEvents) {
-                TriggerSpellStartEvent(itemId, spellId, casterGuid, unitTargetGUID, corpseTargetGUID, castFlags, castTime);
-            }
+            TriggerSpellStartEvent(itemId, spellId, casterGuid, unitTargetGUID, corpseTargetGUID, castFlags, castTime);
 
             if (casterGuid == game::ClntObjMgrGetActivePlayerGuid()) {
                 bool isAutoRepeat = false;
@@ -1169,9 +1175,7 @@ namespace Nampower {
             case 20: // SPELL_AURA_OBS_MOD_HEALTH
                 packet->Get(amount); // heal amount
 
-                if (gUserSettings.enableSpellHealEvents) {
-                    TriggerSpellHealEvent(targetGuid, casterGuid, spellId, amount, 0, 1);
-                }
+                TriggerSpellHealEvent(targetGuid, casterGuid, spellId, amount, 0, 1);
                 break;
             case 21: // SPELL_AURA_OBS_MOD_MANA
             case 24: // SPELL_AURA_PERIODIC_ENERGIZE
@@ -1179,9 +1183,7 @@ namespace Nampower {
 
                 packet->Get(amount); // power type amount
 
-                if (gUserSettings.enableSpellEnergizeEvents) {
-                    TriggerSpellEnergizeEvent(targetGuid, casterGuid, spellId, powerType, amount, 1);
-                }
+                TriggerSpellEnergizeEvent(targetGuid, casterGuid, spellId, powerType, amount, 1);
                 break;
             case 64: // SPELL_AURA_PERIODIC_MANA_LEECH
                 packet->Get(powerType);
@@ -1272,9 +1274,7 @@ namespace Nampower {
 
         packet->m_read = rpos;
 
-        if (gUserSettings.enableSpellHealEvents) {
-            TriggerSpellHealEvent(targetGuid, casterGuid, spellId, amount, critical, 0);
-        }
+        TriggerSpellHealEvent(targetGuid, casterGuid, spellId, amount, critical, 0);
 
         return spellHealingLogHandler(opCode, packet);
     }
@@ -1301,9 +1301,7 @@ namespace Nampower {
 
         packet->m_read = rpos;
 
-        if (gUserSettings.enableSpellEnergizeEvents) {
-            TriggerSpellEnergizeEvent(targetGuid, casterGuid, spellId, powerType, amount, 0);
-        }
+        TriggerSpellEnergizeEvent(targetGuid, casterGuid, spellId, powerType, amount, 0);
 
         return spellEnergizeLogHandler(opCode, packet);
     }

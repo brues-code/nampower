@@ -1,13 +1,13 @@
-# v2.0.0 Changes
+# nampower
 
-Added spell queuing, automatic retry on error, and quickcasting with lots of customization.  
+A DLL for the World of Warcraft 1.12.1 client that adds spell queuing, automatic retry on error, and quickcasting with lots of customization, plus many Lua functions and events for addons.
 
-Some other key improvements over Namreeb's version:
+Some key improvements over Namreeb's original version:
 - Using a buffer to avoid server rejections from casting too quickly (namreeb's uses 0 buffer).  See 'Why do I need a buffer?' below for more info.
 - Using high_resolution_clock instead of GetTickCount for faster timing on when to start casts
 - Fix broken cast animations when casting spells back to back
 
-## Compatability with other addons
+## Compatibility with other addons
 Queuing can cause issues with some addons that also manage spell casting.  Quickheal/Healbot/Quiver do not work well with queuing.  Check github issues for other potential incompatibilities.
 If someone rewrites these addons to use guids from superwow that would likely fix all issues.
 
@@ -26,7 +26,7 @@ If all else fails can turn off queuing for a specific macro like so depending on
 /run SetCVar("NP_QueueInstantSpells", "1")
 ```
 ## Installation
-Grab the latest nampower.dll from https://gitea.com/avitasia/nampower/releases and place in the same directory as WoW.exe.  You can also get the helper addon mentioned below and place that in Interface/Addons.
+Grab the latest release zip from https://github.com/brues-code/nampower/releases.  Place nampower.dll in the same directory as WoW.exe, and the bundled NampowerSettings folder in Interface/AddOns.
 
 <b>You will need launch the game with a launcher like Vanillafixes https://github.com/hannesmann/vanillafixes or Unitxp https://github.com/allfoxwy/UnitXP_SP3</b> to actually have the nampower dll get loaded.
 
@@ -41,7 +41,7 @@ The dll is written to `build/nampower/Release/nampower.dll`.  A release is built
 ## Configuration
 
 ### Configure with addon
-There is a companion addon to make it easy to check/change the settings in game.  You can download it here - [nampowersettings](https://gitea.com/avitasia/nampowersettings).
+The companion addon [NampowerSettings](https://github.com/brues-code/NampowerSettings) makes it easy to check/change the settings in game.  It is bundled in every release zip.
 
 ### Manual Configuration
 The following CVars control the behavior of the spell queuing system:
@@ -95,23 +95,12 @@ SET NP_TargetingQueueWindowMs "1000"
 
 - `NP_SpamProtectionEnabled` - Whether to enable spam protection functionality that blocks spamming spells while waiting for the server to respond to your initial cast due to issues spamming can cause.  0 to disable, 1 to enable. Default is 1.
 
-- `NP_PreserveGreaterDemonAutocast` - Whether to remember and restore Felguard/Doomguard autocast preferences when swapping or resummoning those greater demons. 0 to disable, 1 to enable. Default is 1.
+- `NP_PreserveGreaterDemonAutocast` - Whether to remember and restore Felguard/Doomguard/Infernal autocast preferences when swapping or resummoning those greater demons. 0 to disable, 1 to enable. Default is 1.
 - `NP_FelguardAutocastData` - Saved Felguard autocast state data used by `NP_PreserveGreaterDemonAutocast` (managed automatically).
 - `NP_DoomguardAutocastData` - Saved Doomguard autocast state data used by `NP_PreserveGreaterDemonAutocast` (managed automatically).
+- `NP_InfernalAutocastData` - Saved Infernal autocast state data used by `NP_PreserveGreaterDemonAutocast` (managed automatically).
 
 - `NP_PreventMountingWhenBuffCapped` - Whether to prevent mounting when you have 32 buffs (buff capped) and are not already mounted. This prevents the issue where you mount but cannot dismount because the mount aura fails to apply due to the buff cap. When blocked, displays an error message. 0 to disable, 1 to enable. Default is 1.
-
-- `NP_EnableAuraCastEvents` - Deprecated compatibility toggle for AURA_CAST_ON_SELF and AURA_CAST_ON_OTHER. In version 4.5.0 and later can just register the event to enable them. 0 to disable, 1 to enable. Default is 0.
-
-- `NP_EnableAutoAttackEvents` - Deprecated compatibility toggle for AUTO_ATTACK_SELF and AUTO_ATTACK_OTHER. In version 4.5.0 and later can just register the event to enable them. 0 to disable, 1 to enable. Default is 0.
-
-- `NP_EnableSpellStartEvents` - Deprecated compatibility toggle for SPELL_START_SELF and SPELL_START_OTHER. In version 4.5.0 and later can just register the event to enable them. 0 to disable, 1 to enable. Default is 0.
-
-- `NP_EnableSpellGoEvents` - Deprecated compatibility toggle for SPELL_GO_SELF and SPELL_GO_OTHER. In version 4.5.0 and later can just register the event to enable them. 0 to disable, 1 to enable. Default is 0.
-
-- `NP_EnableSpellHealEvents` - Deprecated compatibility toggle for SPELL_HEAL_BY_SELF, SPELL_HEAL_BY_OTHER, and SPELL_HEAL_ON_SELF. In version 4.5.0 and later can just register the event to enable them. 0 to disable, 1 to enable. Default is 0.
-
-- `NP_EnableSpellEnergizeEvents` - Deprecated compatibility toggle for SPELL_ENERGIZE_BY_SELF, SPELL_ENERGIZE_BY_OTHER, and SPELL_ENERGIZE_ON_SELF. In version 4.5.0 and later can just register the event to enable them. 0 to disable, 1 to enable. Default is 0.
 
 - `NP_EnableEnhancedTooltips` - Whether to enable nampower's tooltip additions such as spell proc chance, ICD, and item cooldown text. 0 to disable, 1 to enable. Default is 1.
 
@@ -184,7 +173,7 @@ Examples:
 Nampower adds Lua helpers for reading and updating the client's local raid-marker table without requiring a server-side raid marker update.
 
 - `GetRaidTargets()` - Returns a table indexed `1..8` containing GUID strings for the current local raid markers. Empty slots return `nil`.
-- `SetLocalRaidTargetIndex(unitToken, raidTargetIndex)` - Sets a local raid marker slot using any supported unit token / GUID string accepted by `GetUnitGUID`. `raidTargetIndex` must be in the `0..8` range, matching the current client-side helper implementation.
+- `SetLocalRaidTargetIndex(unitToken, raidTargetIndex)` - Sets a local raid marker slot using any supported unit token / GUID string accepted by `GetUnitGUID`. `raidTargetIndex` is `1..8` to set that marker, or `0` to clear the unit's marker.
 
 Examples:
 ```
@@ -238,10 +227,10 @@ Available events:
 - SPELL_GO_SELF and SPELL_GO_OTHER - Triggered by the server to indicate a spell completed casting.
 - SPELL_DAMAGE_EVENT_SELF and SPELL_DAMAGE_EVENT_OTHER - Combat damage events
 - Buff/Debuff Events (BUFF_ADDED_SELF, BUFF_REMOVED_SELF, BUFF_UPDATE_DURATION_SELF, etc.)
-- AURA_CAST_ON_SELF and AURA_CAST_ON_OTHER - Aura application events (fires once per aura effect per target; "Self" fires when the aura lands on the active player, including self-cast with no explicit target; includes aura metadata + amplitude/misc + aura cap bitfield for buff/debuff slots). Handles single-target and multi-target (AOE) spells. Some auras don't have spell effects and won't trigger this; use BUFF/DEBUFF gains for those. Register the event to enable it. `NP_EnableAuraCastEvents` remains as a deprecated compatibility toggle. See EVENTS.md for details on multi-target behavior and known limitations.
-- AUTO_ATTACK_SELF and AUTO_ATTACK_OTHER - Auto attack round events (fires when auto attack hits are processed; includes damage, hit info, victim state, absorb/resist/block amounts). Register the event to enable it. `NP_EnableAutoAttackEvents` remains as a deprecated compatibility toggle. See EVENTS.md for details.
-- SPELL_HEAL_BY_SELF, SPELL_HEAL_BY_OTHER, and SPELL_HEAL_ON_SELF - Spell healing events (fires when spell heals are processed; includes target, caster, spell ID, amount, critical flag, and periodic flag). Register the event to enable it. `NP_EnableSpellHealEvents` remains as a deprecated compatibility toggle. See EVENTS.md for details.
-- SPELL_ENERGIZE_BY_SELF, SPELL_ENERGIZE_BY_OTHER, and SPELL_ENERGIZE_ON_SELF - Spell energize events (fires when power is restored via spells; includes target, caster, spell ID, power type, amount, and periodic flag). Register the event to enable it. `NP_EnableSpellEnergizeEvents` remains as a deprecated compatibility toggle. See EVENTS.md for details.
+- AURA_CAST_ON_SELF and AURA_CAST_ON_OTHER - Aura application events (fires once per aura effect per target; "Self" fires when the aura lands on the active player, including self-cast with no explicit target; includes aura metadata + amplitude/misc + aura cap bitfield for buff/debuff slots). Handles single-target and multi-target (AOE) spells. Some auras don't have spell effects and won't trigger this; use BUFF/DEBUFF gains for those. Register the event to enable it. See EVENTS.md for details on multi-target behavior and known limitations.
+- AUTO_ATTACK_SELF and AUTO_ATTACK_OTHER - Auto attack round events (fires when auto attack hits are processed; includes damage, hit info, victim state, absorb/resist/block amounts). Register the event to enable it. See EVENTS.md for details.
+- SPELL_HEAL_BY_SELF, SPELL_HEAL_BY_OTHER, and SPELL_HEAL_ON_SELF - Spell healing events (fires when spell heals are processed; includes target, caster, spell ID, amount, critical flag, and periodic flag). Register the event to enable it. See EVENTS.md for details.
+- SPELL_ENERGIZE_BY_SELF, SPELL_ENERGIZE_BY_OTHER, and SPELL_ENERGIZE_ON_SELF - Spell energize events (fires when power is restored via spells; includes target, caster, spell ID, power type, amount, and periodic flag). Register the event to enable it. See EVENTS.md for details.
 - UNIT_DIED - Fires when a unit dies
 - KEY_DOWN and KEY_UP - Keyboard key events from `CSimpleTop::OnKeyDown` / `CSimpleTop::OnKeyUp` (see [EVENTS.md](EVENTS.md#key_down-and-key_up) for full argument and key-code details). Register the event to enable it.
 
@@ -293,7 +282,7 @@ errors from the server and your cast will get rejected.  If you have 150ms+ ping
 I believe this is related to the server tick during which incoming spells are processed.  There is logic to
 subtract the server processing time from your gcd in vmangos but other servers do not appear to be doing this.
 
-To compensate for what seems to be a 50ms server tick the default buffer in nampower.cfg is 55ms.  If you are close to the server
+To compensate for what seems to be a 50ms server tick the default `NP_MinBufferTimeMs` is 55ms.  If you are close to the server
 you can experiment with lowering this value.  You will occasionally get errors but if they are infrequent enough for you
 the time saved will be worth it.
 
@@ -359,13 +348,6 @@ practice it seems to regularly be way larger than expected and using the default
 
 Due to this delay varying wildly in testing I'm unsure how reliable this technique is.  It needs more testing
 and a better understanding of all the factors introducing delay.  It is disabled by default for now.
-
-# v1.0.0 Changes
-
-Now looks for a nampower.cfg file in the same directory with two lines:
-
-1.  The first line should contain the "buffer" time between each cast.  This is the amount of time to delay casts to ensure you don't try to cast again too early due to server/packet lag and get rejected by the server with a "This ability isn't ready yet" error.  For 150ms I found 30ms to be a reasonable buffer.
-2.  The second line is the window in ms before each cast during which nampower will delay cast attempts to send them to the server at the perfect time.  So 300 would mean if you cast anytime in the 300ms window before your next optimal cast your cast will be sent at the idea time.  This means you don't have to spam cast as aggressively.  This feature will cause a small stutter because it is pausing your UI (I couldn't findSpellId a better way to do this but I'm sure one exists now with superwow) so if you don't like that set this to 0.
 
 # Namreeb readme
 

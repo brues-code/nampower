@@ -88,6 +88,7 @@ namespace Nampower {
 
     CastSpellParams gLastNormalCastParams;
     CastSpellParams gLastOnSwingCastParams;
+    CastSpellParams gCooldownNonGcdCastParams;
 
     CastQueue gNonGcdCastQueue = CastQueue(6);
 
@@ -254,12 +255,16 @@ namespace Nampower {
             gCastData.cooldownNormalSpellQueued = false;
         }
 
-        if (gCastData.nonGcdSpellQueued || gCastData.cooldownNonGcdSpellQueued) {
+        if (gCastData.nonGcdSpellQueued) {
             while (!gNonGcdCastQueue.isEmpty()) {
                 auto castParams = gNonGcdCastQueue.pop();
                 TriggerSpellQueuedEvent(NON_GCD_QUEUE_POPPED, castParams.spellId);
             }
             gCastData.nonGcdSpellQueued = false;
+        }
+
+        if (gCastData.cooldownNonGcdSpellQueued) {
+            TriggerSpellQueuedEvent(NON_GCD_QUEUE_POPPED, gCooldownNonGcdCastParams.spellId);
             gCastData.cooldownNonGcdSpellQueued = false;
         }
         gCastData.targetingSpellQueued = false;
@@ -362,25 +367,19 @@ namespace Nampower {
                 return true;
             }
 
+            // a non gcd spell retried for its cooldown joins the non gcd queue once the cooldown is up
+            if (gCastData.cooldownNonGcdSpellQueued && gCastData.cooldownNonGcdEndMs <= GetTime()) {
+                DEBUG_LOG("Non gcd spell cooldown up, queuing " << game::GetSpellName(gCooldownNonGcdCastParams.spellId));
+                gCastData.cooldownNonGcdSpellQueued = false;
+                gNonGcdCastQueue.push(gCooldownNonGcdCastParams, gUserSettings.replaceMatchingNonGcdCategory);
+                gCastData.nonGcdSpellQueued = true;
+            }
+
             // check for non gcd spell
             if (gCastData.nonGcdSpellQueued) {
                 auto currentTime = GetTime();
 
                 if (EffectiveCastEndMs() <= currentTime) {
-                    CastQueuedNonGcdSpell();
-                    return true;
-                }
-            }
-
-            // check for cooldown non gcd spell
-            if (gCastData.cooldownNonGcdSpellQueued) {
-                auto currentTime = GetTime();
-
-                if (gCastData.cooldownNonGcdEndMs <= currentTime) {
-                    DEBUG_LOG("Non gcd spell cooldown up, casting queued spell");
-                    // trigger the regular non gcd queuing and turn off cooldownNonGcdSpellQueued
-                    gCastData.cooldownNonGcdSpellQueued = false;
-                    gCastData.nonGcdSpellQueued = true;
                     CastQueuedNonGcdSpell();
                     return true;
                 }
@@ -422,7 +421,6 @@ namespace Nampower {
 
                 if (gCastData.cooldownNormalEndMs <= currentTime) {
                     DEBUG_LOG("Spell cooldown up, casting queued spell");
-                    // trigger the regular non gcd queuing and turn off cooldownNonGcdSpellQueued
                     gCastData.cooldownNormalSpellQueued = false;
                     gCastData.normalSpellQueued = true;
                     CastQueuedNormalSpell();
@@ -493,6 +491,11 @@ namespace Nampower {
     void __stdcall UIRenderRootHook(const float *bounds, float elapsed) {
         auto const uiRenderRoot = UIRenderRootOriginal;
         uiRenderRoot(bounds, elapsed);
+
+        // the NoQueue/Queue Lua functions clear these after their cast, but a Lua error inside the cast longjmps
+        // past that, so they would stay set and change every later cast
+        gNoQueueCast = false;
+        gForceQueueCast = false;
 
         if (gCastData.channeling) {
             checkForStopChanneling();
@@ -623,60 +626,13 @@ namespace Nampower {
         ForgetCustomEventSlots();
     }
 
-    // The events an NP_Enable*Events setting gates. Registering one turns its setting on for the session, so an
-    // addon gets the events it asks for without the user changing a setting.
-    struct GatedEvent {
-        const char *name;
-        bool UserSettings::*setting;
-    };
-
-    const GatedEvent kGatedEvents[] = {
-        {"AURA_CAST_ON_SELF", &UserSettings::enableAuraCastEvents},
-        {"AURA_CAST_ON_OTHER", &UserSettings::enableAuraCastEvents},
-        {"AUTO_ATTACK_SELF", &UserSettings::enableAutoAttackEvents},
-        {"AUTO_ATTACK_OTHER", &UserSettings::enableAutoAttackEvents},
-        {"SPELL_START_SELF", &UserSettings::enableSpellStartEvents},
-        {"SPELL_START_OTHER", &UserSettings::enableSpellStartEvents},
-        {"SPELL_GO_SELF", &UserSettings::enableSpellGoEvents},
-        {"SPELL_GO_OTHER", &UserSettings::enableSpellGoEvents},
-        {"SPELL_HEAL_BY_SELF", &UserSettings::enableSpellHealEvents},
-        {"SPELL_HEAL_BY_OTHER", &UserSettings::enableSpellHealEvents},
-        {"SPELL_HEAL_ON_SELF", &UserSettings::enableSpellHealEvents},
-        {"SPELL_ENERGIZE_BY_SELF", &UserSettings::enableSpellEnergizeEvents},
-        {"SPELL_ENERGIZE_BY_OTHER", &UserSettings::enableSpellEnergizeEvents},
-        {"SPELL_ENERGIZE_ON_SELF", &UserSettings::enableSpellEnergizeEvents},
-        {"KEY_DOWN", &UserSettings::enableKeyPressEvents},
-        {"KEY_UP", &UserSettings::enableKeyPressEvents},
-    };
-
-    void EnableEvents(void *thisPtr, const char *eventName) {
-        if (!eventName || !*eventName) {
-            return;
-        }
-
-        for (auto const &gatedEvent: kGatedEvents) {
-            if (_stricmp(eventName, gatedEvent.name) != 0) {
-                continue;
-            }
-
-            auto &enabled = gUserSettings.*gatedEvent.setting;
-            if (!enabled) {
-                enabled = true;
-                DEBUG_LOG("RegisterScriptEvent enabled " << eventName << " for " << GetAddonOrFrameName(thisPtr));
-            }
-            return;
-        }
-    }
-
     uint32_t __fastcall FrameScript_Object_RegisterScriptEventHook(void *thisPtr,
                                                         void *dummy_edx, char *eventName) {
         // before the original looks the name up, so it finds nampower's events
         ClaimCustomEventSlots();
 
         auto const registerScriptEvent = FrameScript_Object_RegisterScriptEventOriginal;
-        auto const result = registerScriptEvent(thisPtr, dummy_edx, eventName);
-        EnableEvents(thisPtr, eventName);
-        return result;
+        return registerScriptEvent(thisPtr, dummy_edx, eventName);
     }
 
     void __fastcall Framescript_SetEventCountHook(void *thisPtr, void *dummy_edx,

@@ -26,13 +26,29 @@ namespace Nampower {
     constexpr uint32_t MAX_BAGS = 13;  // 0-10 for regular bags, 11 for -1 (bank), 12 for -2 (keyring)
     constexpr uint32_t BANK_CACHE_INDEX = 11;
     constexpr uint32_t KEYRING_CACHE_INDEX = 12;
-    constexpr uint32_t MAX_BAG_SLOTS = 64;  // Increased to 64 for future-proofing
+    constexpr uint32_t MAX_BAG_SLOTS = 64;
     constexpr uint32_t MAX_EQUIPPED_SLOTS = 19;
+
+    // The player inventory slot that holds slot 0 of the backpack (23), the bank (39) or the keyring (81). The
+    // equipped slots start the inventory, and bags 1-10 number their own slots, so both start at 0.
+    constexpr uint32_t InventoryFirstSlot(int32_t bagIndex) {
+        return bagIndex == 0                   ? 23u
+               : bagIndex == BANK_BAG_INDEX    ? 39u
+               : bagIndex == KEYRING_BAG_INDEX ? 81u
+                                               : 0u;
+    }
+
+    // The index of a bag in the per-bag caches: bags 0-10 as they are, the bank and the keyring after them.
+    constexpr uint32_t BagCacheIndex(int32_t bagIndex) {
+        return bagIndex == BANK_BAG_INDEX      ? BANK_CACHE_INDEX
+               : bagIndex == KEYRING_BAG_INDEX ? KEYRING_CACHE_INDEX
+                                               : static_cast<uint32_t>(bagIndex);
+    }
 
     struct PlayerItemSearchResult {
         game::CGItem_C *item = nullptr;
-        int32_t bagIndex = 0;   // -3 equipped, -1 bank main slots, -2 keyring, 0 backpack, 1-9 bag indices
-        uint32_t slot = 0;
+        int32_t bagIndex = 0;   // -3 equipped, -1 bank, -2 keyring, 0 backpack, 1-10 bags
+        uint32_t slot = 0;      // from 0 within the bag
 
         bool found() const { return item != nullptr; }
     };
@@ -110,25 +126,24 @@ namespace Nampower {
     bool BankIsOpen();
 
     // Calls visit(item, slot) for every slot of one of the player's bags, with a null item for an empty slot,
-    // until visit returns true. bagIndex numbers the bags as PlayerItemSearchResult does, and slot is what the
-    // client's bag functions take: -3 equipped (inventory slots 0-18), 0 backpack (23-38), 1-4 bags and 5-10 bank
-    // bags (from 0), -1 bank (inventory slots 39-62), -2 keyring (81-96). Returns true when visit stopped the walk.
+    // until visit returns true. bagIndex numbers the bags as PlayerItemSearchResult does, and slot counts from 0
+    // within the bag: -3 equipped (19 slots), 0 backpack (16), 1-4 bags and 5-10 bank bags (their size), -1 bank
+    // (24), -2 keyring (16). Returns true when visit stopped the walk.
     template<typename Visit>
     bool VisitBagSlots(int32_t bagIndex, Visit visit) {
         uintptr_t *bag = nullptr;
-        uint32_t first = 0;
-        uint32_t end = 0;
+        uint32_t size = 0;
 
         if (bagIndex >= 1 && bagIndex <= 10) {
             bag = GetEquippedBag(bagIndex);
-            end = bag ? *bag : 0;
+            size = bag ? *bag : 0;
         } else {
             bag = GetPlayerInventory();
             switch (bagIndex) {
-                case EQUIPPED_BAG_INDEX: first = 0; end = 19; break;
-                case 0: first = 23; end = 39; break;
-                case BANK_BAG_INDEX: first = 39; end = 63; break;
-                case KEYRING_BAG_INDEX: first = 81; end = 97; break;
+                case EQUIPPED_BAG_INDEX: size = MAX_EQUIPPED_SLOTS; break;
+                case 0: size = 16; break;
+                case BANK_BAG_INDEX: size = 24; break;
+                case KEYRING_BAG_INDEX: size = 16; break;
                 default: return false;
             }
         }
@@ -137,9 +152,11 @@ namespace Nampower {
             return false;
         }
 
+        // the backpack, bank and keyring are ranges of the player's inventory slots
+        auto const first = InventoryFirstSlot(bagIndex);
         auto const getBagItem = reinterpret_cast<CGBag_C_GetItemAtSlotT>(Offsets::CGBag_C_GetItemAtSlot);
-        for (uint32_t slot = first; slot < end; ++slot) {
-            if (visit(getBagItem(bag, slot), slot)) {
+        for (uint32_t slot = 0; slot < size; ++slot) {
+            if (visit(getBagItem(bag, first + slot), slot)) {
                 return true;
             }
         }

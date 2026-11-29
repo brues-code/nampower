@@ -44,7 +44,8 @@ namespace Nampower {
     void __fastcall AttackRoundInfo_ReadPacketHook(void *thisptr, void *dummy_edx,
                                         CDataStore *param_2) {
         auto const attackRoundInfoReadPacket = AttackRoundInfo_ReadPacketOriginal;
-        if (gUserSettings.enableAutoAttackEvents) {
+        if (CustomEventHasListeners(CustomEvent::AUTO_ATTACK_SELF) ||
+            CustomEventHasListeners(CustomEvent::AUTO_ATTACK_OTHER)) {
             // Save the read position to restore it later
             auto const rpos = param_2->m_read;
 

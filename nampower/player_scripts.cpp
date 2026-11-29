@@ -265,7 +265,10 @@ namespace Nampower {
 
         PlayerItemSearchResult itemSearchResult;
         if (gDisenchantItemId != 0) {
-            itemSearchResult = FindPlayerItem(gDisenchantItemId, nullptr);
+            // the bags only, as for a quality, so an equipped or banked copy is never the target
+            itemSearchResult = FindItemInBags({0, 1, 2, 3, 4}, [](game::CGItem_C *item) {
+                return game::GetItemId(item) == gDisenchantItemId;
+            });
         } else {
             itemSearchResult = FindPlayerDisenchantItem(gDisenchantQuality, gDisenchantIncludeSoulbound);
         }

@@ -113,27 +113,6 @@ namespace Nampower {
             detail.cooldownRemainingMs = detail.gcdCategoryRemainingMs;
         }
 
-        if (itemId > 0) {
-            // get info on active spell for item
-            auto *itemStats = GetItemStats(itemId);
-            if (itemStats) {
-                for (int i = 0; i < 5; ++i) {
-                    auto const spellCooldownMs = GetNonNegativeItemCooldownMs(itemStats->m_spellCooldown[i]);
-                    auto const spellCategoryCooldownMs = GetNonNegativeItemCooldownMs(itemStats->m_spellCategoryCooldown[i]);
-                    if (spellCooldownMs > 0 || spellCategoryCooldownMs > 0) {
-                        detail.itemHasActiveSpell = true;
-                        detail.itemActiveSpellId = itemStats->m_spellID[i];
-                        detail.individualDurationMs = spellCooldownMs;
-                        detail.categoryDurationMs = spellCategoryCooldownMs;
-                        return detail;
-                    }
-                }
-                // didn't have active spell, clear any spell gcd info for passive effects
-                detail.gcdCategoryDurationMs = 0;
-                detail.gcdCategoryId = 0;
-            }
-        }
-
         return detail;
     }
 
@@ -246,8 +225,6 @@ namespace Nampower {
                     longestCooldownMs = detail.cooldownRemainingMs;
                 }
             }
-        } else {
-            activeCooldownDetail = GetCooldownFromSpellHistory(0, itemId, 0);
         }
 
         return activeCooldownDetail;

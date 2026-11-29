@@ -99,20 +99,6 @@ namespace Nampower {
         return maxChargesRemaining;
     }
 
-    void PushItemFoundResult(uintptr_t *luaState, int32_t bagIndex, uint32_t slot) {
-        uint32_t adjustedSlot = slot;
-        if (bagIndex == 0) {
-            adjustedSlot = slot - 0x17; // subtract 23
-        } else if (bagIndex == BANK_BAG_INDEX) {
-            adjustedSlot = slot - 0x27; // subtract 39
-        } else if (bagIndex == KEYRING_BAG_INDEX) {
-            adjustedSlot = slot - 0x51; // subtract 81
-        }
-
-        lua_pushnumber(luaState, static_cast<double>(bagIndex));
-        lua_pushnumber(luaState, static_cast<double>(adjustedSlot + 1)); // lua is 1 indexed
-    }
-
     void CreateBasicItemInfoTable(uintptr_t *luaState, game::CGItem *cgItem) {
         if (!cgItem) {
             lua_pushnil(luaState);
@@ -154,56 +140,26 @@ namespace Nampower {
         PushTableValue(luaState, maxDurabilityKey, itemFields->maxDurability);
     }
 
-    void ClearBagSlot(uintptr_t *luaState, int32_t bagIndex, uint32_t adjustedSlot) {
-        // Clear from cache
-        CachedItemData* cachedData = nullptr;
+    // slot counts from 0 within the bag and is below MAX_BAG_SLOTS
+    void ClearBagSlot(uintptr_t *luaState, int32_t bagIndex, uint32_t slot) {
+        auto &cachedData = bagItemDataCache[BagCacheIndex(bagIndex)][slot];
+        if (cachedData.itemId != 0) {
+            cachedData = CachedItemData();
 
-        if (bagIndex == -1) {
-            // Bank (map to cache index 10)
-            if (adjustedSlot < MAX_BAG_SLOTS) {
-                cachedData = &bagItemDataCache[BANK_CACHE_INDEX][adjustedSlot];
-            }
-        } else if (bagIndex == -2) {
-            // Keyring (map to cache index 11)
-            if (adjustedSlot < MAX_BAG_SLOTS) {
-                cachedData = &bagItemDataCache[KEYRING_CACHE_INDEX][adjustedSlot];
-            }
-        } else if (bagIndex >= 0 && bagIndex <= 10 && adjustedSlot < MAX_BAG_SLOTS) {
-            // Regular bags (0-10)
-            cachedData = &bagItemDataCache[bagIndex][adjustedSlot];
-        }
-
-        if (cachedData && cachedData->itemId != 0) {
-            // Clear the cache
-            *cachedData = CachedItemData();
-
-            // Clear from Lua table (set to nil)
-            lua_pushnumber(luaState, static_cast<double>(adjustedSlot + 1));
+            lua_pushnumber(luaState, static_cast<double>(slot + 1));
             lua_pushnil(luaState);
             lua_settable(luaState, -3);
         }
     }
 
+    // Updates the entry of the bag's table on top of the stack for item, which is at slot (from 0 within the bag,
+    // and within the bag's cache) of bagIndex, or of the equipped slots for EQUIPPED_BAG_INDEX.
     void PushBagCGItemToTable(uintptr_t *luaState, int32_t bagIndex, uint32_t slot, game::CGItem_C *item) {
-        if (!item) {
-            DEBUG_LOG("missing item at slot " << slot);
-            return;
-        }
         if (!item->itemFields) {
             DEBUG_LOG("missing itemfields at slot " << slot << " itemId " << game::GetItemId(item));
             return;
         }
 
-        uint32_t adjustedSlot = slot;
-        if (bagIndex == 0) {
-            adjustedSlot = slot - 0x17; // subtract 23
-        } else if (bagIndex == -1) {
-            adjustedSlot = slot - 0x27; // subtract 39
-        } else if (bagIndex == -2) {
-            adjustedSlot = slot - 0x51; // subtract 81
-        }
-
-        // Extract current item data
         auto itemId = game::GetItemId(item);
         auto itemFields = item->itemFields;
 
@@ -221,87 +177,33 @@ namespace Nampower {
         currentData.durability = itemFields->durability;
         currentData.maxDurability = itemFields->maxDurability;
 
-        // Get cached data for comparison
-        CachedItemData* cachedData = nullptr;
+        auto const equipped = bagIndex == EQUIPPED_BAG_INDEX;
+        auto &cachedData = equipped ? equippedItemDataCache[slot] : bagItemDataCache[BagCacheIndex(bagIndex)][slot];
 
-        if (bagIndex == -999) {
-            // Equipped items
-            if (slot < MAX_EQUIPPED_SLOTS) {
-                cachedData = &equippedItemDataCache[slot];
-            }
-        } else if (bagIndex == -1) {
-            // Bank (map to cache index 10)
-            if (adjustedSlot < MAX_BAG_SLOTS) {
-                cachedData = &bagItemDataCache[BANK_CACHE_INDEX][adjustedSlot];
-            }
-        } else if (bagIndex == -2) {
-            // Keyring (map to cache index 11)
-            if (adjustedSlot < MAX_BAG_SLOTS) {
-                cachedData = &bagItemDataCache[KEYRING_CACHE_INDEX][adjustedSlot];
-            }
-        } else if (bagIndex >= 0 && bagIndex <= 10) {
-            // Regular bag items (0-10)
-            if (adjustedSlot < MAX_BAG_SLOTS) {
-                cachedData = &bagItemDataCache[bagIndex][adjustedSlot];
-            }
+        // the table already holds this item as it is
+        if (!(currentData != cachedData)) {
+            return;
         }
 
-        // Check if data has changed
-        bool hasChanged = true;
-        if (cachedData != nullptr) {
-            hasChanged = (currentData != *cachedData);
-        }
+        lua_pushnumber(luaState, static_cast<double>(slot + 1)); // lua is 1 indexed
+        GetTableRef(luaState, equipped ? equippedItemTableRefs[slot] : itemEntryTableRefs[BagCacheIndex(bagIndex)][slot]);
 
-        // Only update Lua table if data has changed
-        if (hasChanged) {
-            lua_pushnumber(luaState, static_cast<double>(adjustedSlot + 1)); // lua is 1 indexed
+        PushTableValue(luaState, itemIdKey, itemId);
+        PushTableValue(luaState, stackCountKey, itemFields->stackCount);
+        PushTableValue(luaState, durationKey, itemFields->duration);
+        PushTableValue(luaState, spellChargesRemainingKey, GetMaxSpellChargesRemaining(itemFields->spellChargesRemaining));
+        PushTableValue(luaState, flagsKey, itemFields->flags);
+        PushTableValue(luaState, randomPropertiesIdKey, itemFields->randomPropertiesId);
+        PushTableValue(luaState, permanentEnchantIdKey, itemFields->permEnchantmentSlot.id);
+        PushTableValue(luaState, tempEnchantIdKey, itemFields->tempEnchantmentSlot.id);
+        PushTableValue(luaState, tempEnchantmentTimeLeftMsKey, itemFields->tempEnchantmentSlot.duration);
+        PushTableValue(luaState, tempEnchantmentChargesKey, itemFields->tempEnchantmentSlot.charges);
+        PushTableValue(luaState, durabilityKey, itemFields->durability);
+        PushTableValue(luaState, maxDurabilityKey, itemFields->maxDurability);
 
-            // Get table ref based on bag position (direct 2D mapping)
-            if (bagIndex == -999) {
-                // Equipped items
-                if (slot < MAX_EQUIPPED_SLOTS) {
-                    GetTableRef(luaState, equippedItemTableRefs[slot]);
-                } else {
-                    lua_newtable(luaState);
-                }
-            } else {
-                // Bag items - map to cache index
-                uint32_t cacheIndexForTableRef = 0;
-                if (bagIndex == -1) {
-                    cacheIndexForTableRef = BANK_CACHE_INDEX;
-                } else if (bagIndex == -2) {
-                    cacheIndexForTableRef = KEYRING_CACHE_INDEX;
-                } else if (bagIndex >= 0 && bagIndex <= 10) {
-                    cacheIndexForTableRef = bagIndex;
-                }
+        lua_settable(luaState, -3);
 
-                if (cacheIndexForTableRef < MAX_BAGS && adjustedSlot < MAX_BAG_SLOTS) {
-                    GetTableRef(luaState, itemEntryTableRefs[cacheIndexForTableRef][adjustedSlot]);
-                } else {
-                    lua_newtable(luaState);
-                }
-            }
-
-            PushTableValue(luaState, itemIdKey, itemId);
-            PushTableValue(luaState, stackCountKey, itemFields->stackCount);
-            PushTableValue(luaState, durationKey, itemFields->duration);
-            PushTableValue(luaState, spellChargesRemainingKey, GetMaxSpellChargesRemaining(itemFields->spellChargesRemaining));
-            PushTableValue(luaState, flagsKey, itemFields->flags);
-            PushTableValue(luaState, randomPropertiesIdKey, itemFields->randomPropertiesId);
-            PushTableValue(luaState, permanentEnchantIdKey, itemFields->permEnchantmentSlot.id);
-            PushTableValue(luaState, tempEnchantIdKey, itemFields->tempEnchantmentSlot.id);
-            PushTableValue(luaState, tempEnchantmentTimeLeftMsKey, itemFields->tempEnchantmentSlot.duration);
-            PushTableValue(luaState, tempEnchantmentChargesKey, itemFields->tempEnchantmentSlot.charges);
-            PushTableValue(luaState, durabilityKey, itemFields->durability);
-            PushTableValue(luaState, maxDurabilityKey, itemFields->maxDurability);
-
-            lua_settable(luaState, -3);
-
-            // Update cache
-            if (cachedData != nullptr) {
-                *cachedData = currentData;
-            }
-        }
+        cachedData = currentData;
     }
 
     uint32_t __fastcall Script_FindPlayerItemSlot(uintptr_t *luaState) {
@@ -339,11 +241,10 @@ namespace Nampower {
 
         if (result.bagIndex == EQUIPPED_BAG_INDEX) {
             lua_pushnil(luaState);
-            lua_pushnumber(luaState, static_cast<double>(result.slot + 1));
-            return 2;
+        } else {
+            lua_pushnumber(luaState, static_cast<double>(result.bagIndex));
         }
-
-        PushItemFoundResult(luaState, result.bagIndex, result.slot);
+        lua_pushnumber(luaState, static_cast<double>(result.slot + 1)); // lua is 1 indexed
         return 2;
     }
 
@@ -512,95 +413,35 @@ namespace Nampower {
         auto pushTrinket = [&](int32_t bagIndex, uint32_t slot, game::CGItem_C *item) {
             auto itemId = item ? game::GetItemId(item) : 0;
 
-            // Calculate adjusted slot for cache indexing
-            uint32_t adjustedSlot = slot;
-            uint32_t luaSlot = slot + 1;
-            if (bagIndex == 0) {
-                adjustedSlot = slot - 0x17; // backpack absolute slots 23-38
-                luaSlot = adjustedSlot + 1;
-            } else if (bagIndex == BANK_BAG_INDEX) {
-                adjustedSlot = slot - 0x27; // bank absolute slots 39-62
-                luaSlot = adjustedSlot + 1;
-            } else if (bagIndex == KEYRING_BAG_INDEX) {
-                adjustedSlot = slot - 0x51; // keyring absolute slots 81-96
-                luaSlot = adjustedSlot + 1;
+            if (bagIndex != EQUIPPED_BAG_INDEX && slot >= MAX_BAG_SLOTS) {
+                return;
             }
+            auto const luaSlot = slot + 1;
+            auto const equipped = bagIndex == EQUIPPED_BAG_INDEX;
+            auto &cachedData = equipped ? equippedTrinketDataCache[slot] : bagTrinketDataCache[bagIndex][slot];
 
-            // Get cached data pointer based on location
-            CachedTrinketData* cachedData = nullptr;
-            if (bagIndex == EQUIPPED_BAG_INDEX) {
-                if (slot < MAX_EQUIPPED_SLOTS) {
-                    cachedData = &equippedTrinketDataCache[slot];
-                }
-            } else if (bagIndex == BANK_BAG_INDEX) {
-                if (adjustedSlot < MAX_BAG_SLOTS) {
-                    cachedData = &bagTrinketDataCache[BANK_CACHE_INDEX][adjustedSlot];
-                }
-            } else if (bagIndex == KEYRING_BAG_INDEX) {
-                if (adjustedSlot < MAX_BAG_SLOTS) {
-                    cachedData = &bagTrinketDataCache[KEYRING_CACHE_INDEX][adjustedSlot];
-                }
-            } else if (bagIndex >= 0 && bagIndex <= 10) {
-                if (adjustedSlot < MAX_BAG_SLOTS) {
-                    cachedData = &bagTrinketDataCache[bagIndex][adjustedSlot];
-                }
-            }
-
-            // Check if this is a trinket and if data has changed
-            bool isTrinket = false;
-            if (item) {
-                auto itemStats = GetItemStats(itemId);
-                if (itemStats && itemStats->m_inventoryType == game::INVTYPE_TRINKET) {
-                    isTrinket = true;
-                }
-            }
+            auto const itemStats = item ? GetItemStats(itemId) : nullptr;
+            auto const isTrinket = itemStats && itemStats->m_inventoryType == game::INVTYPE_TRINKET;
 
             // Build current trinket data for comparison
             CachedTrinketData currentData;
             currentData.itemId = isTrinket ? itemId : 0;
 
-            // Check if data has changed
-            bool hasChanged = true;
-            if (!copyTable && cachedData != nullptr) {
-                hasChanged = (currentData != *cachedData);
-            }
+            auto const hasChanged = copyTable || currentData != cachedData;
 
             // Always push trinkets to maintain sequential indices
             if (isTrinket) {
-                auto itemStats = GetItemStats(itemId);
-
                 lua_pushnumber(luaState, static_cast<double>(luaIndex));
 
                 if (copyTable) {
                     lua_newtable(luaState);
                 } else {
                     // Use dedicated trinket table refs, separate from GetEquippedItems/GetBagItems refs
-                    if (bagIndex == EQUIPPED_BAG_INDEX) {
-                        if (slot < MAX_EQUIPPED_SLOTS) {
-                            GetTableRef(luaState, equippedTrinketTableRefs[slot]);
-                        } else {
-                            lua_newtable(luaState);
-                        }
-                    } else {
-                        uint32_t cacheIndexForTableRef = 0;
-                        if (bagIndex == BANK_BAG_INDEX) {
-                            cacheIndexForTableRef = BANK_CACHE_INDEX;
-                        } else if (bagIndex == KEYRING_BAG_INDEX) {
-                            cacheIndexForTableRef = KEYRING_CACHE_INDEX;
-                        } else if (bagIndex >= 0 && bagIndex <= 10) {
-                            cacheIndexForTableRef = bagIndex;
-                        }
-
-                        if (adjustedSlot < MAX_BAG_SLOTS) {
-                            GetTableRef(luaState, bagTrinketTableRefs[cacheIndexForTableRef][adjustedSlot]);
-                        } else {
-                            lua_newtable(luaState);
-                        }
-                    }
+                    GetTableRef(luaState, equipped ? equippedTrinketTableRefs[slot] : bagTrinketTableRefs[bagIndex][slot]);
                 }
 
                 // Only update trinket details if data changed
-                if (copyTable || hasChanged) {
+                if (hasChanged) {
                     PushTableValue(luaState, itemIdKey, itemId);
                     if (bagIndex == EQUIPPED_BAG_INDEX) {
                         lua_pushstring(luaState, bagIndexKey);
@@ -632,9 +473,8 @@ namespace Nampower {
                 luaIndex++;
             }
 
-            // Update cache
-            if (!copyTable && cachedData != nullptr) {
-                *cachedData = currentData;
+            if (!copyTable) {
+                cachedData = currentData;
             }
         };
 
@@ -703,10 +543,10 @@ namespace Nampower {
             auto const getBagItem = reinterpret_cast<CGBag_C_GetItemAtSlotT>(Offsets::CGBag_C_GetItemAtSlot);
             auto inventory = game::GetPlayerInventoryPtr(unit);
 
-            for (uint32_t slot = 0; slot <= 18; slot++) {
+            for (uint32_t slot = 0; slot < MAX_EQUIPPED_SLOTS; slot++) {
                 auto item = getBagItem(inventory, slot);
                 if (item) {
-                    PushBagCGItemToTable(luaState, -999, slot, item);
+                    PushBagCGItemToTable(luaState, EQUIPPED_BAG_INDEX, slot, item);
                 } else {
                     // so the next item in the slot is pushed even when it matches the last one
                     equippedItemDataCache[slot] = CachedItemData();
@@ -719,7 +559,7 @@ namespace Nampower {
             auto const getEquippedItem = reinterpret_cast<CGUnit_C_GetEquippedItemAtSlotT>(
                 Offsets::CGUnit_C_GetEquippedItemAtSlot);
 
-            for (uint32_t slot = 0; slot <= 18; slot++) {
+            for (uint32_t slot = 0; slot < MAX_EQUIPPED_SLOTS; slot++) {
                 auto cgItem = getEquippedItem(unit, slot);
                 lua_pushnumber(luaState, static_cast<double>(slot+1)); // lua is 1 indexed
                 if (cgItem) {
@@ -799,20 +639,6 @@ namespace Nampower {
         return 1;
     }
 
-    uint32_t ConvertLuaSlot(int32_t bagIndex, uint32_t luaSlot) {
-        uint32_t relativeSlot = luaSlot - 1;
-
-        if (bagIndex == 0) {
-            return relativeSlot + 0x17; // add 23 -> absolute slots 23-38
-        } else if (bagIndex == -1) {
-            return relativeSlot + 0x27; // add 39 -> absolute slots 39-62
-        } else if (bagIndex == -2) {
-            return relativeSlot + 0x51; // add 81 -> absolute slots 81-96
-        } else {
-            return relativeSlot;
-        }
-    }
-
     uint32_t __fastcall Script_GetBagItem(uintptr_t *luaState) {
         if (lua_gettop(luaState) < 2) {
             lua_error(luaState, "Usage: GetBagItem(bagIndex, slot)");
@@ -831,7 +657,8 @@ namespace Nampower {
         }
         auto luaSlot = static_cast<uint32_t>(lua_tonumber(luaState, 2));
 
-        auto slot = ConvertLuaSlot(bagIndex, luaSlot);
+        // the backpack, bank and keyring are ranges of the player's inventory slots
+        auto const slot = InventoryFirstSlot(bagIndex) + luaSlot - 1;
 
         auto const getBagItem = reinterpret_cast<CGBag_C_GetItemAtSlotT>(Offsets::CGBag_C_GetItemAtSlot);
 
@@ -847,7 +674,7 @@ namespace Nampower {
 
         if (bagIndex == 0) {
             if (slot < 23 || slot > 38) {
-                lua_error(luaState, "Slot must be between 1 and 16 for bag 1");
+                lua_error(luaState, "Slot must be between 1 and 16 for bag 0 (backpack)");
                 return 0;
             }
             item = getBagItem(inventory, slot);
@@ -870,8 +697,7 @@ namespace Nampower {
 
             item = getBagItem(bagPtr, slot);
         } else if (bagIndex == -1) {
-            uint64_t bankGuid = *reinterpret_cast<uint64_t *>(Offsets::BankGuid);
-            if (bankGuid == 0 && slot >= 39 && slot <= 62) {
+            if (!BankIsOpen() && slot >= 39 && slot <= 62) {
                 lua_error(luaState, "Bank is not open");
                 return 0;
             }
@@ -911,35 +737,26 @@ namespace Nampower {
             return 0;
         }
 
-        auto const tableIndex = bagIndex == BANK_BAG_INDEX      ? BANK_CACHE_INDEX
-                                : bagIndex == KEYRING_BAG_INDEX ? KEYRING_CACHE_INDEX
-                                                                : static_cast<uint32_t>(bagIndex);
-        GetTableRef(luaState, bagTableRefs[tableIndex]);
+        GetTableRef(luaState, bagTableRefs[BagCacheIndex(bagIndex)]);
 
-        if (bagIndex >= 1 && !GetEquippedBag(bagIndex)) {
-            for (uint32_t slot = 0; slot < MAX_BAG_SLOTS; slot++) {
-                ClearBagSlot(luaState, bagIndex, slot);
-            }
-            return 1;
-        }
-
-        // the backpack, bank and keyring slots sit in the player's inventory after the slots before them
-        auto const firstSlot = bagIndex == 0                   ? 23u
-                               : bagIndex == BANK_BAG_INDEX    ? 39u
-                               : bagIndex == KEYRING_BAG_INDEX ? 81u
-                                                               : 0u;
+        uint32_t bagSize = 0;
         VisitBagSlots(bagIndex, [&](game::CGItem_C *item, uint32_t slot) {
-            auto const bagSlot = slot - firstSlot;
-            if (bagSlot >= MAX_BAG_SLOTS) {
+            if (slot >= MAX_BAG_SLOTS) {
                 return true;
             }
             if (item) {
                 PushBagCGItemToTable(luaState, bagIndex, slot, item);
             } else {
-                ClearBagSlot(luaState, bagIndex, bagSlot);
+                ClearBagSlot(luaState, bagIndex, slot);
             }
+            bagSize = slot + 1;
             return false;
         });
+
+        // the slots past the bag's end: all of them for an empty bag slot, and those of a bigger bag it replaced
+        for (auto slot = bagSize; slot < MAX_BAG_SLOTS; slot++) {
+            ClearBagSlot(luaState, bagIndex, slot);
+        }
         return 1;
     }
 

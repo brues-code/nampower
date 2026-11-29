@@ -130,8 +130,6 @@ end);
 ### SPELL_START_SELF and SPELL_START_OTHER
 Fire when a spell start packet is received. "Self" fires when the active player is the caster, "Other" fires for any other caster. Triggered by the server to notify that a spell with a cast time has begun. Note: SPELL_START_OTHER also fires for channeling spells cast by other players, as there is no separate SPELL_CHANNEL_START packet for other players — channeling and cast time spells are both bundled into SPELL_START. Use the `spellType` parameter to distinguish channeling spells.
 
-These events are gated behind the `NP_EnableSpellStartEvents` CVar (default 0). Set it to `1` to enable.
-
 Parameters:
 1.  int itemId - the id of the item that triggered the spell, 0 if it wasn't triggered by an item
 2.  int spellId
@@ -145,8 +143,6 @@ Parameters:
 
 ### SPELL_GO_SELF and SPELL_GO_OTHER
 Fire when a spell go packet is received. "Self" fires when the active player is the caster, "Other" fires for any other caster. Triggered by the server to indicate a spell completed casting.
-
-These events are gated behind the `NP_EnableSpellGoEvents` CVar (default 0). Set it to `1` to enable.
 
 Parameters:
 1.  int itemId - the id of the item that triggered the spell, 0 if it wasn't triggered by an item
@@ -320,7 +316,6 @@ frame:RegisterEvent("DEBUFF_UPDATE_DURATION_SELF", onDurationUpdate)
 ### AURA_CAST_ON_SELF and AURA_CAST_ON_OTHER
 Fire when a spell cast applies an aura. "Self" covers casts that land on the active player (including cases where the active player is the caster with no explicit target); "Other" covers all other targets.
 
-These events are gated behind the `NP_EnableAuraCastEvents` CVar (default 0). Set it to `1` to enable.
 **Note:** some auras do not have spell effects and won't trigger these events; the BUFF/DEBUFF gain events are the only way to track those.
 
 These events are primarily intended for basic tracking of aura applications when buff/debuff caps prevent normal GAINS events from firing.
@@ -348,8 +343,6 @@ Parameters:
 
 ### AUTO_ATTACK_SELF and AUTO_ATTACK_OTHER
 Fire when auto attack damage is processed. "Self" fires when the active player is the attacker; "Other" fires someone other than the active player is the attacker.
-
-These events are gated behind the `NP_EnableAutoAttackEvents` CVar (default 0). Set it to `1` to enable.
 
 These events provide detailed information about auto attack rounds including damage, hit type (critical, glancing, crushing), victim state (dodged, parried, blocked), and mitigation amounts.
 
@@ -439,8 +432,6 @@ Fire when a spell healing log is received from the server. These events let you 
 
 Note that `SPELL_HEAL_BY_SELF` and `SPELL_HEAL_ON_SELF` can both fire for the same heal if you heal yourself.
 
-These events are gated behind the `NP_EnableSpellHealEvents` CVar (default 0). Set it to `1` to enable.
-
 Parameters (same for all three events):
 1.  string targetGuid - guid of the heal target like "0xF5300000000000A5"
 2.  string casterGuid - guid of the healer like "0xF5300000000000A5"
@@ -474,8 +465,6 @@ Fire when a spell energize log is received from the server (power restoration li
 - `SPELL_ENERGIZE_ON_SELF` - Fires when the active player is the target (you received power)
 
 Note that `SPELL_ENERGIZE_BY_SELF` and `SPELL_ENERGIZE_ON_SELF` can both fire for the same energize if you restore power to yourself.
-
-These events are gated behind the `NP_EnableSpellEnergizeEvents` CVar (default 0). Set it to `1` to enable.
 
 Parameters (same for all three events):
 1.  string targetGuid - guid of the power recipient like "0xF5300000000000A5"

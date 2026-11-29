@@ -61,6 +61,8 @@ namespace Nampower {
 
     extern CastSpellParams gLastNormalCastParams;
     extern CastSpellParams gLastOnSwingCastParams;
+    // the non gcd spell queued to retry when its cooldown ends; kept out of gNonGcdCastQueue until then
+    extern CastSpellParams gCooldownNonGcdCastParams;
 
     extern CastQueue gNonGcdCastQueue;
     extern CastQueue gCastHistory;

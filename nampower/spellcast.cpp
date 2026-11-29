@@ -510,15 +510,15 @@ namespace Nampower {
             << currentTargetGuid
             << ", time since last cast " << currentTime - gLastCastData.startTimeMs);
 
-        // clear cooldown queue if we are casting a spell
+        // casting a spell drops the cooldown retry of its own kind: a gcd spell the gcd one, an off-gcd spell the
+        // non gcd one; on swing spells have their own queue and drop neither
         if (spellOnGcd && gCastData.cooldownNormalSpellQueued) {
             gCastData.cooldownNormalSpellQueued = false;
             TriggerSpellQueuedEvent(NORMAL_QUEUE_POPPED, gLastNormalCastParams.spellId);
-        } else if (gCastData.cooldownNonGcdSpellQueued) {
+        }
+        if (!spellOnGcd && !spellIsOnSwing && gCastData.cooldownNonGcdSpellQueued) {
             gCastData.cooldownNonGcdSpellQueued = false;
-            // pop the params
-            auto nonGcdParams = gNonGcdCastQueue.pop();
-            TriggerSpellQueuedEvent(NON_GCD_QUEUE_POPPED, nonGcdParams.spellId);
+            TriggerSpellQueuedEvent(NON_GCD_QUEUE_POPPED, gCooldownNonGcdCastParams.spellId);
         }
 
         // on swing spells are independent of cast bar / gcd, handle them separately

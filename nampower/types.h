@@ -28,7 +28,6 @@ struct UserSettings {
     bool quickcastOnDoubleCast = false;
 
     bool spamProtectionEnabled = true;
-    bool enableAuraCastEvents = false;
     bool preserveGreaterDemonAutocast = true;
 
     bool enableUnitEventsPet = true;
@@ -38,12 +37,6 @@ struct UserSettings {
     bool enableUnitEventsGuid = true;
     bool enableUnitEventsGuidFiltering = false;
 
-    bool enableAutoAttackEvents = false;
-    bool enableSpellStartEvents = false;
-    bool enableSpellGoEvents = false;
-    bool enableSpellHealEvents = false;
-    bool enableSpellEnergizeEvents = false;
-    bool enableKeyPressEvents = false;
 
     bool preventMountingWhenBuffCapped = true;
     bool enableEnhancedTooltips = true;
