@@ -25,16 +25,13 @@ namespace Nampower {
             return size == 0;
         }
 
+        // Puts params at the front; when full, it takes the place of the entry at the back, the oldest
         void pushFront(const CastSpellParams &params) {
+            front = (front - 1 + maxSize) % maxSize;
+            queue[front] = params;
             if (isFull()) {
-                // Shift all elements one position to the right
-                for (int i = size - 1; i > 0; --i) {
-                    queue[(front + i) % maxSize] = queue[(front + i - 1) % maxSize];
-                }
-                queue[front] = params;
+                rear = (rear - 1 + maxSize) % maxSize;
             } else {
-                front = (front - 1 + maxSize) % maxSize;
-                queue[front] = params;
                 if (size == 0) {
                     rear = front;
                 }

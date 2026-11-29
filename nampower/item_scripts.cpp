@@ -46,23 +46,6 @@ namespace Nampower {
     static std::array<std::array<int, MAX_BAG_SLOTS>, MAX_BAGS> bagTrinketTableRefs{};
 
     // String keys used when pushing item data to Lua
-    static char itemIdKey[] = "itemId";
-    static char permanentEnchantIdKey[] = "permanentEnchantId";
-    static char tempEnchantIdKey[] = "tempEnchantId";
-    static char randomPropertiesIdKey[] = "randomPropertiesId";
-    static char stackCountKey[] = "stackCount";
-    static char durationKey[] = "duration";
-    static char spellChargesRemainingKey[] = "spellChargesRemaining";
-    static char flagsKey[] = "flags";
-    static char durabilityKey[] = "durability";
-    static char maxDurabilityKey[] = "maxDurability";
-    static char tempEnchantmentTimeLeftMsKey[] = "tempEnchantmentTimeLeftMs";
-    static char tempEnchantmentChargesKey[] = "tempEnchantmentCharges";
-    static char bagIndexKey[] = "bagIndex";
-    static char slotIndexKey[] = "slotIndex";
-    static char trinketNameKey[] = "trinketName";
-    static char textureKey[] = "texture";
-    static char itemLevelKey[] = "itemLevel";
 
     uint32_t __fastcall Script_GetItemIconTexture(uintptr_t *luaState) {
         if (!lua_isnumber(luaState, 1)) {
@@ -99,19 +82,58 @@ namespace Nampower {
         return maxChargesRemaining;
     }
 
+    // Sets the table on top of the stack to what another player's or a target's equipped item shows
+    void SetBasicItemFields(uintptr_t *luaState, const game::CGItem *cgItem) {
+        PushTableValue(luaState, "itemId", cgItem->itemId);
+        PushTableValue(luaState, "permanentEnchantId", cgItem->permanentEnchantId);
+        PushTableValue(luaState, "tempEnchantId", cgItem->tempEnchantId);
+        PushTableValue(luaState, "randomPropertiesId", cgItem->randomPropertiesId);
+    }
+
     void CreateBasicItemInfoTable(uintptr_t *luaState, game::CGItem *cgItem) {
         if (!cgItem) {
             lua_pushnil(luaState);
             return;
         }
 
-        // Get or create reusable table
         GetTableRef(luaState, basicItemInfoTableRef);
+        SetBasicItemFields(luaState, cgItem);
+    }
 
-        PushTableValue(luaState, itemIdKey, cgItem->itemId);
-        PushTableValue(luaState, permanentEnchantIdKey, cgItem->permanentEnchantId);
-        PushTableValue(luaState, tempEnchantIdKey, cgItem->tempEnchantId);
-        PushTableValue(luaState, randomPropertiesIdKey, cgItem->randomPropertiesId);
+    // The values the item tables show of one of the player's items, which has its fields
+    CachedItemData ReadItemData(game::CGItem_C *item) {
+        auto const itemFields = item->itemFields;
+
+        CachedItemData data;
+        data.itemId = game::GetItemId(item);
+        data.stackCount = itemFields->stackCount;
+        data.duration = itemFields->duration;
+        data.spellChargesRemaining = GetMaxSpellChargesRemaining(itemFields->spellChargesRemaining);
+        data.flags = itemFields->flags;
+        data.randomPropertiesId = itemFields->randomPropertiesId;
+        data.permanentEnchantId = itemFields->permEnchantmentSlot.id;
+        data.tempEnchantId = itemFields->tempEnchantmentSlot.id;
+        data.tempEnchantmentTimeLeftMs = itemFields->tempEnchantmentSlot.duration;
+        data.tempEnchantmentCharges = itemFields->tempEnchantmentSlot.charges;
+        data.durability = itemFields->durability;
+        data.maxDurability = itemFields->maxDurability;
+        return data;
+    }
+
+    // Sets the table on top of the stack to the item's values
+    void SetItemDataFields(uintptr_t *luaState, const CachedItemData &data) {
+        PushTableValue(luaState, "itemId", data.itemId);
+        PushTableValue(luaState, "stackCount", data.stackCount);
+        PushTableValue(luaState, "duration", data.duration);
+        PushTableValue(luaState, "spellChargesRemaining", data.spellChargesRemaining);
+        PushTableValue(luaState, "flags", data.flags);
+        PushTableValue(luaState, "randomPropertiesId", data.randomPropertiesId);
+        PushTableValue(luaState, "permanentEnchantId", data.permanentEnchantId);
+        PushTableValue(luaState, "tempEnchantId", data.tempEnchantId);
+        PushTableValue(luaState, "tempEnchantmentTimeLeftMs", data.tempEnchantmentTimeLeftMs);
+        PushTableValue(luaState, "tempEnchantmentCharges", data.tempEnchantmentCharges);
+        PushTableValue(luaState, "durability", data.durability);
+        PushTableValue(luaState, "maxDurability", data.maxDurability);
     }
 
     void CreateItemInfoTable(uintptr_t *luaState, game::CGItem_C *item) {
@@ -120,24 +142,8 @@ namespace Nampower {
             return;
         }
 
-        auto itemId = game::GetItemId(item);
-        auto itemFields = item->itemFields;
-
-        // Get or create reusable table
         GetTableRef(luaState, itemInfoTableRef);
-
-        PushTableValue(luaState, itemIdKey, itemId);
-        PushTableValue(luaState, stackCountKey, itemFields->stackCount);
-        PushTableValue(luaState, durationKey, itemFields->duration);
-        PushTableValue(luaState, spellChargesRemainingKey, GetMaxSpellChargesRemaining(itemFields->spellChargesRemaining));
-        PushTableValue(luaState, flagsKey, itemFields->flags);
-        PushTableValue(luaState, randomPropertiesIdKey, itemFields->randomPropertiesId);
-        PushTableValue(luaState, permanentEnchantIdKey, itemFields->permEnchantmentSlot.id);
-        PushTableValue(luaState, tempEnchantIdKey, itemFields->tempEnchantmentSlot.id);
-        PushTableValue(luaState, tempEnchantmentTimeLeftMsKey, itemFields->tempEnchantmentSlot.duration);
-        PushTableValue(luaState, tempEnchantmentChargesKey, itemFields->tempEnchantmentSlot.charges);
-        PushTableValue(luaState, durabilityKey, itemFields->durability);
-        PushTableValue(luaState, maxDurabilityKey, itemFields->maxDurability);
+        SetItemDataFields(luaState, ReadItemData(item));
     }
 
     // slot counts from 0 within the bag and is below MAX_BAG_SLOTS
@@ -160,22 +166,7 @@ namespace Nampower {
             return;
         }
 
-        auto itemId = game::GetItemId(item);
-        auto itemFields = item->itemFields;
-
-        CachedItemData currentData;
-        currentData.itemId = itemId;
-        currentData.stackCount = itemFields->stackCount;
-        currentData.duration = itemFields->duration;
-        currentData.spellChargesRemaining = GetMaxSpellChargesRemaining(itemFields->spellChargesRemaining);
-        currentData.flags = itemFields->flags;
-        currentData.randomPropertiesId = itemFields->randomPropertiesId;
-        currentData.permanentEnchantId = itemFields->permEnchantmentSlot.id;
-        currentData.tempEnchantId = itemFields->tempEnchantmentSlot.id;
-        currentData.tempEnchantmentTimeLeftMs = itemFields->tempEnchantmentSlot.duration;
-        currentData.tempEnchantmentCharges = itemFields->tempEnchantmentSlot.charges;
-        currentData.durability = itemFields->durability;
-        currentData.maxDurability = itemFields->maxDurability;
+        auto const currentData = ReadItemData(item);
 
         auto const equipped = bagIndex == EQUIPPED_BAG_INDEX;
         auto &cachedData = equipped ? equippedItemDataCache[slot] : bagItemDataCache[BagCacheIndex(bagIndex)][slot];
@@ -187,23 +178,31 @@ namespace Nampower {
 
         lua_pushnumber(luaState, static_cast<double>(slot + 1)); // lua is 1 indexed
         GetTableRef(luaState, equipped ? equippedItemTableRefs[slot] : itemEntryTableRefs[BagCacheIndex(bagIndex)][slot]);
-
-        PushTableValue(luaState, itemIdKey, itemId);
-        PushTableValue(luaState, stackCountKey, itemFields->stackCount);
-        PushTableValue(luaState, durationKey, itemFields->duration);
-        PushTableValue(luaState, spellChargesRemainingKey, GetMaxSpellChargesRemaining(itemFields->spellChargesRemaining));
-        PushTableValue(luaState, flagsKey, itemFields->flags);
-        PushTableValue(luaState, randomPropertiesIdKey, itemFields->randomPropertiesId);
-        PushTableValue(luaState, permanentEnchantIdKey, itemFields->permEnchantmentSlot.id);
-        PushTableValue(luaState, tempEnchantIdKey, itemFields->tempEnchantmentSlot.id);
-        PushTableValue(luaState, tempEnchantmentTimeLeftMsKey, itemFields->tempEnchantmentSlot.duration);
-        PushTableValue(luaState, tempEnchantmentChargesKey, itemFields->tempEnchantmentSlot.charges);
-        PushTableValue(luaState, durabilityKey, itemFields->durability);
-        PushTableValue(luaState, maxDurabilityKey, itemFields->maxDurability);
-
+        SetItemDataFields(luaState, currentData);
         lua_settable(luaState, -3);
 
         cachedData = currentData;
+    }
+
+    using CGItem_C_UseT = uint32_t (__thiscall *)(game::CGItem_C *item, uint64_t *targetGuid, int useBindConfirm);
+
+    // The unit an item is used on: the unit token or GUID string given second, else the current target, else
+    // the player. A second argument that names no unit raises a Lua error.
+    uint64_t GetItemUseTarget(uintptr_t *luaState, const char *usage) {
+        if (lua_gettop(luaState) < 2) {
+            auto const targetGuid = game::GetCurrentTargetGuid();
+            return targetGuid != 0 ? targetGuid : game::ClntObjMgrGetActivePlayerGuid();
+        }
+
+        if (!lua_isnumber(luaState, 2) && !lua_isstring(luaState, 2)) {
+            lua_error(luaState, usage);
+            return 0;
+        }
+        auto const targetGuid = GetUnitGuidFromLuaParam(luaState, 2);
+        if (targetGuid == 0) {
+            lua_error(luaState, "Unable to determine target guid");
+        }
+        return targetGuid;
     }
 
     uint32_t __fastcall Script_FindPlayerItemSlot(uintptr_t *luaState) {
@@ -222,11 +221,6 @@ namespace Nampower {
             searchItemId = static_cast<uint32_t>(lua_tonumber(luaState, 1));
         } else if (lua_isstring(luaState, 1)) {
             searchItemName = lua_tostring(luaState, 1);
-            uint32_t cachedItemId = GetItemIdFromCache(searchItemName);
-            if (cachedItemId != 0) {
-                searchItemId = cachedItemId;
-                searchItemName = nullptr;
-            }
         } else {
             lua_error(luaState, "Usage: FindPlayerItemSlot(itemName) or FindPlayerItemSlot(itemId)");
             return 0;
@@ -261,31 +255,9 @@ namespace Nampower {
             searchItemId = static_cast<uint32_t>(lua_tonumber(luaState, 1));
         } else {
             searchItemName = lua_tostring(luaState, 1);
-            uint32_t cachedItemId = GetItemIdFromCache(searchItemName);
-            if (cachedItemId != 0) {
-                searchItemId = cachedItemId;
-                searchItemName = nullptr;
-            }
         }
 
-        uint64_t targetGuid = 0;
-        if (lua_gettop(luaState) >= 2) {
-            if (!lua_isnumber(luaState, 2) && !lua_isstring(luaState, 2)) {
-                lua_error(luaState, "Usage: UseItemIdOrName(itemIdOrName, [target])");
-                return 0;
-            }
-
-            targetGuid = GetUnitGuidFromLuaParam(luaState, 2);
-            if (targetGuid == 0) {
-                lua_error(luaState, "Unable to determine target guid");
-                return 0;
-            }
-        } else {
-            targetGuid = game::GetCurrentTargetGuid();
-            if (targetGuid == 0) {
-                targetGuid = game::ClntObjMgrGetActivePlayerGuid();
-            }
-        }
+        auto targetGuid = GetItemUseTarget(luaState, "Usage: UseItemIdOrName(itemIdOrName, [target])");
 
         auto itemSearchResult = FindPlayerItem(searchItemId, searchItemName);
         if (!itemSearchResult.found()) {
@@ -293,7 +265,6 @@ namespace Nampower {
             return 1;
         }
 
-        using CGItem_C_UseT = uint32_t(__thiscall *)(game::CGItem_C *this_ptr, uint64_t *targetGuid, int useBindConfirm);
         auto const useItem = reinterpret_cast<CGItem_C_UseT>(Offsets::CGItem_C_Use);
 
         auto const result = useItem(itemSearchResult.item, &targetGuid, 0);
@@ -322,31 +293,9 @@ namespace Nampower {
             }
         } else {
             searchItemName = lua_tostring(luaState, 1);
-            uint32_t cachedItemId = GetItemIdFromCache(searchItemName);
-            if (cachedItemId != 0) {
-                searchItemId = cachedItemId;
-                searchItemName = nullptr;
-            }
         }
 
-        uint64_t targetGuid = 0;
-        if (lua_gettop(luaState) >= 2) {
-            if (!lua_isnumber(luaState, 2) && !lua_isstring(luaState, 2)) {
-                lua_error(luaState, "Usage: UseTrinket(slot|itemIdOrName, [target])");
-                return 0;
-            }
-
-            targetGuid = GetUnitGuidFromLuaParam(luaState, 2);
-            if (targetGuid == 0) {
-                lua_error(luaState, "Unable to determine target guid");
-                return 0;
-            }
-        } else {
-            targetGuid = game::GetCurrentTargetGuid();
-            if (targetGuid == 0) {
-                targetGuid = game::ClntObjMgrGetActivePlayerGuid();
-            }
-        }
+        auto targetGuid = GetItemUseTarget(luaState, "Usage: UseTrinket(slot|itemIdOrName, [target])");
 
         auto const getBagItem = reinterpret_cast<CGBag_C_GetItemAtSlotT>(Offsets::CGBag_C_GetItemAtSlot);
         auto playerGuid = game::ClntObjMgrGetActivePlayerGuid();
@@ -363,6 +312,7 @@ namespace Nampower {
         if (trinketInvSlot == 12 || trinketInvSlot == 13) {
             item = getBagItem(inventory, trinketInvSlot);
         } else {
+            ResolveCachedItemName(searchItemId, searchItemName);
             for (uint32_t slot : {12u, 13u}) {
                 auto candidate = getBagItem(inventory, slot);
                 if (candidate && DoesItemMatch(game::GetItemId(candidate), searchItemId, searchItemName)) {
@@ -377,7 +327,6 @@ namespace Nampower {
             return 1;
         }
 
-        using CGItem_C_UseT = uint32_t(__thiscall *)(game::CGItem_C *this_ptr, uint64_t *targetGuid, int useBindConfirm);
         auto const useItem = reinterpret_cast<CGItem_C_UseT>(Offsets::CGItem_C_Use);
 
         auto const result = useItem(item, &targetGuid, 0);
@@ -442,29 +391,29 @@ namespace Nampower {
 
                 // Only update trinket details if data changed
                 if (hasChanged) {
-                    PushTableValue(luaState, itemIdKey, itemId);
+                    PushTableValue(luaState, "itemId", itemId);
                     if (bagIndex == EQUIPPED_BAG_INDEX) {
-                        lua_pushstring(luaState, bagIndexKey);
+                        lua_pushstring(luaState, "bagIndex");
                         lua_pushnil(luaState);
                         lua_settable(luaState, -3);
                     } else {
-                        PushTableValue(luaState, bagIndexKey, bagIndex);
+                        PushTableValue(luaState, "bagIndex", bagIndex);
                     }
-                    PushTableValue(luaState, slotIndexKey, luaSlot);
+                    PushTableValue(luaState, "slotIndex", luaSlot);
                     const char *trinketName = itemStats->m_displayName[0] ? itemStats->m_displayName[0] : "Unknown";
-                    PushTableValue(luaState, trinketNameKey, trinketName);
-                    PushTableValue(luaState, itemLevelKey, itemStats->m_itemLevel);
+                    PushTableValue(luaState, "trinketName", trinketName);
+                    PushTableValue(luaState, "itemLevel", itemStats->m_itemLevel);
 
                     // Get texture path using display ID
                     if (itemStats->m_displayInfoID > 0) {
                         char *texturePath = getInventoryArt(itemStats->m_displayInfoID);
                         if (texturePath && texturePath[0] != '\0') {
-                            PushTableValue(luaState, textureKey, texturePath);
+                            PushTableValue(luaState, "texture", texturePath);
                         } else {
-                            PushTableValue(luaState, textureKey, reinterpret_cast<const char *>(Offsets::InvQuestionMark));
+                            PushTableValue(luaState, "texture", reinterpret_cast<const char *>(Offsets::InvQuestionMark));
                         }
                     } else {
-                        PushTableValue(luaState, textureKey, reinterpret_cast<const char *>(Offsets::InvQuestionMark));
+                        PushTableValue(luaState, "texture", reinterpret_cast<const char *>(Offsets::InvQuestionMark));
                     }
                 }
 
@@ -564,10 +513,7 @@ namespace Nampower {
                 lua_pushnumber(luaState, static_cast<double>(slot+1)); // lua is 1 indexed
                 if (cgItem) {
                     GetTableRef(luaState, targetEquippedItemTableRefs[slot]);
-                    PushTableValue(luaState, itemIdKey, cgItem->itemId);
-                    PushTableValue(luaState, permanentEnchantIdKey, cgItem->permanentEnchantId);
-                    PushTableValue(luaState, tempEnchantIdKey, cgItem->tempEnchantId);
-                    PushTableValue(luaState, randomPropertiesIdKey, cgItem->randomPropertiesId);
+                    SetBasicItemFields(luaState, cgItem);
                 } else {
                     lua_pushnil(luaState);
                 }
@@ -837,21 +783,7 @@ namespace Nampower {
             GetTableRef(luaState, itemStatsTableRef);
         }
 
-        // Push all simple fields using descriptors
-        PushFieldsToLua(luaState, item, itemStatsFields, itemStatsFieldsCount);
-
-        // Push string fields manually
-        PushTableValue(luaState, const_cast<char *>("displayName"),
-                       item->m_displayName[0] ? item->m_displayName[0] : const_cast<char *>(""));
-        PushTableValue(luaState, const_cast<char *>("description"),
-                       item->m_description ? item->m_description : const_cast<char *>(""));
-
-        // Push all array fields using descriptors with or without references based on copy parameter
-        if (useCopy) {
-            PushArrayFieldsToLua(luaState, item, itemStatsArrayFields, itemStatsArrayFieldsCount);
-        } else {
-            PushArrayFieldsToLua(luaState, item, itemStatsArrayFields, itemStatsArrayFieldsCount, &itemStatsNestedArrayRefs);
-        }
+        PushAllFields(luaState, item, itemStatsFieldSet, useCopy ? nullptr : &itemStatsNestedArrayRefs);
 
         return 1; // Return the table
     }
@@ -861,8 +793,6 @@ namespace Nampower {
             lua_error(luaState, "Usage: GetItemStatsField(itemId, fieldName, [copy])");
             return 0;
         }
-
-        InitializeFieldMaps();
 
         uint32_t itemId = static_cast<uint32_t>(lua_tonumber(luaState, 1));
         const char *fieldName = lua_tostring(luaState, 2);
@@ -880,48 +810,10 @@ namespace Nampower {
             return 1;
         }
 
-        // O(1) hash table lookup for simple fields
-        auto simpleIt = itemStatsFieldMap.find(fieldName);
-        if (simpleIt != itemStatsFieldMap.end()) {
-            size_t i = simpleIt->second;
-            const char *fieldPtr = reinterpret_cast<const char *>(item) + itemStatsFields[i].offset;
-
-            PushFieldValue(luaState, fieldPtr, itemStatsFields[i].type);
+        if (PushFieldByName(luaState, item, itemStatsFieldSet, fieldName, useCopy ? nullptr : &itemStatsArrayFieldRefs)) {
             return 1;
         }
 
-        // O(1) hash table lookup for array fields
-        auto arrayIt = itemStatsArrayFieldMap.find(fieldName);
-        if (arrayIt != itemStatsArrayFieldMap.end()) {
-            size_t i = arrayIt->second;
-            const auto &field = itemStatsArrayFields[i];
-
-            // Create new table or get reusable table based on copy parameter
-            if (useCopy) {
-                lua_newtable(luaState);
-            } else {
-                // Get or create reusable table for this specific field name
-                GetTableRef(luaState, itemStatsArrayFieldRefs[fieldName]);
-            }
-
-            const char *fieldPtr = reinterpret_cast<const char *>(item) + field.offset;
-
-            FillArrayTable(luaState, fieldPtr, field);
-            return 1;
-        }
-
-        // Check for special string fields
-        if (strcmp(fieldName, "displayName") == 0) {
-            lua_pushstring(luaState,
-                           item->m_displayName[0] ? item->m_displayName[0] : const_cast<char *>(""));
-            return 1;
-        }
-        if (strcmp(fieldName, "description") == 0) {
-            lua_pushstring(luaState, item->m_description ? item->m_description : const_cast<char *>(""));
-            return 1;
-        }
-
-        // Field not found
         lua_error(luaState, "Unknown field name");
         return 0;
     }

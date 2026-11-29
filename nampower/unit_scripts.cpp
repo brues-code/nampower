@@ -26,6 +26,8 @@ namespace Nampower {
 
     // Maps to store separate references for each array field name (for Field functions)
     static std::unordered_map<std::string, int> unitFieldsArrayFieldRefs;
+    static std::unordered_map<std::string, int> partyMemberArrayFieldRefs;
+    static std::unordered_map<std::string, int> partyMemberPetArrayFieldRefs;
 
     // Maps to store separate references for nested array fields (for main table functions)
     static std::unordered_map<std::string, int> unitFieldsNestedArrayRefs;
@@ -83,13 +85,7 @@ namespace Nampower {
             GetTableRef(luaState, unitDataTableRef);
         }
 
-        PushFieldsToLua(luaState, unitFields, unitFieldsFields, unitFieldsFieldsCount);
-
-        if (useCopy) {
-            PushArrayFieldsToLua(luaState, unitFields, unitFieldsArrayFields, unitFieldsArrayFieldsCount);
-        } else {
-            PushArrayFieldsToLua(luaState, unitFields, unitFieldsArrayFields, unitFieldsArrayFieldsCount, &unitFieldsNestedArrayRefs);
-        }
+        PushAllFields(luaState, unitFields, unitFieldSet, useCopy ? nullptr : &unitFieldsNestedArrayRefs);
 
         return 1;
     }
@@ -99,8 +95,6 @@ namespace Nampower {
             lua_error(luaState, "Usage: GetUnitField(unitToken, fieldName, [copy]) - unitToken can be 'player', 'target', 'pet', etc., or a GUID string");
             return 0;
         }
-
-        InitializeUnitFieldMaps();
 
         const char *unitToken = lua_tostring(luaState, 1);
         const char *fieldName = lua_tostring(luaState, 2);
@@ -120,13 +114,15 @@ namespace Nampower {
         auto unit = game::GetObjectPtr(guid);
         if (!unit) {
             if (auto *info = game::GetPartyOrRaidMemberInfo(guid)) {
-                if (!GetCGPartyMemberField(luaState, info, fieldName, useCopy)) {
+                if (!PushFieldByName(luaState, info, partyMemberFieldSet, fieldName,
+                                     useCopy ? nullptr : &partyMemberArrayFieldRefs)) {
                     lua_pushnil(luaState);
                 }
                 return 1;
             }
             if (auto *info = game::GetPartyOrRaidPetInfo(guid)) {
-                if (!GetCGPartyMemberPetField(luaState, info, fieldName, useCopy)) {
+                if (!PushFieldByName(luaState, info, partyMemberPetFieldSet, fieldName,
+                                     useCopy ? nullptr : &partyMemberPetArrayFieldRefs)) {
                     lua_pushnil(luaState);
                 }
                 return 1;
@@ -141,29 +137,7 @@ namespace Nampower {
             return 1;
         }
 
-        auto simpleIt = unitFieldsFieldMap.find(fieldName);
-        if (simpleIt != unitFieldsFieldMap.end()) {
-            size_t i = simpleIt->second;
-            const char *fieldPtr = reinterpret_cast<const char *>(unitFields) + unitFieldsFields[i].offset;
-
-            PushFieldValue(luaState, fieldPtr, unitFieldsFields[i].type);
-            return 1;
-        }
-
-        auto arrayIt = unitFieldsArrayFieldMap.find(fieldName);
-        if (arrayIt != unitFieldsArrayFieldMap.end()) {
-            size_t i = arrayIt->second;
-            const auto &field = unitFieldsArrayFields[i];
-
-            if (useCopy) {
-                lua_newtable(luaState);
-            } else {
-                GetTableRef(luaState, unitFieldsArrayFieldRefs[fieldName]);
-            }
-
-            const char *fieldPtr = reinterpret_cast<const char *>(unitFields) + field.offset;
-
-            FillArrayTable(luaState, fieldPtr, field);
+        if (PushFieldByName(luaState, unitFields, unitFieldSet, fieldName, useCopy ? nullptr : &unitFieldsArrayFieldRefs)) {
             return 1;
         }
 

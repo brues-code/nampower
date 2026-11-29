@@ -221,19 +221,12 @@ namespace Nampower {
             if (isQualityString) {
                 gDisenchantQuality = qualityBitmask;
             } else {
-                uint32_t cachedItemId = GetItemIdFromCache(param);
-                if (cachedItemId != 0) {
-                    gDisenchantItemId = cachedItemId;
-                } else {
-                    auto itemSearchResult = FindPlayerItem(0, param);
-                    if (itemSearchResult.found()) {
-                        gDisenchantItemId = game::GetItemId(itemSearchResult.item);
-                        CacheItemNameToId(param, gDisenchantItemId);
-                    } else {
-                        lua_pushnumber(luaState, 0);
-                        return 1;
-                    }
+                auto itemSearchResult = FindPlayerItem(0, param);
+                if (!itemSearchResult.found()) {
+                    lua_pushnumber(luaState, 0);
+                    return 1;
                 }
+                gDisenchantItemId = game::GetItemId(itemSearchResult.item);
             }
         }
 

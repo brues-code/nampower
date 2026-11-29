@@ -34,6 +34,10 @@ namespace Nampower {
     constexpr int LUA_TSTRING = 4;
     constexpr int LUA_TTABLE = 5;
 
+    // the spellbook's slots, of each book type
+    constexpr uint32_t kSpellBookSlots = 1024;
+
+    // the slot of the spell called spellName, with its book type in *spellType; -1 when the player has none
     int32_t GetSpellSlotAndTypeForName(const char *spellName, uint32_t *spellType);
 
     uint32_t GetSpellIdFromSpellName(const char *spellName);
@@ -54,13 +58,17 @@ namespace Nampower {
 
     bool SpellIsOnSwing(const game::SpellRec *spell);
 
+    bool SpellIsAutoRepeat(const game::SpellRec *spell);
+
     bool SpellIsAttackTradeskillOrEnchant(const game::SpellRec *spell);
 
     bool SpellIsMounting(const game::SpellRec *spell);
 
     bool IsTargetingTerrainSpell();
 
-    uint32_t GetGcdOrCooldownForSpell(uint32_t spellId);
+    // the spell's GCD: its running cooldown capped at the GCD, since a spell an item casts reports the item's
+    // cooldown; 0 off the GCD
+    uint32_t GetGcdForSpell(uint32_t spellId);
 
     uint32_t GetRemainingCooldownForSpell(uint32_t spellId);
 
@@ -96,39 +104,33 @@ namespace Nampower {
     void SetChatBubbleDistance(float distance);
 
     // Lua table helper functions
-    inline void PushTableValue(uintptr_t *luaState, char *key, uint32_t value) {
+    inline void PushTableValue(uintptr_t *luaState, const char *key, uint32_t value) {
         lua_pushstring(luaState, key);
         lua_pushnumber(luaState, value);
         lua_settable(luaState, -3);
     }
 
-    inline void PushTableValue(uintptr_t *luaState, char *key, uint64_t value) {
+    inline void PushTableValue(uintptr_t *luaState, const char *key, uint64_t value) {
         lua_pushstring(luaState, key);
         lua_pushnumber(luaState, static_cast<double>(value));
         lua_settable(luaState, -3);
     }
 
-    inline void PushTableValue(uintptr_t *luaState, char *key, double value) {
+    inline void PushTableValue(uintptr_t *luaState, const char *key, double value) {
         lua_pushstring(luaState, key);
         lua_pushnumber(luaState, value);
         lua_settable(luaState, -3);
     }
 
-    inline void PushTableValue(uintptr_t *luaState, char *key, int32_t value) {
+    inline void PushTableValue(uintptr_t *luaState, const char *key, int32_t value) {
         lua_pushstring(luaState, key);
         lua_pushnumber(luaState, value);
         lua_settable(luaState, -3);
     }
 
-    inline void PushTableValue(uintptr_t *luaState, char *key, char *value) {
+    inline void PushTableValue(uintptr_t *luaState, const char *key, const char *value) {
         lua_pushstring(luaState, key);
         lua_pushstring(luaState, value);
-        lua_settable(luaState, -3);
-    }
-
-    inline void PushTableValue(uintptr_t *luaState, char *key, const char *value) {
-        lua_pushstring(luaState, key);
-        lua_pushstring(luaState, const_cast<char *>(value));
         lua_settable(luaState, -3);
     }
 }

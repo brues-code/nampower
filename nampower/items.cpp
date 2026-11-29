@@ -52,7 +52,7 @@ namespace Nampower {
         return result;
     }
 
-    uint32_t GetItemIdFromCache(const char *itemName) {
+    static uint32_t GetItemIdFromCache(const char *itemName) {
         if (!itemName) return 0;
 
         std::string lowerName = ToLowerCase(itemName);
@@ -63,11 +63,20 @@ namespace Nampower {
         return 0;
     }
 
-    void CacheItemNameToId(const char *itemName, uint32_t itemId) {
+    static void CacheItemNameToId(const char *itemName, uint32_t itemId) {
         if (!itemName || itemId == 0) return;
 
         std::string lowerName = ToLowerCase(itemName);
         itemNameToIdCache[lowerName] = itemId;
+    }
+
+    void ResolveCachedItemName(uint32_t &searchItemId, const char *&searchItemName) {
+        if (searchItemId == 0 && searchItemName) {
+            if (auto const cachedItemId = GetItemIdFromCache(searchItemName)) {
+                searchItemId = cachedItemId;
+                searchItemName = nullptr;
+            }
+        }
     }
 
     bool DoesItemMatch(uint32_t itemId, uint32_t searchItemId, const char *searchItemName) {
@@ -118,6 +127,7 @@ namespace Nampower {
     }
 
     PlayerItemSearchResult FindPlayerItem(uint32_t searchItemId, const char *searchItemName) {
+        ResolveCachedItemName(searchItemId, searchItemName);
         auto const matches = [&](game::CGItem_C *item) {
             return DoesItemMatch(game::GetItemId(item), searchItemId, searchItemName);
         };

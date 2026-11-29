@@ -536,7 +536,7 @@ namespace Nampower {
                 error = "EncryptPassword: failed to encrypt password";
             } else {
                 encryptedPasswordBase64.insert(0, kEncryptedPasswordPrefix);
-                lua_pushstring(luaState, const_cast<char *>(encryptedPasswordBase64.c_str()));
+                lua_pushstring(luaState, encryptedPasswordBase64.c_str());
                 return 1;
             }
         }

@@ -305,7 +305,6 @@ namespace Nampower {
         auto unitGuid = game::UnitGetGuid(unit);
         if (unitGuid == 0) return;
 
-        static char format[] = "%s%d%d%d%d";
         GuidString const unitGuidStr{unitGuid};
 
         auto event = CustomEvent::ENVIRONMENTAL_DMG_OTHER;
@@ -314,7 +313,7 @@ namespace Nampower {
 
         FireCustomEvent(
             event,
-            format,
+            "%s%d%d%d%d",
             unitGuidStr.c_str(),
             dmgType,
             damage,
@@ -330,7 +329,6 @@ namespace Nampower {
 
         if (!unitGuid || *unitGuid == 0) return;
 
-        static char format[] = "%s%s%d%d";
         GuidString const unitGuidStr{*unitGuid};
         GuidString const targetGuidStr{targetGuid ? *targetGuid : 0};
 
@@ -340,7 +338,7 @@ namespace Nampower {
 
         FireCustomEvent(
             event,
-            format,
+            "%s%s%d%d",
             unitGuidStr.c_str(),
             targetGuid ? targetGuidStr.c_str() : nullptr,
             damage,

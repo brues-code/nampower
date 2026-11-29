@@ -6,13 +6,8 @@
 #include "game.hpp"
 
 namespace Nampower {
-    // Hash tables for O(1) field lookups
-    std::unordered_map<std::string, size_t> unitFieldsFieldMap;
-    std::unordered_map<std::string, size_t> unitFieldsArrayFieldMap;
-    static bool unitFieldMapsInitialized = false;
-
     // UnitFields field descriptors
-    const FieldDescriptor unitFieldsFields[] = {
+    static const FieldDescriptor unitFieldsFields[] = {
         {"charm", offsetof(game::UnitFields, charm), FieldType::GUID},
         {"summon", offsetof(game::UnitFields, summon), FieldType::GUID},
         {"charmedBy", offsetof(game::UnitFields, charmedBy), FieldType::GUID},
@@ -79,9 +74,8 @@ namespace Nampower {
         {"minRangedDamage", offsetof(game::UnitFields, minRangedDamage), FieldType::FLOAT},
         {"maxRangedDamage", offsetof(game::UnitFields, maxRangedDamage), FieldType::FLOAT},
     };
-    const size_t unitFieldsFieldsCount = sizeof(unitFieldsFields) / sizeof(unitFieldsFields[0]);
 
-    const ArrayFieldDescriptor unitFieldsArrayFields[] = {
+    static const ArrayFieldDescriptor unitFieldsArrayFields[] = {
         {"virtualItemDisplay", offsetof(game::UnitFields, virtualItemDisplay), FieldType::UINT32, 3},
         {"virtualItemInfo", offsetof(game::UnitFields, virtualItemInfo), FieldType::UINT32, 6},
         {"aura", offsetof(game::UnitFields, aura), FieldType::UINT32, 48},
@@ -92,19 +86,6 @@ namespace Nampower {
         {"powerCostModifier", offsetof(game::UnitFields, powerCostModifier), FieldType::FLOAT, 7},
         {"powerCostMultiplier", offsetof(game::UnitFields, powerCostMultiplier), FieldType::FLOAT, 7},
     };
-    const size_t unitFieldsArrayFieldsCount = sizeof(unitFieldsArrayFields) / sizeof(unitFieldsArrayFields[0]);
 
-    void InitializeUnitFieldMaps() {
-        if (unitFieldMapsInitialized) return;
-
-        // Build hash maps for O(1) lookups
-        for (size_t i = 0; i < unitFieldsFieldsCount; ++i) {
-            unitFieldsFieldMap[unitFieldsFields[i].name] = i;
-        }
-        for (size_t i = 0; i < unitFieldsArrayFieldsCount; ++i) {
-            unitFieldsArrayFieldMap[unitFieldsArrayFields[i].name] = i;
-        }
-
-        unitFieldMapsInitialized = true;
-    }
+    const FieldSet unitFieldSet = MakeFieldSet(unitFieldsFields, unitFieldsArrayFields);
 }

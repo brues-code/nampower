@@ -336,72 +336,7 @@ namespace game {
 
     struct CGItem_C {
         CGObject object;
-        int32_t field1;
-        int32_t field2;
-        int32_t field3;
-        int32_t field4;
-        int32_t field5;
-        int32_t field6;
-        int32_t field7;
-        int32_t field8;
-        int32_t field9;
-        int32_t field10;
-        int32_t field11;
-        int32_t field12;
-        int32_t field13;
-        int32_t field14;
-        int32_t field15;
-        int32_t field16;
-        int32_t field17;
-        int32_t field18;
-        int32_t field19;
-        int32_t field20;
-        int32_t field21;
-        int32_t field22;
-        int32_t field23;
-        int32_t field24;
-        int32_t field25;
-        int32_t field26;
-        int32_t field27;
-        int32_t field28;
-        int32_t field29;
-        int32_t field30;
-        int32_t field31;
-        int32_t field32;
-        int32_t field33;
-        int32_t field34;
-        int32_t field35;
-        int32_t field36;
-        int32_t field37;
-        int32_t field38;
-        int32_t field39;
-        int32_t field40;
-        int32_t field41;
-        int32_t field42;
-        int32_t field43;
-        int32_t field44;
-        int32_t field45;
-        int32_t field46;
-        int32_t field47;
-        int32_t field48;
-        int32_t field49;
-        int32_t field50;
-        int32_t field51;
-        int32_t field52;
-        int32_t field53;
-        int32_t field54;
-        int32_t field55;
-        int32_t field56;
-        int32_t field57;
-        int32_t field58;
-        int32_t field59;
-        int32_t field60;
-        int32_t field61;
-        int32_t field62;
-        int32_t field63;
-        int32_t field64;
-        int32_t field65;
-        int32_t field66;
+        int32_t unknown[66];
         ItemFields *itemFields;
     };
 
@@ -1553,6 +1488,21 @@ namespace game {
         TYPEMASK_GAMEOBJECT = 0x20,
         TYPEMASK_DYNAMICOBJECT = 0x40,
         TYPEMASK_CORPSE = 0x80,
+    };
+
+    // SpellRec::EffectApplyAuraName, the aura an effect applies (the ones nampower reads)
+    enum AuraType {
+        SPELL_AURA_PERIODIC_DAMAGE = 3,
+        SPELL_AURA_PERIODIC_HEAL = 8,
+        SPELL_AURA_OBS_MOD_HEALTH = 20,
+        SPELL_AURA_OBS_MOD_MANA = 21,
+        SPELL_AURA_PERIODIC_ENERGIZE = 24,
+        SPELL_AURA_TRACK_CREATURES = 44,
+        SPELL_AURA_TRACK_RESOURCES = 45,
+        SPELL_AURA_PERIODIC_MANA_LEECH = 64,
+        SPELL_AURA_MOUNTED = 78,
+        SPELL_AURA_PERIODIC_DAMAGE_PERCENT = 89,
+        SPELL_AURA_TRACK_STEALTHED = 151,
     };
 
     enum SpellModOp {

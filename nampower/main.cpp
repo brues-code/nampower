@@ -178,10 +178,7 @@ namespace Nampower {
                     return true;
                 }
 
-                auto const remainingChannelTime = (gCastData.channelEndMs > currentTime)
-                                                      ? gCastData.channelEndMs -
-                                                        currentTime
-                                                      : 0;
+                auto const remainingChannelTime = RemainingMs(gCastData.channelEndMs, currentTime);
                 return remainingChannelTime < gUserSettings.channelQueueWindowMs;
             }
         } else if (spellIsTargeting) {
@@ -209,10 +206,7 @@ namespace Nampower {
         if (gCastData.channeling && gUserSettings.queueChannelingSpells) {
             if (gUserSettings.interruptChannelsOutsideQueueWindow) {
                 auto currentTime = GetTime();
-                auto const remainingChannelTime = (gCastData.channelEndMs > currentTime)
-                                                      ? gCastData.channelEndMs -
-                                                        currentTime
-                                                      : 0;
+                auto const remainingChannelTime = RemainingMs(gCastData.channelEndMs, currentTime);
                 if (remainingChannelTime < gUserSettings.channelQueueWindowMs) {
                     return gCastData.channelEndMs;
                 }
@@ -284,9 +278,7 @@ namespace Nampower {
             auto const currentTime = GetTime();
             auto const elapsed = currentTime - gLastCastData.channelStartTimeMs;
 
-            auto remainingChannelTime = (gCastData.channelEndMs > currentTime)
-                                            ? gCastData.channelEndMs - currentTime
-                                            : 0;
+            auto remainingChannelTime = RemainingMs(gCastData.channelEndMs, currentTime);
 
             auto const currentLatency = GetLatencyMs();
             uint32_t latencyReduction = 0;

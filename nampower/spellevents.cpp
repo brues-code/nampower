@@ -10,7 +10,8 @@
 #include "helper.hpp"
 #include "cooldown.hpp"
 #include "registration.hpp"
-#include <sstream>
+
+#include <cstdio>
 
 namespace Nampower {
     using UnitCombatLogDispelledT = void (__fastcall *)(uint64_t *casterGuid, uint64_t *targetGuid, uint32_t spellId);
@@ -68,11 +69,10 @@ namespace Nampower {
     void TriggerSpellFailedSelfEvent(uint32_t spellId,
                                      game::SpellCastResult spellResult,
                                      bool failedByServer) {
-        static char format[] = "%d%d%d";
 
         FireCustomEvent(
             CustomEvent::SPELL_FAILED_SELF,
-            format,
+            "%d%d%d",
             spellId,
             static_cast<uint32_t>(spellResult),
             failedByServer ? 1 : 0);
@@ -80,13 +80,12 @@ namespace Nampower {
 
     void TriggerSpellFailedOtherEvent(uint64_t casterGuid,
                                       uint32_t spellId) {
-        static char format[] = "%s%d";
 
         GuidString const casterGuidStr{casterGuid};
 
         FireCustomEvent(
             CustomEvent::SPELL_FAILED_OTHER,
-            format,
+            "%s%d",
             casterGuidStr.c_str(),
             spellId);
 
@@ -99,7 +98,6 @@ namespace Nampower {
                                uint32_t amount,
                                uint8_t critical,
                                uint8_t periodic) {
-        static char format[] = "%s%s%d%d%d%d";
 
         GuidString const targetGuidStr{targetGuid};
         GuidString const casterGuidStr{casterGuid};
@@ -118,7 +116,7 @@ namespace Nampower {
 
         FireCustomEvent(
             casterEvent,
-            format,
+            "%s%s%d%d%d%d",
             targetGuidStr.c_str(),
             casterGuidStr.c_str(),
             spellId,
@@ -130,7 +128,7 @@ namespace Nampower {
         if (onSelf) {
             FireCustomEvent(
                 CustomEvent::SPELL_HEAL_ON_SELF,
-                format,
+                "%s%s%d%d%d%d",
                 targetGuidStr.c_str(),
                 casterGuidStr.c_str(),
                 spellId,
@@ -148,7 +146,6 @@ namespace Nampower {
                                    uint32_t powerType,
                                    uint32_t amount,
                                    uint8_t periodic) {
-        static char format[] = "%s%s%d%d%d%d";
 
         GuidString const targetGuidStr{targetGuid};
         GuidString const casterGuidStr{casterGuid};
@@ -167,7 +164,7 @@ namespace Nampower {
 
         FireCustomEvent(
             casterEvent,
-            format,
+            "%s%s%d%d%d%d",
             targetGuidStr.c_str(),
             casterGuidStr.c_str(),
             spellId,
@@ -179,7 +176,7 @@ namespace Nampower {
         if (onSelf) {
             FireCustomEvent(
                 CustomEvent::SPELL_ENERGIZE_ON_SELF,
-                format,
+                "%s%s%d%d%d%d",
                 targetGuidStr.c_str(),
                 casterGuidStr.c_str(),
                 spellId,
@@ -385,7 +382,6 @@ namespace Nampower {
 
     void TriggerSpellDelayedEvent(uint64_t casterGuid,
                                   uint32_t delayMs) {
-        static char format[] = "%s%d";
 
         GuidString const casterGuidStr{casterGuid};
 
@@ -396,7 +392,7 @@ namespace Nampower {
 
         FireCustomEvent(
             event,
-            format,
+            "%s%d",
             casterGuidStr.c_str(),
             delayMs);
 
@@ -544,27 +540,6 @@ namespace Nampower {
         return spellFailedOtherHandler(opCode, packet);
     }
 
-    bool doesSpellApplyAura(const game::SpellRec *spell) {
-        if (!spell) {
-            return false;
-        }
-
-        for (unsigned int i: spell->Effect) {
-            switch (i) {
-                case game::SPELL_EFFECT_APPLY_AURA:
-                case game::SPELL_EFFECT_APPLY_AREA_AURA_PARTY:
-                case game::SPELL_EFFECT_APPLY_AREA_AURA_RAID:
-                case game::SPELL_EFFECT_APPLY_AREA_AURA_FRIEND:
-                case game::SPELL_EFFECT_APPLY_AREA_AURA_ENEMY:
-                case game::SPELL_EFFECT_APPLY_AREA_AURA_PET:
-                    return true;
-                default:
-                    break;
-            }
-        }
-
-        return false;
-    }
 
     void triggerAuraCastEventOnTarget(const game::SpellRec *spell,
                                       int spellEffectIndex,
@@ -574,7 +549,6 @@ namespace Nampower {
                                       uint64_t activePlayerGuid,
                                       uint32_t effectType,
                                       uint32_t duration) {
-        static char format[] = "%d%s%s%d%d%d%d%d%d";
 
         auto eventToTrigger = CustomEvent::AURA_CAST_ON_OTHER;
         if (targetGuid == activePlayerGuid) {
@@ -604,7 +578,7 @@ namespace Nampower {
 
         FireCustomEvent(
             eventToTrigger,
-            format,
+            "%d%s%s%d%d%d%d%d%d",
             spell->Id,
             casterGuidStr,
             targetGuidStr,
@@ -709,7 +683,6 @@ namespace Nampower {
                                 uint64_t corpseOwnerGuid,
                                 uint16_t castFlags,
                                 uint32_t castTime) {
-        static char format[] = "%d%d%s%s%d%d%d%d%s";
 
         auto const event = casterGuid == game::ClntObjMgrGetActivePlayerGuid() ? CustomEvent::SPELL_START_SELF
                                                                                 : CustomEvent::SPELL_START_OTHER;
@@ -725,9 +698,9 @@ namespace Nampower {
         SpellType spellType = SPELL_TYPE_NORMAL;
         auto spellRec = game::GetSpellInfo(spellId);
         if (spellRec) {
-            if (spellRec->AttributesEx2 & game::SpellAttributesEx2::SPELL_ATTR_EX2_AUTO_REPEAT) {
+            if (SpellIsAutoRepeat(spellRec)) {
                 spellType = SPELL_TYPE_AUTOREPEATING;
-            } else if (spellRec->AttributesEx & (game::SpellAttributesEx::SPELL_ATTR_EX_IS_CHANNELED | game::SpellAttributesEx::SPELL_ATTR_EX_IS_SELF_CHANNELED)) {
+            } else if (SpellIsChanneling(spellRec)) {
                 spellType = SPELL_TYPE_CHANNELING;
                 auto dur = game::GetSpellDuration(spellRec, casterGuid != game::ClntObjMgrGetActivePlayerGuid());
                 if (dur > 0) {
@@ -738,7 +711,7 @@ namespace Nampower {
 
         FireCustomEvent(
             event,
-            format,
+            "%d%d%s%s%d%d%d%d%s",
             itemId,
             spellId,
             casterGuidStr.c_str(),
@@ -758,7 +731,6 @@ namespace Nampower {
                              uint16_t castFlags,
                              uint8_t numTargetsHit,
                              uint8_t numTargetsMissed) {
-        static char format[] = "%d%d%s%s%d%d%d%s";
 
         GuidString const casterGuidStr{casterGuid};
         GuidString const targetGuidStr{targetGuid};
@@ -774,7 +746,7 @@ namespace Nampower {
 
         FireCustomEvent(
             event,
-            format,
+            "%d%d%s%s%d%d%d%s",
             itemId,
             spellId,
             casterGuidStr.c_str(),
@@ -789,7 +761,6 @@ namespace Nampower {
                                uint64_t targetGuid,
                                uint32_t spellId,
                                uint32_t missInfo) {
-        static char format[] = "%s%s%d%d";
 
         GuidString const casterGuidStr{casterGuid};
         GuidString const targetGuidStr{targetGuid};
@@ -801,7 +772,7 @@ namespace Nampower {
 
         FireCustomEvent(
             event,
-            format,
+            "%s%s%d%d",
             casterGuidStr.c_str(),
             targetGuidStr.c_str(),
             spellId,
@@ -898,7 +869,7 @@ namespace Nampower {
             // only care about our own casts
             if (!gCastData.channeling) {
                 // check if spell is on swing
-                if (spell->Attributes & game::SPELL_ATTR_ON_NEXT_SWING_1) {
+                if (SpellIsOnSwing(spell)) {
                     gLastCastData.onSwingStartTimeMs = currentTime;
 
                     gCastData.pendingOnSwingCast = false;
@@ -916,10 +887,7 @@ namespace Nampower {
             }
         }
 
-        if (doesSpellApplyAura(spell)) {
-            TriggerAuraCastEvent(spell, casterGuidValue, targetHitGuids, numTargetsHit, activePlayerGuid,
-                                 castByActivePlayer);
-        }
+        TriggerAuraCastEvent(spell, casterGuidValue, targetHitGuids, numTargetsHit, activePlayerGuid, castByActivePlayer);
     }
 
     int __fastcall SpellStartHandlerHook(uint32_t unk, uint32_t opCode, uint32_t unk2,
@@ -987,12 +955,8 @@ namespace Nampower {
             TriggerSpellStartEvent(itemId, spellId, casterGuid, unitTargetGUID, corpseTargetGUID, castFlags, castTime);
 
             if (casterGuid == game::ClntObjMgrGetActivePlayerGuid()) {
-                bool isAutoRepeat = false;
-
-                auto spellInfo = game::GetSpellInfo(spellId);
-                if (spellInfo) {
-                    isAutoRepeat = spellInfo->AttributesEx2 & game::SpellAttributesEx2::SPELL_ATTR_EX2_AUTO_REPEAT;
-                }
+                auto const spellInfo = game::GetSpellInfo(spellId);
+                auto const isAutoRepeat = spellInfo && SpellIsAutoRepeat(spellInfo);
 
                 auto castParams = gCastHistory.findSpellId(spellId);
 
@@ -1018,11 +982,7 @@ namespace Nampower {
                         auto castTimeDifference = castParams->castTimeMs - castTime;
 
                         if (castTimeDifference > 5) {
-                            auto gcdTime = GetGcdOrCooldownForSpell(spellId);
-                            if (gcdTime > 1500) {
-                                gcdTime = 1500;
-                                // items with spells on gcd will return their item gcd, make sure not to use that
-                            }
+                            auto const gcdTime = GetGcdForSpell(spellId);
 
                             if (gcdTime > castTime) {
                                 DEBUG_LOG("Server cast time " << castTime << " was reduced below gcd of " << gcdTime
@@ -1087,7 +1047,6 @@ namespace Nampower {
                             int32_t resist,
                             uint32_t auraType,
                             uint32_t hitInfo) {
-        static char format[] = "%s%s%d%d%s%d%d%s";
 
         auto event = CustomEvent::SPELL_DAMAGE_EVENT_OTHER;
 
@@ -1104,29 +1063,27 @@ namespace Nampower {
 
         auto spell = game::GetSpellInfo(spellId);
 
-        std::ostringstream mitigationStream;
-        mitigationStream << absorb << "," << blocked << "," << resist;
+        char mitigation[48];
+        std::snprintf(mitigation, sizeof(mitigation), "%u,%u,%d", absorb, blocked, resist);
 
-        std::ostringstream effectsAuraTypeStream;
-        if (spell) {
-            effectsAuraTypeStream << spell->Effect[0] << "," << spell->Effect[1] << "," << spell->Effect[2];
-        } else {
-            effectsAuraTypeStream << "0,0,0";
-        }
-        // add aura type to the end
-        effectsAuraTypeStream << "," << auraType;
+        // the spell's three effects, then the aura type
+        char effectsAuraType[64];
+        std::snprintf(effectsAuraType, sizeof(effectsAuraType), "%u,%u,%u,%u",
+                      spell ? static_cast<uint32_t>(spell->Effect[0]) : 0u,
+                      spell ? static_cast<uint32_t>(spell->Effect[1]) : 0u,
+                      spell ? static_cast<uint32_t>(spell->Effect[2]) : 0u, auraType);
 
         FireCustomEvent(
             event,
-            format,
+            "%s%s%d%d%s%d%d%s",
             targetGuidStr.c_str(),
             casterGuidStr.c_str(),
             spellId,
             amount,
-            mitigationStream.str().c_str(),
+            mitigation,
             hitInfo,
             spellSchool,
-            effectsAuraTypeStream.str().c_str());
+            effectsAuraType);
 
     }
 
@@ -1153,8 +1110,8 @@ namespace Nampower {
         uint32_t powerType;
 
         switch (auraType) {
-            case 3: // SPELL_AURA_PERIODIC_DAMAGE
-            case 89: // SPELL_AURA_PERIODIC_DAMAGE_PERCENT
+            case game::SPELL_AURA_PERIODIC_DAMAGE:
+            case game::SPELL_AURA_PERIODIC_DAMAGE_PERCENT:
                 packet->Get(amount); // damage amount
 
                 uint32_t spellSchool;
@@ -1170,21 +1127,21 @@ namespace Nampower {
                                         auraType,
                                         0);
                 break;
-            case 8: // SPELL_AURA_PERIODIC_HEAL
-            case 20: // SPELL_AURA_OBS_MOD_HEALTH
+            case game::SPELL_AURA_PERIODIC_HEAL:
+            case game::SPELL_AURA_OBS_MOD_HEALTH:
                 packet->Get(amount); // heal amount
 
                 TriggerSpellHealEvent(targetGuid, casterGuid, spellId, amount, 0, 1);
                 break;
-            case 21: // SPELL_AURA_OBS_MOD_MANA
-            case 24: // SPELL_AURA_PERIODIC_ENERGIZE
+            case game::SPELL_AURA_OBS_MOD_MANA:
+            case game::SPELL_AURA_PERIODIC_ENERGIZE:
                 packet->Get(powerType);
 
                 packet->Get(amount); // power type amount
 
                 TriggerSpellEnergizeEvent(targetGuid, casterGuid, spellId, powerType, amount, 1);
                 break;
-            case 64: // SPELL_AURA_PERIODIC_MANA_LEECH
+            case game::SPELL_AURA_PERIODIC_MANA_LEECH:
                 packet->Get(powerType);
                 packet->Get(amount); // power type amount
 
@@ -1391,7 +1348,6 @@ namespace Nampower {
 
         if (!casterGuid || *casterGuid == 0) return;
 
-        static char format[] = "%s%s%d";
         GuidString const casterGuidStr{*casterGuid};
         GuidString const targetGuidStr{targetGuid ? *targetGuid : 0};
 
@@ -1401,7 +1357,7 @@ namespace Nampower {
 
         FireCustomEvent(
             event,
-            format,
+            "%s%s%d",
             casterGuidStr.c_str(),
             targetGuid ? targetGuidStr.c_str() : nullptr,
             spellId);

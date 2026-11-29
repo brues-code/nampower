@@ -15,7 +15,6 @@ namespace Nampower {
     PacketHandlerT SpellChannelUpdateHandlerOriginal = nullptr;
 
     void TriggerSpellChannelStartEvent(uint32_t spellId, uint32_t duration) {
-        static char format[] = "%d%s%d";
 
         auto playerGuid = game::ClntObjMgrGetActivePlayerGuid();
         auto playerUnit = game::GetObjectPtr(playerGuid);
@@ -25,7 +24,7 @@ namespace Nampower {
 
         FireCustomEvent(
             CustomEvent::SPELL_CHANNEL_START,
-            format,
+            "%d%s%d",
             spellId,
             targetGuidStr.c_str(),
             duration);
@@ -33,14 +32,13 @@ namespace Nampower {
     }
 
     void TriggerSpellChannelUpdateEvent(uint32_t spellId, uint32_t channelRemainingTime) {
-        static char format[] = "%d%s%d";
 
         auto channelTargetGuid = *reinterpret_cast<uint64_t *>(Offsets::ChannelTargetGuid);
         GuidString const targetGuidStr{channelTargetGuid};
 
         FireCustomEvent(
             CustomEvent::SPELL_CHANNEL_UPDATE,
-            format,
+            "%d%s%d",
             spellId,
             targetGuidStr.c_str(),
             channelRemainingTime);

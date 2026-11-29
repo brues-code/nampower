@@ -117,58 +117,39 @@ namespace Nampower {
     }
 
     void PushCooldownDetailTable(uintptr_t *luaState, const CooldownDetail &detail) {
-        static char isOnCooldownKey[] = "isOnCooldown";
-        static char cooldownRemainingMsKey[] = "cooldownRemainingMs";
-        static char itemIdKey[] = "itemId";
-        static char itemHasActiveSpellKey[] = "itemHasActiveSpell";
-        static char itemActiveSpellIdKey[] = "itemActiveSpellId";
 
-        static char individualStartSKey[] = "individualStartS";
-        static char individualDurationMsKey[] = "individualDurationMs";
-        static char individualRemainingMsKey[] = "individualRemainingMs";
-        static char isOnIndividualCooldownKey[] = "isOnIndividualCooldown";
 
-        static char categoryIdKey[] = "categoryId";
-        static char categoryStartSKey[] = "categoryStartS";
-        static char categoryDurationMsKey[] = "categoryDurationMs";
-        static char categoryRemainingMsKey[] = "categoryRemainingMs";
-        static char isOnCategoryCooldownKey[] = "isOnCategoryCooldown";
 
-        static char gcdCategoryIdKey[] = "gcdCategoryId";
-        static char gcdCategoryStartSKey[] = "gcdCategoryStartS";
-        static char gcdCategoryDurationMsKey[] = "gcdCategoryDurationMs";
-        static char gcdCategoryRemainingMsKey[] = "gcdCategoryRemainingMs";
-        static char isOnGcdCategoryCooldownKey[] = "isOnGcdCategoryCooldown";
 
         // Get or create reusable table
         GetTableRef(luaState, cooldownDetailTableRef);
 
         // Overall cooldown status
-        PushTableValue(luaState, isOnCooldownKey, detail.isOnCooldown ? 1 : 0);
-        PushTableValue(luaState, cooldownRemainingMsKey, detail.cooldownRemainingMs);
-        PushTableValue(luaState, itemIdKey, detail.itemId);
-        PushTableValue(luaState, itemHasActiveSpellKey, detail.itemHasActiveSpell ? 1 : 0);
-        PushTableValue(luaState, itemActiveSpellIdKey, detail.itemActiveSpellId);
+        PushTableValue(luaState, "isOnCooldown", detail.isOnCooldown ? 1 : 0);
+        PushTableValue(luaState, "cooldownRemainingMs", detail.cooldownRemainingMs);
+        PushTableValue(luaState, "itemId", detail.itemId);
+        PushTableValue(luaState, "itemHasActiveSpell", detail.itemHasActiveSpell ? 1 : 0);
+        PushTableValue(luaState, "itemActiveSpellId", detail.itemActiveSpellId);
 
         // Individual cooldown
-        PushTableValue(luaState, individualStartSKey, detail.individualStartMs / 1000.0);
-        PushTableValue(luaState, individualDurationMsKey, detail.individualDurationMs);
-        PushTableValue(luaState, individualRemainingMsKey, detail.individualRemainingMs);
-        PushTableValue(luaState, isOnIndividualCooldownKey, detail.isOnIndividualCooldown ? 1 : 0);
+        PushTableValue(luaState, "individualStartS", detail.individualStartMs / 1000.0);
+        PushTableValue(luaState, "individualDurationMs", detail.individualDurationMs);
+        PushTableValue(luaState, "individualRemainingMs", detail.individualRemainingMs);
+        PushTableValue(luaState, "isOnIndividualCooldown", detail.isOnIndividualCooldown ? 1 : 0);
 
         // Category cooldown
-        PushTableValue(luaState, categoryIdKey, detail.categoryId);
-        PushTableValue(luaState, categoryStartSKey, detail.categoryStartMs / 1000.0);
-        PushTableValue(luaState, categoryDurationMsKey, detail.categoryDurationMs);
-        PushTableValue(luaState, categoryRemainingMsKey, detail.categoryRemainingMs);
-        PushTableValue(luaState, isOnCategoryCooldownKey, detail.isOnCategoryCooldown ? 1 : 0);
+        PushTableValue(luaState, "categoryId", detail.categoryId);
+        PushTableValue(luaState, "categoryStartS", detail.categoryStartMs / 1000.0);
+        PushTableValue(luaState, "categoryDurationMs", detail.categoryDurationMs);
+        PushTableValue(luaState, "categoryRemainingMs", detail.categoryRemainingMs);
+        PushTableValue(luaState, "isOnCategoryCooldown", detail.isOnCategoryCooldown ? 1 : 0);
 
         // GCD category cooldown
-        PushTableValue(luaState, gcdCategoryIdKey, detail.gcdCategoryId);
-        PushTableValue(luaState, gcdCategoryStartSKey, detail.gcdCategoryStartMs / 1000.0);
-        PushTableValue(luaState, gcdCategoryDurationMsKey, detail.gcdCategoryDurationMs);
-        PushTableValue(luaState, gcdCategoryRemainingMsKey, detail.gcdCategoryRemainingMs);
-        PushTableValue(luaState, isOnGcdCategoryCooldownKey, detail.isOnGcdCategoryCooldown ? 1 : 0);
+        PushTableValue(luaState, "gcdCategoryId", detail.gcdCategoryId);
+        PushTableValue(luaState, "gcdCategoryStartS", detail.gcdCategoryStartMs / 1000.0);
+        PushTableValue(luaState, "gcdCategoryDurationMs", detail.gcdCategoryDurationMs);
+        PushTableValue(luaState, "gcdCategoryRemainingMs", detail.gcdCategoryRemainingMs);
+        PushTableValue(luaState, "isOnGcdCategoryCooldown", detail.isOnGcdCategoryCooldown ? 1 : 0);
     }
 
     CooldownDetail GetItemSpellCooldownDetail(uint32_t itemId, uint32_t spellId) {

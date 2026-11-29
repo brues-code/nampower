@@ -33,8 +33,8 @@ namespace Nampower {
     uint32_t __fastcall Script_QueueScript(uintptr_t *luaState) {
         auto const currentTime = GetTime();
         auto effectiveCastEndMs = EffectiveCastEndMs();
-        auto remainingEffectiveCastTime = (effectiveCastEndMs > currentTime) ? effectiveCastEndMs - currentTime : 0;
-        auto remainingGcd = (gCastData.gcdEndMs > currentTime) ? gCastData.gcdEndMs - currentTime : 0;
+        auto remainingEffectiveCastTime = RemainingMs(effectiveCastEndMs, currentTime);
+        auto remainingGcd = RemainingMs(gCastData.gcdEndMs, currentTime);
         auto inSpellQueueWindow = InSpellQueueWindow(remainingEffectiveCastTime, remainingGcd, false);
 
         if (inSpellQueueWindow) {
@@ -111,10 +111,9 @@ namespace Nampower {
             return;
         }
 
-        static char format[] = "%d%d%d%d";
         FireCustomEvent(
             event,
-            format,
+            "%d%d%d%d",
             keyData->key,
             keyData->metaKeyState,
             keyData->repeat,

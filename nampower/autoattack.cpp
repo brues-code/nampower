@@ -17,7 +17,6 @@ namespace Nampower {
     void TriggerAutoAttackEvent(uint64_t attackerGuid, uint64_t targetGuid, uint32_t totalDamage,
                                 uint32_t hitInfo, uint32_t victimState, uint8_t subDamageCount,
                                 uint32_t blockedAmount, uint32_t totalAbsorb, uint32_t totalResist) {
-        static char format[] = "%s%s%d%d%d%d%d%d%d";
 
         auto const activePlayerGuid = game::ClntObjMgrGetActivePlayerGuid();
         auto eventToTrigger = CustomEvent::AUTO_ATTACK_OTHER;
@@ -30,7 +29,7 @@ namespace Nampower {
 
         FireCustomEvent(
             eventToTrigger,
-            format,
+            "%s%s%d%d%d%d%d%d%d",
             attackerGuidStr.c_str(),
             targetGuidStr.c_str(),
             totalDamage,

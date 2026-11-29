@@ -17,10 +17,6 @@ namespace Nampower {
     UnitCombatLogUnitDeadT UnitCombatLogUnitDeadOriginal = nullptr;
     CGBuffBar_UpdateDurationT CGBuffBar_UpdateDurationOriginal = nullptr;
 
-    constexpr uint32_t SPELL_AURA_TRACK_CREATURES = 44;
-    constexpr uint32_t SPELL_AURA_TRACK_RESOURCES = 45;
-    constexpr uint32_t SPELL_AURA_TRACK_STEALTHED = 151;
-
     uint32_t gAuraExpirationTime[MAX_AURA_SLOTS] = {};
 
     static bool IsTrackingAura(const game::SpellRec *spellRec) {
@@ -29,9 +25,9 @@ namespace Nampower {
         }
 
         for (uint32_t auraName: spellRec->EffectApplyAuraName) {
-            if (auraName == SPELL_AURA_TRACK_CREATURES ||
-                auraName == SPELL_AURA_TRACK_RESOURCES ||
-                auraName == SPELL_AURA_TRACK_STEALTHED) {
+            if (auraName == game::SPELL_AURA_TRACK_CREATURES ||
+                auraName == game::SPELL_AURA_TRACK_RESOURCES ||
+                auraName == game::SPELL_AURA_TRACK_STEALTHED) {
                 return true;
             }
         }
@@ -159,7 +155,6 @@ namespace Nampower {
         auto luaStacks = (state == 1) ? auraStacks[slot] : auraStacks[slot] + 1;
 
         bool isHidden = IsHiddenAura(unitFields, slot, spellId, state);
-        static char format[] = "%s%d%d%d%d%d%d";
         GuidString const guidStr{unitGuid};
         // a hidden aura has no slot in the client's aura list
         int eventLuaSlot = isHidden ? 0 : CalculateLuaUnitSlotFromAuraSlot(unitFields, slot);
@@ -167,7 +162,7 @@ namespace Nampower {
         // Trigger the event with spellId as parameter
         FireCustomEvent(
             eventToTrigger,
-            format,
+            "%s%d%d%d%d%d%d",
             guidStr.c_str(),
             eventLuaSlot,
             spellId,
@@ -239,10 +234,9 @@ namespace Nampower {
                 spellId = unitFields->aura[auraSlot];
             }
 
-            static char format[] = "%d%d%d%d";
             FireCustomEvent(
                 eventToTrigger,
-                format,
+                "%d%d%d%d",
                 auraSlot,
                 durationMs,
                 expirationTime,
@@ -257,12 +251,11 @@ namespace Nampower {
         unitCombatLogUnitDead(guid);
 
         // Trigger UNIT_DIED event
-        static char format[] = "%s";
         GuidString const guidStr{guid};
 
         FireCustomEvent(
             CustomEvent::UNIT_DIED,
-            format,
+            "%s",
             guidStr.c_str());
 
     }

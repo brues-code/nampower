@@ -39,7 +39,7 @@ namespace Nampower {
 
 
     uint32_t SpellIdAtSlot(uint32_t slot, uint32_t bookType) {
-        if (slot >= 1024 || bookType > 1) {
+        if (slot >= kSpellBookSlots || bookType > 1) {
             return 0;
         }
         auto const book = bookType == 0 ? Offsets::CGSpellBook_mKnownSpells : Offsets::CGSpellBook_mKnownPetSpells;
@@ -65,8 +65,12 @@ namespace Nampower {
 
         auto const getSpellSlotAndType = reinterpret_cast<GetSpellSlotAndTypeT>(Offsets::GetSpellSlotAndType);
         auto const slot = getSpellSlotAndType(spellName, spellType);
+        // the client answers -1 or a large number for a spell the player does not have
+        if (slot < 0 || slot >= static_cast<int32_t>(kSpellBookSlots)) {
+            return -1;
+        }
 
-        if (slot >= 0 && slot < 1024 && spellType && !key.empty()) {
+        if (spellType && !key.empty()) {
             if (auto const spellId = SpellIdAtSlot(slot, *spellType)) {
                 gSpellSlotCache[key] = {slot, *spellType, spellId};
             }
@@ -78,7 +82,7 @@ namespace Nampower {
     uint32_t GetSpellIdFromSpellName(const char *spellName) {
         uint32_t bookType;
         auto const spellSlot = GetSpellSlotAndTypeForName(spellName, &bookType);
-        return spellSlot >= 0 && spellSlot < 1024 ? SpellIdAtSlot(spellSlot, bookType) : 0;
+        return spellSlot >= 0 ? SpellIdAtSlot(spellSlot, bookType) : 0;
     }
 
     int32_t ConvertSpellIdToSpellSlot(uint32_t spellId, uint32_t bookType) {
@@ -89,7 +93,7 @@ namespace Nampower {
             return static_cast<int32_t>(cacheIt->second);
         }
 
-        for (uint32_t spellSlot = 0; spellSlot < 1024; spellSlot++) {
+        for (uint32_t spellSlot = 0; spellSlot < kSpellBookSlots; spellSlot++) {
             if (SpellIdAtSlot(spellSlot, bookType) == spellId) {
                 gSpellIdToSlotCache[cacheKey] = spellSlot;
                 return static_cast<int32_t>(spellSlot);
@@ -106,13 +110,14 @@ namespace Nampower {
     }
 
 
-    bool SpellIsOnGcd(const game::SpellRec *spell) {
-        if (spell->Id == 51714) {
-            // power overwhelming gcd removed but client not updated
-            return false;
-        }
+    // the global cooldown: its StartRecoveryCategory and its length
+    constexpr uint32_t kGcdCategory = 133;
+    constexpr uint32_t kGcdMs = 1500;
+    // the server removed Power Overwhelming's GCD, which the client still has
+    constexpr uint32_t kPowerOverwhelmingSpellId = 51714;
 
-        return spell->StartRecoveryCategory == 133;
+    bool SpellIsOnGcd(const game::SpellRec *spell) {
+        return spell->Id != kPowerOverwhelmingSpellId && spell->StartRecoveryCategory == kGcdCategory;
     }
 
     bool SpellIsChanneling(const game::SpellRec *spell) {
@@ -127,6 +132,10 @@ namespace Nampower {
 
     bool SpellIsOnSwing(const game::SpellRec *spell) {
         return spell->Attributes & game::SPELL_ATTR_ON_NEXT_SWING_1;
+    }
+
+    bool SpellIsAutoRepeat(const game::SpellRec *spell) {
+        return spell->AttributesEx2 & game::SPELL_ATTR_EX2_AUTO_REPEAT;
     }
 
     bool SpellIsAttackTradeskillOrEnchant(const game::SpellRec *spell) {
@@ -145,7 +154,7 @@ namespace Nampower {
 
     bool SpellIsMounting(const game::SpellRec *spell) {
         for (int i = 0; i < 3; ++i) {
-            if (spell->Effect[i] == game::SPELL_EFFECT_APPLY_AURA && spell->EffectApplyAuraName[i] == 78) {
+            if (spell->Effect[i] == game::SPELL_EFFECT_APPLY_AURA && spell->EffectApplyAuraName[i] == game::SPELL_AURA_MOUNTED) {
                 return true;
             }
         }
@@ -170,22 +179,18 @@ namespace Nampower {
             return {duration, startTime};
         }
 
-        // a cooldown longer than the 1.5 second GCD is the spell's own
+        // a cooldown longer than the GCD is the spell's own
         bool IsOwnCooldown(SpellCooldown const &cooldown) {
-            return cooldown.startMs != 0 && cooldown.durationMs > 1500;
+            return cooldown.startMs != 0 && cooldown.durationMs > kGcdMs;
         }
     }
 
-    // if the spell is off cooldown, this will return the gcd, otherwise the cooldown
-    uint32_t GetGcdOrCooldownForSpell(uint32_t spellId) {
-        auto const duration = QuerySpellCooldown(spellId).durationMs;
-
-        if (spellId == 51714 && duration == 1500) {
-            // power overwhelming gcd removed but client not updated
+    uint32_t GetGcdForSpell(uint32_t spellId) {
+        if (spellId == kPowerOverwhelmingSpellId) {
             return 0;
         }
-
-        return duration;
+        auto const duration = QuerySpellCooldown(spellId).durationMs;
+        return duration < kGcdMs ? duration : kGcdMs;
     }
 
     uint32_t GetRemainingCooldownForSpell(uint32_t spellId) {
@@ -208,7 +213,7 @@ namespace Nampower {
     }
 
     void PushGuidString(uintptr_t *luaState, uint64_t guid) {
-        lua_pushstring(luaState, const_cast<char *>(GuidString{guid}.c_str()));
+        lua_pushstring(luaState, GuidString{guid}.c_str());
     }
 
     bool IsReadableMemory(const void *ptr, size_t size) {

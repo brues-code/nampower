@@ -15,18 +15,6 @@ namespace Nampower {
     LuaScriptT Script_SpellStopCastingOriginal = nullptr;
     GetSpellSlotFromLuaT GetSpellSlotFromLuaOriginal = nullptr;
 
-    namespace LuaFields {
-        static char castId[] = "castId";
-        static char spellId[] = "spellId";
-        static char guid[] = "guid";
-        static char castType[] = "castType";
-        static char castStartS[] = "castStartS";
-        static char castEndS[] = "castEndS";
-        static char castRemainingMs[] = "castRemainingMs";
-        static char castDurationMs[] = "castDurationMs";
-        static char gcdEndS[] = "gcdEndS";
-        static char gcdRemainingMs[] = "gcdRemainingMs";
-    }
 
     // Reusable table references to reduce memory allocations
     static int castInfoTableRef = LUA_REFNIL;
@@ -116,23 +104,23 @@ namespace Nampower {
         double castEndTimeWow = (castEndTime + timeOffset) / 1000.0;
         double gcdEndTimeWow = (gCastData.gcdEndMs + timeOffset) / 1000.0;
 
-        PushTableValue(luaState, LuaFields::castId, castParams->castId);
-        PushTableValue(luaState, LuaFields::spellId, castParams->spellId);
-        PushTableValue(luaState, LuaFields::guid, GuidString{castParams->guid}.c_str());
-        PushTableValue(luaState, LuaFields::castType, static_cast<uint32_t>(castParams->castType));
-        PushTableValue(luaState, LuaFields::castStartS, castStartTimeWow);
-        PushTableValue(luaState, LuaFields::castEndS, castEndTimeWow);
+        PushTableValue(luaState, "castId", castParams->castId);
+        PushTableValue(luaState, "spellId", castParams->spellId);
+        PushTableValue(luaState, "guid", GuidString{castParams->guid}.c_str());
+        PushTableValue(luaState, "castType", static_cast<uint32_t>(castParams->castType));
+        PushTableValue(luaState, "castStartS", castStartTimeWow);
+        PushTableValue(luaState, "castEndS", castEndTimeWow);
 
-        uint32_t timeRemaining = (castEndTime > currentTime) ? (castEndTime - currentTime) : 0;
-        PushTableValue(luaState, LuaFields::castRemainingMs, timeRemaining);
+        uint32_t timeRemaining = RemainingMs(castEndTime, currentTime);
+        PushTableValue(luaState, "castRemainingMs", timeRemaining);
 
         uint32_t duration = (castEndTime > castParams->castStartTimeMs) ?
                             (castEndTime - castParams->castStartTimeMs) : 0;
-        PushTableValue(luaState, LuaFields::castDurationMs, duration);
+        PushTableValue(luaState, "castDurationMs", duration);
 
-        PushTableValue(luaState, LuaFields::gcdEndS, gcdEndTimeWow);
-        uint32_t gcdRemaining = (gCastData.gcdEndMs > currentTime) ? (gCastData.gcdEndMs - currentTime) : 0;
-        PushTableValue(luaState, LuaFields::gcdRemainingMs, gcdRemaining);
+        PushTableValue(luaState, "gcdEndS", gcdEndTimeWow);
+        uint32_t gcdRemaining = RemainingMs(gCastData.gcdEndMs, currentTime);
+        PushTableValue(luaState, "gcdRemainingMs", gcdRemaining);
 
         return 1;
     }
@@ -205,7 +193,7 @@ namespace Nampower {
                 uint32_t bookType = 0;
                 auto spellSlot = GetSpellSlotAndTypeForName(spellName, &bookType);
 
-                if (spellSlot >= 0 && spellSlot < 100000) {
+                if (spellSlot >= 0) {
                     auto const castSpell = reinterpret_cast<CGSpellBook_CastSpellT>(Offsets::CGSpellBook_CastSpell);
                     castSpell(spellSlot, bookType, unitGuid);
                 }
@@ -488,8 +476,7 @@ namespace Nampower {
 
         uint32_t bookType = 0;
         auto const spellSlot = GetSpellSlotAndTypeForName(lua_tostring(luaState, 1), &bookType);
-        // the client returns -1 or a large number when the spell is not found
-        auto const found = spellSlot >= 0 && spellSlot < 1024;
+        auto const found = spellSlot >= 0;
 
         lua_pushnumber(luaState, found ? spellSlot + 1 : 0); // lua is 1 indexed
         char spell[] = "spell";
@@ -528,30 +515,14 @@ namespace Nampower {
             GetTableRef(luaState, spellRecTableRef);
         }
 
-        // Push all simple fields using descriptors
-        PushFieldsToLua(luaState, spell, spellRecFields, spellRecFieldsCount);
+        PushAllFields(luaState, spell, spellRecFieldSet, useCopy ? nullptr : &spellRecNestedArrayRefs);
 
         // Push string fields manually (require language)
         auto const language = *reinterpret_cast<uint32_t *>(Offsets::Language);
-        PushTableValue(luaState, const_cast<char *>("name"),
-                       spell->Name[language] ? const_cast<char *>(spell->Name[language])
-                                             : const_cast<char *>(""));
-        PushTableValue(luaState, const_cast<char *>("rank"),
-                       spell->Rank[language] ? const_cast<char *>(spell->Rank[language])
-                                             : const_cast<char *>(""));
-        PushTableValue(luaState, const_cast<char *>("description"),
-                       spell->Description[language] ? const_cast<char *>(spell->Description[language])
-                                                    : const_cast<char *>(""));
-        PushTableValue(luaState, const_cast<char *>("tooltip"),
-                       spell->ToolTip[language] ? const_cast<char *>(spell->ToolTip[language])
-                                                : const_cast<char *>(""));
-
-        // Push all array fields using descriptors with or without references based on copy parameter
-        if (useCopy) {
-            PushArrayFieldsToLua(luaState, spell, spellRecArrayFields, spellRecArrayFieldsCount);
-        } else {
-            PushArrayFieldsToLua(luaState, spell, spellRecArrayFields, spellRecArrayFieldsCount, &spellRecNestedArrayRefs);
-        }
+        PushTableValue(luaState, "name", spell->Name[language] ? spell->Name[language] : "");
+        PushTableValue(luaState, "rank", spell->Rank[language] ? spell->Rank[language] : "");
+        PushTableValue(luaState, "description", spell->Description[language] ? spell->Description[language] : "");
+        PushTableValue(luaState, "tooltip", spell->ToolTip[language] ? spell->ToolTip[language] : "");
 
         return 1; // Return the table
     }
@@ -561,8 +532,6 @@ namespace Nampower {
             lua_error(luaState, "Usage: GetSpellRecField(spellId, fieldName, [copy])");
             return 0;
         }
-
-        InitializeFieldMaps();
 
         uint32_t spellId = static_cast<uint32_t>(lua_tonumber(luaState, 1));
         const char *fieldName = lua_tostring(luaState, 2);
@@ -580,56 +549,26 @@ namespace Nampower {
             return 1;
         }
 
-        // O(1) hash table lookup for simple fields
-        auto simpleIt = spellRecFieldMap.find(fieldName);
-        if (simpleIt != spellRecFieldMap.end()) {
-            size_t i = simpleIt->second;
-            const char *fieldPtr = reinterpret_cast<const char *>(spell) + spellRecFields[i].offset;
-
-            PushFieldValue(luaState, fieldPtr, spellRecFields[i].type);
+        if (PushFieldByName(luaState, spell, spellRecFieldSet, fieldName, useCopy ? nullptr : &spellRecArrayFieldRefs)) {
             return 1;
         }
 
-        // O(1) hash table lookup for array fields
-        auto arrayIt = spellRecArrayFieldMap.find(fieldName);
-        if (arrayIt != spellRecArrayFieldMap.end()) {
-            size_t i = arrayIt->second;
-            const auto &field = spellRecArrayFields[i];
-
-            // Create new table or get reusable table based on copy parameter
-            if (useCopy) {
-                lua_newtable(luaState);
-            } else {
-                // Get or create reusable table for this specific field name
-                GetTableRef(luaState, spellRecArrayFieldRefs[fieldName]);
-            }
-
-            const char *fieldPtr = reinterpret_cast<const char *>(spell) + field.offset;
-
-            FillArrayTable(luaState, fieldPtr, field);
-            return 1;
-        }
-
-        // Check for special string fields (localized, need language index)
+        // the localized strings, at the client's language
         auto const language = *reinterpret_cast<uint32_t *>(Offsets::Language);
         if (strcmp(fieldName, "name") == 0) {
-            lua_pushstring(luaState, spell->Name[language] ? const_cast<char *>(spell->Name[language])
-                                                           : const_cast<char *>(""));
+            lua_pushstring(luaState, spell->Name[language] ? spell->Name[language] : "");
             return 1;
         }
         if (strcmp(fieldName, "rank") == 0) {
-            lua_pushstring(luaState, spell->Rank[language] ? const_cast<char *>(spell->Rank[language])
-                                                           : const_cast<char *>(""));
+            lua_pushstring(luaState, spell->Rank[language] ? spell->Rank[language] : "");
             return 1;
         }
         if (strcmp(fieldName, "description") == 0) {
-            lua_pushstring(luaState, spell->Description[language] ? const_cast<char *>(spell->Description[language])
-                                                                  : const_cast<char *>(""));
+            lua_pushstring(luaState, spell->Description[language] ? spell->Description[language] : "");
             return 1;
         }
         if (strcmp(fieldName, "tooltip") == 0) {
-            lua_pushstring(luaState, spell->ToolTip[language] ? const_cast<char *>(spell->ToolTip[language])
-                                                              : const_cast<char *>(""));
+            lua_pushstring(luaState, spell->ToolTip[language] ? spell->ToolTip[language] : "");
             return 1;
         }
 
@@ -716,8 +655,7 @@ namespace Nampower {
             }
         } else {
             spellSlot = GetSpellSlotAndTypeForName(spellStr, &bookType);
-            // the client returns -1 or a large number when the spell is not found
-            if (spellSlot < 0 || spellSlot > 100000) {
+            if (spellSlot < 0) {
                 lua_error(luaState, "Unable to find spell slot for spell name.");
                 return 0;
             }
@@ -846,7 +784,7 @@ namespace Nampower {
         lua_pushnumber(luaState, minRange);
         lua_pushnumber(luaState, maxRange);
         lua_pushnumber(luaState, flags);
-        lua_pushstring(luaState, name ? const_cast<char *>(name) : const_cast<char *>(""));
+        lua_pushstring(luaState, name ? name : "");
 
         return 4;
     }

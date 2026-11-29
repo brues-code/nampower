@@ -5,18 +5,16 @@
 #include "dbc_fields.hpp"
 #include "offsets.hpp"
 
-namespace Nampower {
-    // Hash tables for O(1) field lookups
-    std::unordered_map<std::string, size_t> itemStatsFieldMap;
-    std::unordered_map<std::string, size_t> itemStatsArrayFieldMap;
-    std::unordered_map<std::string, size_t> spellRecFieldMap;
-    std::unordered_map<std::string, size_t> spellRecArrayFieldMap;
-    static bool fieldMapsInitialized = false;
+#include <cstring>
 
+namespace Nampower {
     // ItemStats_C field descriptors
-    const FieldDescriptor itemStatsFields[] = {
+    static const FieldDescriptor itemStatsFields[] = {
         {"class", offsetof(game::ItemStats_C, m_class), FieldType::INT32},
         {"subclass", offsetof(game::ItemStats_C, m_subclass), FieldType::INT32},
+        // the client fills only the first of the four names, already localized
+        {"displayName", offsetof(game::ItemStats_C, m_displayName), FieldType::STRING},
+        {"description", offsetof(game::ItemStats_C, m_description), FieldType::STRING},
         {"displayInfoID", offsetof(game::ItemStats_C, m_displayInfoID), FieldType::INT32},
         {"quality", offsetof(game::ItemStats_C, m_quality), FieldType::INT32},
         {"flags", offsetof(game::ItemStats_C, m_flags), FieldType::INT32},
@@ -57,9 +55,8 @@ namespace Nampower {
         {"duration", offsetof(game::ItemStats_C, m_duration), FieldType::INT32},
         {"bagFamily", offsetof(game::ItemStats_C, m_bagFamily), FieldType::INT32},
     };
-    const size_t itemStatsFieldsCount = sizeof(itemStatsFields) / sizeof(itemStatsFields[0]);
 
-    const ArrayFieldDescriptor itemStatsArrayFields[] = {
+    static const ArrayFieldDescriptor itemStatsArrayFields[] = {
         {"bonusStat", offsetof(game::ItemStats_C, m_bonusStat), FieldType::INT32, 10},
         {"bonusAmount", offsetof(game::ItemStats_C, m_bonusAmount), FieldType::INT32, 10},
         {"minDamage", offsetof(game::ItemStats_C, m_minDamage), FieldType::FLOAT, 5},
@@ -73,10 +70,9 @@ namespace Nampower {
         {"spellCategory", offsetof(game::ItemStats_C, m_spellCategory), FieldType::INT32, 5},
         {"spellCategoryCooldown", offsetof(game::ItemStats_C, m_spellCategoryCooldown), FieldType::INT32, 5},
     };
-    const size_t itemStatsArrayFieldsCount = sizeof(itemStatsArrayFields) / sizeof(itemStatsArrayFields[0]);
 
     // SpellRec field descriptors
-    const FieldDescriptor spellRecFields[] = {
+    static const FieldDescriptor spellRecFields[] = {
         {"id", offsetof(game::SpellRec, Id), FieldType::UINT32},
         {"school", offsetof(game::SpellRec, School), FieldType::UINT32},
         {"category", offsetof(game::SpellRec, Category), FieldType::UINT32},
@@ -139,9 +135,8 @@ namespace Nampower {
         {"minReputation", offsetof(game::SpellRec, MinReputation), FieldType::UINT32},
         {"requiredAuraVision", offsetof(game::SpellRec, RequiredAuraVision), FieldType::UINT32},
     };
-    const size_t spellRecFieldsCount = sizeof(spellRecFields) / sizeof(spellRecFields[0]);
 
-    const ArrayFieldDescriptor spellRecArrayFields[] = {
+    static const ArrayFieldDescriptor spellRecArrayFields[] = {
         {"totem", offsetof(game::SpellRec, Totem), FieldType::UINT32, 2},
         {"reagent", offsetof(game::SpellRec, Reagent), FieldType::INT32, 8},
         {"reagentCount", offsetof(game::SpellRec, ReagentCount), FieldType::UINT32, 8},
@@ -165,7 +160,6 @@ namespace Nampower {
         {"effectPointsPerComboPoint", offsetof(game::SpellRec, EffectPointsPerComboPoint), FieldType::FLOAT, 3},
         {"dmgMultiplier", offsetof(game::SpellRec, DmgMultiplier), FieldType::FLOAT, 3},
     };
-    const size_t spellRecArrayFieldsCount = sizeof(spellRecArrayFields) / sizeof(spellRecArrayFields[0]);
 
     void PushFieldValue(uintptr_t *luaState, const char *fieldPtr, FieldType type, size_t index) {
         switch (type) {
@@ -192,11 +186,11 @@ namespace Nampower {
                 return;
             case FieldType::STRING: {
                 auto const str = reinterpret_cast<const char *const *>(fieldPtr)[index];
-                lua_pushstring(luaState, const_cast<char *>(str ? str : ""));
+                lua_pushstring(luaState, str ? str : "");
                 return;
             }
             case FieldType::INLINE_STRING:
-                lua_pushstring(luaState, const_cast<char *>(fieldPtr));
+                lua_pushstring(luaState, fieldPtr);
                 return;
         }
         lua_pushnil(luaState);
@@ -210,23 +204,48 @@ namespace Nampower {
         }
     }
 
-    void InitializeFieldMaps() {
-        if (fieldMapsInitialized) return;
+    const FieldSet itemStatsFieldSet = MakeFieldSet(itemStatsFields, itemStatsArrayFields);
+    const FieldSet spellRecFieldSet = MakeFieldSet(spellRecFields, spellRecArrayFields);
 
-        // Build hash maps for O(1) lookups
-        for (size_t i = 0; i < itemStatsFieldsCount; ++i) {
-            itemStatsFieldMap[itemStatsFields[i].name] = i;
+    static void PushArrayField(uintptr_t *luaState, const char *obj, const ArrayFieldDescriptor &field,
+                               ArrayFieldRefs *arrayRefs) {
+        if (arrayRefs) {
+            GetTableRef(luaState, (*arrayRefs)[field.name]);
+        } else {
+            lua_newtable(luaState);
         }
-        for (size_t i = 0; i < itemStatsArrayFieldsCount; ++i) {
-            itemStatsArrayFieldMap[itemStatsArrayFields[i].name] = i;
-        }
-        for (size_t i = 0; i < spellRecFieldsCount; ++i) {
-            spellRecFieldMap[spellRecFields[i].name] = i;
-        }
-        for (size_t i = 0; i < spellRecArrayFieldsCount; ++i) {
-            spellRecArrayFieldMap[spellRecArrayFields[i].name] = i;
-        }
+        FillArrayTable(luaState, obj + field.offset, field);
+    }
 
-        fieldMapsInitialized = true;
+    void PushAllFields(uintptr_t *luaState, const void *obj, const FieldSet &set, ArrayFieldRefs *arrayRefs) {
+        auto const base = static_cast<const char *>(obj);
+        for (size_t i = 0; i < set.fieldCount; ++i) {
+            lua_pushstring(luaState, set.fields[i].name);
+            PushFieldValue(luaState, base + set.fields[i].offset, set.fields[i].type);
+            lua_settable(luaState, -3);
+        }
+        for (size_t i = 0; i < set.arrayFieldCount; ++i) {
+            lua_pushstring(luaState, set.arrayFields[i].name);
+            PushArrayField(luaState, base, set.arrayFields[i], arrayRefs);
+            lua_settable(luaState, -3);
+        }
+    }
+
+    bool PushFieldByName(uintptr_t *luaState, const void *obj, const FieldSet &set, const char *name,
+                         ArrayFieldRefs *arrayRefs) {
+        auto const base = static_cast<const char *>(obj);
+        for (size_t i = 0; i < set.fieldCount; ++i) {
+            if (std::strcmp(set.fields[i].name, name) == 0) {
+                PushFieldValue(luaState, base + set.fields[i].offset, set.fields[i].type);
+                return true;
+            }
+        }
+        for (size_t i = 0; i < set.arrayFieldCount; ++i) {
+            if (std::strcmp(set.arrayFields[i].name, name) == 0) {
+                PushArrayField(luaState, base, set.arrayFields[i], arrayRefs);
+                return true;
+            }
+        }
+        return false;
     }
 }

@@ -176,10 +176,7 @@ namespace Nampower {
         gLastServerSpellDelayMs = 0;
 
         if (spellOnGcd) {
-            auto gcdTime = GetGcdOrCooldownForSpell(spell->Id);
-            if (gcdTime > 1500) {
-                gcdTime = 1500; // items with spells on gcd will return their item gcd, make sure not to use that
-            }
+            auto const gcdTime = GetGcdForSpell(spell->Id);
 
             // the GCD itself is not buffered: a cast shorter than it needs only the part of the buffer that
             // outlasts the GCD
@@ -293,29 +290,6 @@ namespace Nampower {
         }
     }
 
-    void SaveCastParams(CastSpellParams *params,
-                        uint64_t casterGuid,
-                        uint32_t spellId,
-                        uint64_t itemGuid,
-                        uint32_t itemId,
-                        std::uint64_t guid,
-                        uint32_t gcDCategory,
-                        uint32_t castTimeMs,
-                        uint32_t castStartTimeMs,
-                        CastType castType,
-                        uint32_t numRetries) {
-        params->casterGuid = casterGuid;
-        params->spellId = spellId;
-        params->itemGuid = itemGuid;
-        params->itemId = itemId;
-        params->guid = guid;
-
-        params->gcdCategory = gcDCategory;
-        params->castTimeMs = castTimeMs;
-        params->castStartTimeMs = castStartTimeMs;
-        params->castType = castType;
-        params->numRetries = numRetries;
-    }
 
     void TriggerSpellQueuedEvent(QueueEvents queueEventCode, uint32_t spellId) {
         FireCustomEvent(
@@ -327,7 +301,6 @@ namespace Nampower {
 
     void
     TriggerSpellCastEvent(bool result, uint32_t spellId, CastType castType, std::uint64_t guid, uint32_t itemId) {
-        static char format[] = "%d%d%d%s%d";
 
         if (!guid) {
             // default to current target
@@ -337,7 +310,7 @@ namespace Nampower {
 
         FireCustomEvent(
             CustomEvent::SPELL_CAST_EVENT, // SPELL_CAST_EVENT event we are adding
-            format,
+            "%d%d%d%s%d",
             result,
             spellId,
             castType,
@@ -454,11 +427,10 @@ namespace Nampower {
                 if (playerUnit && game::UnitIsBuffCapped(playerUnit) && game::UnitGetMountDisplayId(playerUnit) == 0) {
                     DEBUG_LOG("Blocking mount spell " << spellName << " due to buff cap");
 
-                    static char message[] = "Preventing mounting due to buff cap (breaks dismount)";
                     ((int (__cdecl *)(int, char *, char *)) Offsets::SignalEventParam)(
                         game::UI_ERROR_MESSAGE,
                         (char *) Offsets::StringParamFormat,
-                        message);
+                        "Preventing mounting due to buff cap (breaks dismount)");
 
                     return false;
                 }
@@ -468,9 +440,9 @@ namespace Nampower {
         auto const currentTargetGuid = game::GetCurrentTargetGuid();
         auto const guidForHistory = (guid != 0) ? guid : currentTargetGuid;
 
+        auto const casterGuid = game::UnitGetGuid(casterUnit);
         if (spellIsChanneling) {
-            auto casterGuid = game::UnitGetGuid(casterUnit);
-            if (casterGuid == game::ClntObjMgrGetActivePlayerGuid()) {
+            if (casterGuid == playerGuid) {
                 // check that locked target guid matches our unit target guid
                 auto unitTargetGuid = game::UnitGetTargetGuid(casterUnit);
                 if (unitTargetGuid != currentTargetGuid) {
@@ -498,7 +470,6 @@ namespace Nampower {
         gLastCastData.attemptTimeMs = currentTime;
         gLastCastData.attemptSpellId = spellId;
 
-        auto const casterGuid = game::UnitGetGuid(casterUnit);
         uint64_t itemGuid = 0;
         uint32_t itemId = 0;
         if (item) {
@@ -521,22 +492,35 @@ namespace Nampower {
             TriggerSpellQueuedEvent(NON_GCD_QUEUE_POPPED, gCooldownNonGcdCastParams.spellId);
         }
 
+        // this cast as the queues keep it, at target; castId and castResult are unset
+        auto const makeCastParams = [&](CastType castType, uint64_t target, uint32_t castStartTimeMs,
+                                        uint32_t numRetries) {
+            CastSpellParams params{};
+            params.casterGuid = casterGuid;
+            params.spellId = spellId;
+            params.itemGuid = itemGuid;
+            params.itemId = itemId;
+            params.guid = target;
+            params.gcdCategory = spell->StartRecoveryCategory;
+            params.castTimeMs = castTime;
+            params.castStartTimeMs = castStartTimeMs;
+            params.castType = castType;
+            params.numRetries = numRetries;
+            return params;
+        };
+
+        // adds this cast to the history, waiting for the client to cast it
+        auto const recordCast = [&](CastType castType) {
+            auto params = makeCastParams(castType, guidForHistory, currentTime, gCastData.numRetries);
+            params.castId = gNextCastId++;
+            params.castResult = CastResult::WAITING_FOR_CAST;
+            gCastHistory.pushFront(params);
+        };
+
         // on swing spells are independent of cast bar / gcd, handle them separately
         if (spellIsOnSwing) {
-            SaveCastParams(&gLastOnSwingCastParams, casterGuid, spellId, itemGuid, itemId, guid, spell->StartRecoveryCategory,
-                           castTime,
-                           currentTime, ON_SWING, 0);
-
-            gCastHistory.pushFront({
-                gNextCastId, casterGuid, spellId, itemGuid, itemId, guidForHistory,
-                spell->StartRecoveryCategory,
-                castTime,
-                currentTime,
-                ON_SWING,
-                gCastData.numRetries,
-                CastResult::WAITING_FOR_CAST
-            });
-            gNextCastId++;
+            gLastOnSwingCastParams = makeCastParams(ON_SWING, guid, currentTime, 0);
+            recordCast(ON_SWING);
 
             // try to cast the spell
             auto const castSpell = Spell_C_CastSpellOriginal;
@@ -567,8 +551,8 @@ namespace Nampower {
         auto const castSpell = Spell_C_CastSpellOriginal;
 
         auto effectiveCastEndMs = EffectiveCastEndMs();
-        auto remainingEffectiveCastTime = (effectiveCastEndMs > currentTime) ? effectiveCastEndMs - currentTime : 0;
-        auto remainingGcd = (gCastData.gcdEndMs > currentTime) ? gCastData.gcdEndMs - currentTime : 0;
+        auto remainingEffectiveCastTime = RemainingMs(effectiveCastEndMs, currentTime);
+        auto remainingGcd = RemainingMs(gCastData.gcdEndMs, currentTime);
 
         auto remainingCD = (remainingEffectiveCastTime > remainingGcd) ? remainingEffectiveCastTime : remainingGcd;
 
@@ -587,10 +571,7 @@ namespace Nampower {
                 castType = CHANNEL;
             }
 
-            SaveCastParams(&gLastNormalCastParams, casterGuid, spellId, itemGuid, itemId, guid,
-                           spell->StartRecoveryCategory,
-                           castTime,
-                           currentTime, castType, 0);
+            gLastNormalCastParams = makeCastParams(castType, guid, currentTime, 0);
         }
 
         // Queues the spell for when the cast and GCD end. A targeting spell shows its targeting circle now.
@@ -621,14 +602,7 @@ namespace Nampower {
             }
             DEBUG_LOG("Queuing " << desc << " non GCD for after cast/gcd: " << remainingEffectiveCastTime << "ms "
                 << spellName << " gcd category " << spell->StartRecoveryCategory);
-            gNonGcdCastQueue.push({
-                                      0, casterGuid, spellId, itemGuid, itemId, guid,
-                                      spell->StartRecoveryCategory,
-                                      castTime,
-                                      0,
-                                      ::NON_GCD,
-                                      false
-                                  }, gUserSettings.replaceMatchingNonGcdCategory);
+            gNonGcdCastQueue.push(makeCastParams(NON_GCD, guid, 0, 0), gUserSettings.replaceMatchingNonGcdCategory);
             TriggerSpellQueuedEvent(NON_GCD_QUEUED, spellId);
             gCastData.nonGcdSpellQueued = true;
             return false;
@@ -736,16 +710,7 @@ namespace Nampower {
             castType = CastType::NON_GCD;
         }
 
-        gCastHistory.pushFront({
-            gNextCastId, casterGuid, spellId, itemGuid, itemId, guidForHistory,
-            spell->StartRecoveryCategory,
-            castTime,
-            currentTime,
-            castType,
-            gCastData.numRetries,
-            CastResult::WAITING_FOR_CAST
-        });
-        gNextCastId++;
+        recordCast(castType);
 
         auto ret = castSpell(casterUnit, spellId, item, guid);
 

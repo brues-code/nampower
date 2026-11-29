@@ -133,7 +133,7 @@ namespace Nampower {
     using lua_tostringT = char *(__fastcall *)(uintptr_t *, int);
     using lua_tonumberT = double (__fastcall *)(uintptr_t *, int);
     using lua_pushnumberT = void (__fastcall *)(uintptr_t *, double);
-    using lua_pushstringT = void (__fastcall *)(uintptr_t *, char *);
+    using lua_pushstringT = void (__fastcall *)(uintptr_t *, const char *);
     using lua_pushlstringT = void (__fastcall *)(uintptr_t *, const char *, uint32_t);
     using lua_strlenT = uint32_t (__fastcall *)(uintptr_t *, int);
     using lua_pushbooleanT = void (__fastcall *)(uintptr_t *, bool);

@@ -40,26 +40,25 @@ namespace Nampower {
         size_t count;
     };
 
-    // ItemStats_C field descriptors
-    extern const FieldDescriptor itemStatsFields[];
-    extern const size_t itemStatsFieldsCount;
-    extern const ArrayFieldDescriptor itemStatsArrayFields[];
-    extern const size_t itemStatsArrayFieldsCount;
+    // An object type's fields as Lua names them: the plain ones and the arrays
+    struct FieldSet {
+        const FieldDescriptor *fields;
+        size_t fieldCount;
+        const ArrayFieldDescriptor *arrayFields;
+        size_t arrayFieldCount;
+    };
 
-    // SpellRec field descriptors
-    extern const FieldDescriptor spellRecFields[];
-    extern const size_t spellRecFieldsCount;
-    extern const ArrayFieldDescriptor spellRecArrayFields[];
-    extern const size_t spellRecArrayFieldsCount;
+    template<size_t FieldCount, size_t ArrayFieldCount>
+    constexpr FieldSet MakeFieldSet(const FieldDescriptor (&fields)[FieldCount],
+                                    const ArrayFieldDescriptor (&arrayFields)[ArrayFieldCount]) {
+        return {fields, FieldCount, arrayFields, ArrayFieldCount};
+    }
 
-    // Hash tables for O(1) field lookups
-    extern std::unordered_map<std::string, size_t> itemStatsFieldMap;
-    extern std::unordered_map<std::string, size_t> itemStatsArrayFieldMap;
-    extern std::unordered_map<std::string, size_t> spellRecFieldMap;
-    extern std::unordered_map<std::string, size_t> spellRecArrayFieldMap;
+    // the reusable tables of array fields, by field name
+    using ArrayFieldRefs = std::unordered_map<std::string, int>;
 
-    // Initialize field maps (call once before using field lookups)
-    void InitializeFieldMaps();
+    extern const FieldSet itemStatsFieldSet;
+    extern const FieldSet spellRecFieldSet;
 
     // Pushes element index of the field at fieldPtr to Lua
     void PushFieldValue(uintptr_t *luaState, const char *fieldPtr, FieldType type, size_t index = 0);
@@ -67,30 +66,12 @@ namespace Nampower {
     // Sets keys 1 to field.count of the table on top of the stack to the array's elements
     void FillArrayTable(uintptr_t *luaState, const char *fieldPtr, const ArrayFieldDescriptor &field);
 
-    // Sets each field of the table on top of the stack to the object's value
-    template<typename T>
-    void PushFieldsToLua(uintptr_t *luaState, const T *obj, const FieldDescriptor *fields, size_t fieldCount) {
-        for (size_t i = 0; i < fieldCount; ++i) {
-            lua_pushstring(luaState, const_cast<char *>(fields[i].name));
-            PushFieldValue(luaState, reinterpret_cast<const char *>(obj) + fields[i].offset, fields[i].type);
-            lua_settable(luaState, -3);
-        }
-    }
+    // Sets each field of the table on top of the stack to obj's value, and each array field to a table of its
+    // elements: a new table, or with arrayRefs the field's reusable one
+    void PushAllFields(uintptr_t *luaState, const void *obj, const FieldSet &set, ArrayFieldRefs *arrayRefs);
 
-    // Sets each array field of the table on top of the stack to a table of the object's elements: a new table,
-    // or with refMap the field's reusable one
-    template<typename T>
-    void PushArrayFieldsToLua(uintptr_t *luaState, const T *obj, const ArrayFieldDescriptor *fields, size_t fieldCount,
-                              std::unordered_map<std::string, int> *refMap = nullptr) {
-        for (size_t i = 0; i < fieldCount; ++i) {
-            lua_pushstring(luaState, const_cast<char *>(fields[i].name));
-            if (refMap) {
-                GetTableRef(luaState, (*refMap)[fields[i].name]);
-            } else {
-                lua_newtable(luaState);
-            }
-            FillArrayTable(luaState, reinterpret_cast<const char *>(obj) + fields[i].offset, fields[i]);
-            lua_settable(luaState, -3);
-        }
-    }
+    // Pushes obj's field called name: its value, or for an array field a table as PushAllFields sets. False,
+    // pushing nothing, when set has no field of that name.
+    bool PushFieldByName(uintptr_t *luaState, const void *obj, const FieldSet &set, const char *name,
+                         ArrayFieldRefs *arrayRefs);
 }

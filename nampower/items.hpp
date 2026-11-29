@@ -185,8 +185,8 @@ namespace Nampower {
 
     void ClearItemCaches();
     game::ItemStats_C* GetItemStats(uint32_t itemId);
-    uint32_t GetItemIdFromCache(const char *itemName);
-    void CacheItemNameToId(const char *itemName, uint32_t itemId);
+    // Turns a search by name into a search by id once a search has matched the name to an item
+    void ResolveCachedItemName(uint32_t &searchItemId, const char *&searchItemName);
     bool DoesItemMatch(uint32_t itemId, uint32_t searchItemId, const char *searchItemName);
     PlayerItemSearchResult FindPlayerItem(uint32_t searchItemId, const char *searchItemName);
     PlayerItemSearchResult FindPlayerDisenchantItem(uint32_t qualityBitmask, bool includeSoulbound = false);

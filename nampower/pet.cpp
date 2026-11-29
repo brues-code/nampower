@@ -274,8 +274,9 @@ namespace Nampower {
         auto const orig = CGPetInfo_GetPetSpellActionOriginal;
         orig(action);
 
-        if (!action) return;
+        // the client asks for actions all the time; only one asked for during an autocast toggle has a preference
         uint32_t spellSlot = gPendingToggleAutocastSlot;
+        if (!action || spellSlot == 0) return;
 
         uint32_t actionData = action[0];
 
