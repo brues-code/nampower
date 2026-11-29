@@ -662,7 +662,8 @@ namespace Nampower {
         // open new log file
         debugLogFile.open("Logs\\nampower_debug.log");
 
-        DEBUG_LOG("Loading nampower v" << MAJOR_VERSION << "." << MINOR_VERSION << "." << PATCH_VERSION);
+        DEBUG_LOG("Loading nampower v" << MAJOR_VERSION << "." << MINOR_VERSION << "." << PATCH_VERSION
+            << (DEVELOPMENT_BUILD ? " (development build)" : ""));
     }
 
     // Creates a hook on the function at offset and queues it for MH_ApplyQueued. FuncT is deduced from

@@ -68,6 +68,27 @@ set(SOURCE_FILES
 )
 
 add_library(${DLL_NAME} SHARED ${SOURCE_FILES})
+
+# The version comes from the release tag CI builds (-DNAMPOWER_TAG=vX.Y.Z). Any other build reports 9999.99.99,
+# newer than every release, so addons that check GetNampowerVersion() for a feature accept it.
+set(NAMPOWER_TAG "" CACHE STRING "Release tag to build as (vX.Y.Z); empty for a development build")
+if (NAMPOWER_TAG MATCHES "^v([0-9]+)\\.([0-9]+)\\.([0-9]+)$")
+    set(NAMPOWER_VERSION ${CMAKE_MATCH_1} ${CMAKE_MATCH_2} ${CMAKE_MATCH_3} 0)
+elseif (NAMPOWER_TAG STREQUAL "")
+    set(NAMPOWER_VERSION 9999 99 99 1)
+else ()
+    message(FATAL_ERROR "NAMPOWER_TAG '${NAMPOWER_TAG}' is not vMAJOR.MINOR.PATCH")
+endif ()
+list(GET NAMPOWER_VERSION 0 NAMPOWER_VERSION_MAJOR)
+list(GET NAMPOWER_VERSION 1 NAMPOWER_VERSION_MINOR)
+list(GET NAMPOWER_VERSION 2 NAMPOWER_VERSION_PATCH)
+list(GET NAMPOWER_VERSION 3 NAMPOWER_DEVELOPMENT_BUILD)
+message(STATUS "nampower version ${NAMPOWER_VERSION_MAJOR}.${NAMPOWER_VERSION_MINOR}.${NAMPOWER_VERSION_PATCH}")
+target_compile_definitions(${DLL_NAME} PRIVATE
+        NAMPOWER_VERSION_MAJOR=${NAMPOWER_VERSION_MAJOR}
+        NAMPOWER_VERSION_MINOR=${NAMPOWER_VERSION_MINOR}
+        NAMPOWER_VERSION_PATCH=${NAMPOWER_VERSION_PATCH}
+        NAMPOWER_DEVELOPMENT_BUILD=${NAMPOWER_DEVELOPMENT_BUILD})
 target_link_libraries(${DLL_NAME} shlwapi.lib minhook)
 
 # Compile every source file as its own parallel job (MSBuild's MultiToolTask); without it MSBuild

@@ -26,9 +26,11 @@ namespace Nampower {
     constexpr uint32_t DISENCHANT_QUALITY_BLUE = 0x02;    // Rare
     constexpr uint32_t DISENCHANT_QUALITY_PURPLE = 0x04;  // Epic
 
-    constexpr uint32_t MAJOR_VERSION = 4;
-    constexpr uint32_t MINOR_VERSION = 6;
-    constexpr uint32_t PATCH_VERSION = 1;
+    // set by the build from NAMPOWER_TAG (nampower/CMakeLists.txt)
+    constexpr uint32_t MAJOR_VERSION = NAMPOWER_VERSION_MAJOR;
+    constexpr uint32_t MINOR_VERSION = NAMPOWER_VERSION_MINOR;
+    constexpr uint32_t PATCH_VERSION = NAMPOWER_VERSION_PATCH;
+    constexpr bool DEVELOPMENT_BUILD = NAMPOWER_DEVELOPMENT_BUILD;
 
     constexpr int32_t LUA_REGISTRYINDEX = -10000;
     constexpr int32_t LUA_GLOBALSINDEX = -10001;

@@ -15,8 +15,9 @@ jobs:
       with:
         submodules: true
 
+    # a v* tag builds as that version; anything else is a development build (9999.99.99)
     - name: Configure CMake
-      run: cmake --preset release
+      run: cmake --preset release "-DNAMPOWER_TAG=${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}"
 
     - name: Build
       run: |
