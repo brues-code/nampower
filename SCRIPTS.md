@@ -901,6 +901,8 @@ Returns the GUID of the unit identified by the given unit token.
 
 Supports Nampower's extended unit-token formats (see [Unit Token Extensions](README.md#unit-token-extensions-getunitguid--all-unittokentarget-string-params)).
 
+`"player"` resolves as soon as addons load, before the player object exists on the first login.
+
 **Parameters:**
 - `unitToken` (string): A unit token or extended unit token string.
 

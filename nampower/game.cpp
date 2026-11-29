@@ -183,6 +183,15 @@ namespace game {
         return getActivePlayer();
     }
 
+    std::uint64_t GetPlayerGuid() {
+        auto const guid = ClntObjMgrGetActivePlayerGuid();
+        if (guid != 0) {
+            return guid;
+        }
+
+        return *reinterpret_cast<std::uint64_t *>(Offsets::SelectedCharacterGuid);
+    }
+
     UnitFields *GetActivePlayerUnitFields() {
         auto const playerGuid = ClntObjMgrGetActivePlayerGuid();
         auto *playerUnit = GetObjectPtr(playerGuid);

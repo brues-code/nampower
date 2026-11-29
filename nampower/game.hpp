@@ -2049,6 +2049,10 @@ namespace game {
 
     std::uint64_t ClntObjMgrGetActivePlayerGuid();
 
+    // The local player's GUID also before the player object loads (addon load on the first login), from the
+    // character being entered; the player object itself may still be missing.
+    std::uint64_t GetPlayerGuid();
+
     UnitFields *GetActivePlayerUnitFields();
 
     std::uint64_t GetCurrentTargetGuid();

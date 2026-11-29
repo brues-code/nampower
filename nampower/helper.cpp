@@ -427,6 +427,12 @@ namespace Nampower {
             return 0;
         }
 
+        // The client resolves "player" only while the player object is in the object manager, which it is not
+        // yet when addons load on the first login, nor briefly during some zone changes
+        if (_stricmp(unitToken, "player") == 0) {
+            return game::GetPlayerGuid();
+        }
+
         // Resolve through the shared unit-token parser first so suffix forms
         // (owner/target/pet, mark1-mark8, nested forms) work consistently.
         auto const getGUIDFromName = reinterpret_cast<GetGUIDFromNameT>(Offsets::GetGUIDFromName);

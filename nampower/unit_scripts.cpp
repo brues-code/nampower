@@ -372,14 +372,7 @@ namespace Nampower {
             return 0;
         }
 
-        const char *unitToken = lua_tostring(luaState, 1);
-        if (!unitToken || unitToken[0] == '\0') {
-            lua_pushnil(luaState);
-            return 1;
-        }
-
-        auto const getGUIDFromName = reinterpret_cast<GetGUIDFromNameT>(Offsets::GetGUIDFromName);
-        const uint64_t guid = getGUIDFromName(unitToken);
+        const uint64_t guid = GetUnitGuidFromString(lua_tostring(luaState, 1));
         if (guid == 0) {
             lua_pushnil(luaState);
         } else {

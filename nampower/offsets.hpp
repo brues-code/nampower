@@ -37,6 +37,9 @@ enum class Offsets : std::uint32_t {
     ClntObjMgrObjectPtr = 0x00468460,
     GetObjectPtr = 0x464870,
     GetActivePlayer = 0x468550,
+    // +0 of the character record SetSelectedCharacterRecord (0x5ABD90) copies at Enter World, before the
+    // interface loads: the GUID the client logs in with
+    SelectedCharacterGuid = 0x00C27D80,
     CGlueMgr_DefaultServerLogin = 0x0046AFB0,
     GetUnitFromName = 0x00515940,
     GetNamesFromGUID = 0x00000000, // TODO: set correct offset
