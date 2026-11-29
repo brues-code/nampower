@@ -186,10 +186,12 @@ namespace Nampower {
     using TargetUnitT = void (__fastcall *)(uint64_t *guid);
 
     using CVarLookupT = game::CVar *(__fastcall *)(const char *);
-    using SetCVarT = int (__fastcall *)(uintptr_t *luaPtr);
-    using CVarRegisterT = int *(__fastcall *)(char *name, char *help, int unk1, const char *defaultValuePtr,
-                                              void *callbackPtr,
-                                              int category, char unk2, int unk3);
+    // CVar::Register (0x63DB90). The callback runs as fastcall(cvar, oldValue, newValue, callbackArg) and returns
+    // nonzero to accept the value.
+    using CVarCallbackT = int (__fastcall *)(void *cvar, const char *oldValue, const char *newValue, void *callbackArg);
+    using CVarRegisterT = void *(__fastcall *)(const char *name, const char *help, uint32_t flags,
+                                               const char *defaultValue, CVarCallbackT callback, int category,
+                                               uint8_t scriptHidden, void *callbackArg);
 
     using InvalidFunctionPtrCheckT = void (__fastcall *)(uint32_t param_1);
 
@@ -235,6 +237,5 @@ namespace Nampower {
 
     const char *GetStringCvar(const char *cvar);
 
-    void loadUserVar(const char *cvar);
 
 }

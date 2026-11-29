@@ -53,6 +53,7 @@
 #include "tooltip.hpp"
 #include "quest.hpp"
 #include "custom_events.hpp"
+#include "settings.hpp"
 
 #include <cstdint>
 #include <memory>
@@ -68,7 +69,6 @@
 #include <sys/stat.h>
 
 namespace Nampower {
-    SetCVarT Script_SetCVarOriginal = nullptr;
     OnSpriteRightClickT OnSpriteRightClickOriginal = nullptr;
     ISceneEndT ISceneEndOriginal = nullptr;
     InvalidFunctionPtrCheckT InvalidFunctionPtrCheckOriginal = nullptr;
@@ -583,172 +583,6 @@ namespace Nampower {
         // remove original call to allow registering lua functions at any address range
     }
 
-    void updateFromCvar(const char *cvar, const char *value) {
-        if (strcmp(cvar, "NP_QueueCastTimeSpells") == 0) {
-            gUserSettings.queueCastTimeSpells = atoi(value) != 0;
-            DEBUG_LOG("Set NP_QueueCastTimeSpells to " << gUserSettings.queueCastTimeSpells);
-        } else if (strcmp(cvar, "NP_QueueInstantSpells") == 0) {
-            gUserSettings.queueInstantSpells = atoi(value) != 0;
-            DEBUG_LOG("Set NP_QueueInstantSpells to " << gUserSettings.queueInstantSpells);
-        } else if (strcmp(cvar, "NP_QueueOnSwingSpells") == 0) {
-            gUserSettings.queueOnSwingSpells = atoi(value) != 0;
-            DEBUG_LOG("Set NP_QueueOnSwingSpells to " << gUserSettings.queueOnSwingSpells);
-        } else if (strcmp(cvar, "NP_QueueChannelingSpells") == 0) {
-            gUserSettings.queueChannelingSpells = atoi(value) != 0;
-            DEBUG_LOG("Set NP_QueueChannelingSpells to " << gUserSettings.queueChannelingSpells);
-        } else if (strcmp(cvar, "NP_QueueTargetingSpells") == 0) {
-            gUserSettings.queueTargetingSpells = atoi(value) != 0;
-            DEBUG_LOG("Set NP_QueueTargetingSpells to " << gUserSettings.queueTargetingSpells);
-        } else if (strcmp(cvar, "NP_QueueSpellsOnCooldown") == 0) {
-            gUserSettings.queueSpellsOnCooldown = atoi(value) != 0;
-            DEBUG_LOG("Set NP_QueueSpellsOnCooldown to " << gUserSettings.queueSpellsOnCooldown);
-        } else if (strcmp(cvar, "NP_InterruptChannelsOutsideQueueWindow") == 0) {
-            gUserSettings.interruptChannelsOutsideQueueWindow = atoi(value) != 0;
-            DEBUG_LOG("Set NP_InterruptChannelsOutsideQueueWindow to "
-                << gUserSettings.interruptChannelsOutsideQueueWindow);
-        } else if ((strcmp(cvar, "NP_RetryServerRejectedSpells") == 0)) {
-            gUserSettings.retryServerRejectedSpells = atoi(value) != 0;
-            DEBUG_LOG("Set NP_RetryServerRejectedSpells to " << gUserSettings.retryServerRejectedSpells);
-        } else if (strcmp(cvar, "NP_QuickcastTargetingSpells") == 0) {
-            gUserSettings.quickcastTargetingSpells = atoi(value) != 0;
-            DEBUG_LOG("Set NP_QuickcastTargetingSpells to " << gUserSettings.quickcastTargetingSpells);
-        } else if (strcmp(cvar, "NP_ReplaceMatchingNonGcdCategory") == 0) {
-            gUserSettings.replaceMatchingNonGcdCategory = atoi(value) != 0;
-            DEBUG_LOG("Set NP_ReplaceMatchingNonGcdCategory to " << gUserSettings.replaceMatchingNonGcdCategory);
-        } else if (strcmp(cvar, "NP_OptimizeBufferUsingPacketTimings") == 0) {
-            gUserSettings.optimizeBufferUsingPacketTimings = atoi(value) != 0;
-            DEBUG_LOG("Set NP_OptimizeBufferUsingPacketTimings to " << gUserSettings.optimizeBufferUsingPacketTimings);
-        } else if (strcmp(cvar, "NP_PreventRightClickTargetChange") == 0) {
-            gUserSettings.preventRightClickTargetChange = atoi(value) != 0;
-            DEBUG_LOG("Set NP_PreventRightClickTargetChange to " << gUserSettings.preventRightClickTargetChange);
-        } else if (strcmp(cvar, "NP_PreventRightClickPvPAttack") == 0) {
-            gUserSettings.preventRightClickPvPAttack = atoi(value) != 0;
-            DEBUG_LOG("Set NP_PreventRightClickPvPAttack to " << gUserSettings.preventRightClickPvPAttack);
-        } else if (strcmp(cvar, "NP_DoubleCastToEndChannelEarly") == 0) {
-            gUserSettings.doubleCastToEndChannelEarly = atoi(value) != 0;
-            DEBUG_LOG("Set NP_DoubleCastToEndChannelEarly to " << gUserSettings.doubleCastToEndChannelEarly);
-        } else if (strcmp(cvar, "NP_QuickcastOnDoubleCast") == 0) {
-            gUserSettings.quickcastOnDoubleCast = atoi(value) != 0;
-            DEBUG_LOG("Set NP_QuickcastOnDoubleCast to " << gUserSettings.quickcastOnDoubleCast);
-        } else if (strcmp(cvar, "NP_SpamProtectionEnabled") == 0) {
-            gUserSettings.spamProtectionEnabled = atoi(value) != 0;
-            DEBUG_LOG("Set NP_SpamProtectionEnabled to " << gUserSettings.spamProtectionEnabled);
-        } else if (strcmp(cvar, "NP_PreserveGreaterDemonAutocast") == 0) {
-            gUserSettings.preserveGreaterDemonAutocast = atoi(value) != 0;
-            DEBUG_LOG("Set NP_PreserveGreaterDemonAutocast to " << gUserSettings.preserveGreaterDemonAutocast);
-        } else if (strcmp(cvar, "NP_EnableUnitEventsPet") == 0) {
-            gUserSettings.enableUnitEventsPet = atoi(value) != 0;
-            DEBUG_LOG("Set NP_EnableUnitEventsPet to " << gUserSettings.enableUnitEventsPet);
-        } else if (strcmp(cvar, "NP_EnableUnitEventsParty") == 0) {
-            gUserSettings.enableUnitEventsParty = atoi(value) != 0;
-            DEBUG_LOG("Set NP_EnableUnitEventsParty to " << gUserSettings.enableUnitEventsParty);
-        } else if (strcmp(cvar, "NP_EnableUnitEventsRaid") == 0) {
-            gUserSettings.enableUnitEventsRaid = atoi(value) != 0;
-            DEBUG_LOG("Set NP_EnableUnitEventsRaid to " << gUserSettings.enableUnitEventsRaid);
-        } else if (strcmp(cvar, "NP_EnableUnitEventsMouseover") == 0) {
-            gUserSettings.enableUnitEventsMouseover = atoi(value) != 0;
-            DEBUG_LOG("Set NP_EnableUnitEventsMouseover to " << gUserSettings.enableUnitEventsMouseover);
-        } else if (strcmp(cvar, "NP_EnableUnitEventsGuid") == 0) {
-            gUserSettings.enableUnitEventsGuid = atoi(value) != 0;
-            DEBUG_LOG("Set NP_EnableUnitEventsGuid to " << gUserSettings.enableUnitEventsGuid);
-        } else if (strcmp(cvar, "NP_EnableUnitEventsGuidFiltering") == 0) {
-            gUserSettings.enableUnitEventsGuidFiltering = atoi(value) != 0;
-            DEBUG_LOG("Set NP_EnableUnitEventsGuidFiltering to " << gUserSettings.enableUnitEventsGuidFiltering);
-        } else if (strcmp(cvar, "NP_EnableAuraCastEvents") == 0) {
-            gUserSettings.enableAuraCastEvents = atoi(value) != 0;
-            DEBUG_LOG("Set NP_EnableAuraCastEvents to " << gUserSettings.enableAuraCastEvents);
-        } else if (strcmp(cvar, "NP_EnableAutoAttackEvents") == 0) {
-            gUserSettings.enableAutoAttackEvents = atoi(value) != 0;
-            DEBUG_LOG("Set NP_EnableAutoAttackEvents to " << gUserSettings.enableAutoAttackEvents);
-        } else if (strcmp(cvar, "NP_EnableSpellStartEvents") == 0) {
-            gUserSettings.enableSpellStartEvents = atoi(value) != 0;
-            DEBUG_LOG("Set NP_EnableSpellStartEvents to " << gUserSettings.enableSpellStartEvents);
-        } else if (strcmp(cvar, "NP_EnableSpellGoEvents") == 0) {
-            gUserSettings.enableSpellGoEvents = atoi(value) != 0;
-            DEBUG_LOG("Set NP_EnableSpellGoEvents to " << gUserSettings.enableSpellGoEvents);
-        } else if (strcmp(cvar, "NP_EnableSpellHealEvents") == 0) {
-            gUserSettings.enableSpellHealEvents = atoi(value) != 0;
-            DEBUG_LOG("Set NP_EnableSpellHealEvents to " << gUserSettings.enableSpellHealEvents);
-        } else if (strcmp(cvar, "NP_EnableSpellEnergizeEvents") == 0) {
-            gUserSettings.enableSpellEnergizeEvents = atoi(value) != 0;
-            DEBUG_LOG("Set NP_EnableSpellEnergizeEvents to " << gUserSettings.enableSpellEnergizeEvents);
-        } else if (strcmp(cvar, "NP_PreventMountingWhenBuffCapped") == 0) {
-            gUserSettings.preventMountingWhenBuffCapped = atoi(value) != 0;
-            DEBUG_LOG("Set NP_PreventMountingWhenBuffCapped to " << gUserSettings.preventMountingWhenBuffCapped);
-        } else if (strcmp(cvar, "NP_EnableEnhancedTooltips") == 0) {
-            gUserSettings.enableEnhancedTooltips = atoi(value) != 0;
-            DEBUG_LOG("Set NP_EnableEnhancedTooltips to " << gUserSettings.enableEnhancedTooltips);
-        } else if (strcmp(cvar, "NP_EnableLocalSetRaidTarget") == 0) {
-            gUserSettings.enableLocalSetRaidTarget = atoi(value) != 0;
-            DEBUG_LOG("Set NP_EnableLocalSetRaidTarget to " << gUserSettings.enableLocalSetRaidTarget);
-        } else if (strcmp(cvar, "NP_MinBufferTimeMs") == 0) {
-            gUserSettings.minBufferTimeMs = atoi(value);
-            DEBUG_LOG("Set NP_MinBufferTimeMs and current buffer to " << gUserSettings.minBufferTimeMs);
-            gBufferTimeMs = gUserSettings.minBufferTimeMs;
-        } else if (strcmp(cvar, "NP_NonGcdBufferTimeMs") == 0) {
-            gUserSettings.nonGcdBufferTimeMs = atoi(value);
-            DEBUG_LOG("Set NP_NonGcdBufferTimeMs to " << gUserSettings.nonGcdBufferTimeMs);
-        } else if (strcmp(cvar, "NP_MaxBufferIncreaseMs") == 0) {
-            gUserSettings.maxBufferIncreaseMs = atoi(value);
-            DEBUG_LOG("Set NP_MaxBufferIncreaseMs to " << gUserSettings.maxBufferIncreaseMs);
-        } else if (strcmp(cvar, "NP_SpellQueueWindowMs") == 0) {
-            gUserSettings.spellQueueWindowMs = atoi(value);
-            DEBUG_LOG("Set NP_SpellQueueWindowMs to " << gUserSettings.spellQueueWindowMs);
-        } else if (strcmp(cvar, "NP_OnSwingBufferCooldownMs") == 0) {
-            gUserSettings.onSwingBufferCooldownMs = atoi(value);
-            DEBUG_LOG("Set NP_OnSwingBufferCooldownMs to " << gUserSettings.onSwingBufferCooldownMs);
-        } else if (strcmp(cvar, "NP_ChannelQueueWindowMs") == 0) {
-            gUserSettings.channelQueueWindowMs = atoi(value);
-            DEBUG_LOG("Set NP_ChannelQueueWindowMs to " << gUserSettings.channelQueueWindowMs);
-        } else if (strcmp(cvar, "NP_TargetingQueueWindowMs") == 0) {
-            gUserSettings.targetingQueueWindowMs = atoi(value);
-            DEBUG_LOG("Set NP_TargetingQueueWindowMs to " << gUserSettings.targetingQueueWindowMs);
-        } else if (strcmp(cvar, "NP_CooldownQueueWindowMs") == 0) {
-            gUserSettings.cooldownQueueWindowMs = atoi(value);
-            DEBUG_LOG("Set NP_CooldownQueueWindowMs to " << gUserSettings.cooldownQueueWindowMs);
-        } else if (strcmp(cvar, "NP_ChannelLatencyReductionPercentage") == 0) {
-            gUserSettings.channelLatencyReductionPercentage = atoi(value);
-            DEBUG_LOG(
-                "Set NP_ChannelLatencyReductionPercentage to " << gUserSettings.channelLatencyReductionPercentage);
-        } else if (strcmp(cvar, "NP_NameplateDistance") == 0) {
-            auto distance = std::stof(value);
-            SetNameplateDistance(distance);
-            DEBUG_LOG(
-                "Set NP_NameplateDistance to " << distance);
-        } else if (strcmp(cvar, "NP_ChatBubbleDistance") == 0) {
-            gUserSettings.chatBubbleDistance = static_cast<uint32_t>(atoi(value));
-            SetChatBubbleDistance(static_cast<float>(gUserSettings.chatBubbleDistance));
-            DEBUG_LOG("Set NP_ChatBubbleDistance to " << gUserSettings.chatBubbleDistance);
-        }
-    }
-
-    int __fastcall Script_SetCVarHook(uintptr_t *luaState) {
-        auto const cvarSetOrig = Script_SetCVarOriginal;
-
-        auto const lua_isstring = reinterpret_cast<lua_isstringT>(Offsets::lua_isstring);
-        if (lua_isstring(luaState, 1)) {
-            auto const lua_tostring = reinterpret_cast<lua_tostringT>(Offsets::lua_tostring);
-            auto const cVarName = lua_tostring(luaState, 1);
-            auto const cVarValue = lua_tostring(luaState, 2);
-            // if cvar starts with "NP_", then we need to handle it
-            if (strncmp(cVarName, "NP_", 3) == 0) {
-                updateFromCvar(cVarName, cVarValue);
-            }
-        } // original function handles errors
-
-        return cvarSetOrig(luaState);
-    }
-
-    int *GetIntCVar(const char *cvar) {
-        auto const cvarLookup = reinterpret_cast<CVarLookupT>(Offsets::CVarLookup);
-        auto *cvarPtr = cvarLookup(cvar);
-
-        if (cvarPtr) {
-            return &cvarPtr->m_intValue;
-        }
-        return nullptr;
-    }
-
     const char *GetStringCvar(const char *cvar) {
         auto const cvarLookup = reinterpret_cast<CVarLookupT>(Offsets::CVarLookup);
         auto *cvarPtr = cvarLookup(cvar);
@@ -757,15 +591,6 @@ namespace Nampower {
         }
 
         return cvarPtr->m_stringValue;
-    }
-
-    void loadUserVar(const char *cvar) {
-        int *value = GetIntCVar(cvar);
-        if (value) {
-            updateFromCvar(cvar, std::to_string(*value).c_str());
-        } else {
-            DEBUG_LOG("Using default value for " << cvar);
-        }
     }
 
     bool isFileInUse(const char *filename) {
@@ -809,7 +634,8 @@ namespace Nampower {
         return rename(oldname, newname) == 0;
     }
 
-    void loadConfig() {
+    // Starts the clock GetTime counts from and opens the debug log, rotating the previous logs
+    void initLogging() {
         gStartTime = static_cast<uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::high_resolution_clock::now().time_since_epoch()).count());
 
@@ -837,533 +663,6 @@ namespace Nampower {
         debugLogFile.open("Logs\\nampower_debug.log");
 
         DEBUG_LOG("Loading nampower v" << MAJOR_VERSION << "." << MINOR_VERSION << "." << PATCH_VERSION);
-
-        char defaultTrue[] = "1";
-        char defaultFalse[] = "0";
-
-        DEBUG_LOG("Registering/Loading CVars");
-
-        // register cvars
-        auto const CVarRegister = reinterpret_cast<CVarRegisterT>(Offsets::RegisterCVar);
-
-        char NP_QueueCastTimeSpells[] = "NP_QueueCastTimeSpells";
-        CVarRegister(NP_QueueCastTimeSpells, // name
-                     nullptr, // help
-                     0, // unk1
-                     gUserSettings.queueCastTimeSpells ? defaultTrue : defaultFalse, // default value address
-                     nullptr, // callback
-                     5, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_QueueInstantSpells[] = "NP_QueueInstantSpells";
-        CVarRegister(NP_QueueInstantSpells, // name
-                     nullptr, // help
-                     0, // unk1
-                     gUserSettings.queueInstantSpells ? defaultTrue : defaultFalse, // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_QueueChannelingSpells[] = "NP_QueueChannelingSpells";
-        CVarRegister(NP_QueueChannelingSpells, // name
-                     nullptr, // help
-                     0, // unk1
-                     gUserSettings.queueChannelingSpells ? defaultTrue : defaultFalse, // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_QueueTargetingSpells[] = "NP_QueueTargetingSpells";
-        CVarRegister(NP_QueueTargetingSpells, // name
-                     nullptr, // help
-                     0, // unk1
-                     gUserSettings.queueTargetingSpells ? defaultTrue : defaultFalse, // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_QueueOnSwingSpells[] = "NP_QueueOnSwingSpells";
-        CVarRegister(NP_QueueOnSwingSpells, // name
-                     nullptr, // help
-                     0, // unk1
-                     gUserSettings.queueOnSwingSpells ? defaultTrue : defaultFalse, // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_QueueSpellsOnCooldown[] = "NP_QueueSpellsOnCooldown";
-        CVarRegister(NP_QueueSpellsOnCooldown, // name
-                     nullptr, // help
-                     0, // unk1
-                     gUserSettings.queueSpellsOnCooldown ? defaultTrue : defaultFalse, // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_InterruptChannelsOutsideQueueWindow[] = "NP_InterruptChannelsOutsideQueueWindow";
-        CVarRegister(NP_InterruptChannelsOutsideQueueWindow, // name
-                     nullptr, // help
-                     0, // unk1
-                     gUserSettings.interruptChannelsOutsideQueueWindow
-                         ? defaultTrue
-                         : defaultFalse, // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_RetryServerRejectedSpells[] = "NP_RetryServerRejectedSpells";
-        CVarRegister(NP_RetryServerRejectedSpells, // name
-                     nullptr, // help
-                     0, // unk1
-                     gUserSettings.retryServerRejectedSpells ? defaultTrue : defaultFalse, // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_QuickcastTargetingSpells[] = "NP_QuickcastTargetingSpells";
-        CVarRegister(NP_QuickcastTargetingSpells, // name
-                     nullptr, // help
-                     0, // unk1
-                     gUserSettings.quickcastTargetingSpells ? defaultTrue : defaultFalse, // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_MinBufferTimeMs[] = "NP_MinBufferTimeMs";
-        CVarRegister(NP_MinBufferTimeMs, // name
-                     nullptr, // help
-                     0, // unk1
-                     std::to_string(gUserSettings.minBufferTimeMs).c_str(), // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_NonGcdBufferTimeMs[] = "NP_NonGcdBufferTimeMs";
-        CVarRegister(NP_NonGcdBufferTimeMs, // name
-                     nullptr, // help
-                     0, // unk1
-                     std::to_string(gUserSettings.nonGcdBufferTimeMs).c_str(), // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_MaxBufferIncreaseMs[] = "NP_MaxBufferIncreaseMs";
-        CVarRegister(NP_MaxBufferIncreaseMs, // name
-                     nullptr, // help
-                     0, // unk1
-                     std::to_string(gUserSettings.maxBufferIncreaseMs).c_str(), // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_SpellQueueWindowMs[] = "NP_SpellQueueWindowMs";
-        CVarRegister(NP_SpellQueueWindowMs, // name
-                     nullptr, // help
-                     0, // unk1
-                     std::to_string(gUserSettings.spellQueueWindowMs).c_str(), // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_ChannelQueueWindowMs[] = "NP_ChannelQueueWindowMs";
-        CVarRegister(NP_ChannelQueueWindowMs, // name
-                     nullptr, // help
-                     0, // unk1
-                     std::to_string(gUserSettings.channelQueueWindowMs).c_str(), // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_TargetingQueueWindowMs[] = "NP_TargetingQueueWindowMs";
-        CVarRegister(NP_TargetingQueueWindowMs, // name
-                     nullptr, // help
-                     0, // unk1
-                     std::to_string(gUserSettings.targetingQueueWindowMs).c_str(), // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_CooldownQueueWindowMs[] = "NP_CooldownQueueWindowMs";
-        CVarRegister(NP_CooldownQueueWindowMs, // name
-                     nullptr, // help
-                     0, // unk1
-                     std::to_string(gUserSettings.cooldownQueueWindowMs).c_str(), // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_EnableUnitEventsPet[] = "NP_EnableUnitEventsPet";
-        CVarRegister(NP_EnableUnitEventsPet, nullptr, 0,
-                     gUserSettings.enableUnitEventsPet ? defaultTrue : defaultFalse, nullptr, 1, 0, 0);
-
-        char NP_EnableUnitEventsParty[] = "NP_EnableUnitEventsParty";
-        CVarRegister(NP_EnableUnitEventsParty, nullptr, 0,
-                     gUserSettings.enableUnitEventsParty ? defaultTrue : defaultFalse, nullptr, 1, 0, 0);
-
-        char NP_EnableUnitEventsRaid[] = "NP_EnableUnitEventsRaid";
-        CVarRegister(NP_EnableUnitEventsRaid, nullptr, 0,
-                     gUserSettings.enableUnitEventsRaid ? defaultTrue : defaultFalse, nullptr, 1, 0, 0);
-
-        char NP_EnableUnitEventsMouseover[] = "NP_EnableUnitEventsMouseover";
-        CVarRegister(NP_EnableUnitEventsMouseover, nullptr, 0,
-                     gUserSettings.enableUnitEventsMouseover ? defaultTrue : defaultFalse, nullptr, 1, 0, 0);
-
-        char NP_EnableUnitEventsGuid[] = "NP_EnableUnitEventsGuid";
-        CVarRegister(NP_EnableUnitEventsGuid, nullptr, 0,
-                     gUserSettings.enableUnitEventsGuid ? defaultTrue : defaultFalse, nullptr, 1, 0, 0);
-
-        char NP_EnableUnitEventsGuidFiltering[] = "NP_EnableUnitEventsGuidFiltering";
-        CVarRegister(NP_EnableUnitEventsGuidFiltering, nullptr, 0,
-                     gUserSettings.enableUnitEventsGuidFiltering ? defaultTrue : defaultFalse, nullptr, 1, 0, 0);
-
-        char NP_EnableAuraCastEvents[] = "NP_EnableAuraCastEvents";
-        CVarRegister(NP_EnableAuraCastEvents, // name
-                     nullptr, // help
-                     0, // unk1
-                     gUserSettings.enableAuraCastEvents ? defaultTrue : defaultFalse, // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_EnableAutoAttackEvents[] = "NP_EnableAutoAttackEvents";
-        CVarRegister(NP_EnableAutoAttackEvents, // name
-                     nullptr, // help
-                     0, // unk1
-                     gUserSettings.enableAutoAttackEvents ? defaultTrue : defaultFalse, // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_EnableSpellStartEvents[] = "NP_EnableSpellStartEvents";
-        CVarRegister(NP_EnableSpellStartEvents, // name
-                     nullptr, // help
-                     0, // unk1
-                     gUserSettings.enableSpellStartEvents ? defaultTrue : defaultFalse, // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_EnableSpellGoEvents[] = "NP_EnableSpellGoEvents";
-        CVarRegister(NP_EnableSpellGoEvents, // name
-                     nullptr, // help
-                     0, // unk1
-                     gUserSettings.enableSpellGoEvents ? defaultTrue : defaultFalse, // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_EnableSpellHealEvents[] = "NP_EnableSpellHealEvents";
-        CVarRegister(NP_EnableSpellHealEvents, // name
-                     nullptr, // help
-                     0, // unk1
-                     gUserSettings.enableSpellHealEvents ? defaultTrue : defaultFalse, // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_EnableSpellEnergizeEvents[] = "NP_EnableSpellEnergizeEvents";
-        CVarRegister(NP_EnableSpellEnergizeEvents, // name
-                     nullptr, // help
-                     0, // unk1
-                     gUserSettings.enableSpellEnergizeEvents ? defaultTrue : defaultFalse, // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_PreventMountingWhenBuffCapped[] = "NP_PreventMountingWhenBuffCapped";
-        CVarRegister(NP_PreventMountingWhenBuffCapped, // name
-                     nullptr, // help
-                     0, // unk1
-                     gUserSettings.preventMountingWhenBuffCapped ? defaultTrue : defaultFalse, // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_EnableEnhancedTooltips[] = "NP_EnableEnhancedTooltips";
-        CVarRegister(NP_EnableEnhancedTooltips, // name
-                     nullptr, // help
-                     0, // unk1
-                     gUserSettings.enableEnhancedTooltips ? defaultTrue : defaultFalse, // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_OnSwingBufferCooldownMs[] = "NP_OnSwingBufferCooldownMs";
-        CVarRegister(NP_OnSwingBufferCooldownMs, // name
-                     nullptr, // help
-                     0, // unk1
-                     std::to_string(gUserSettings.onSwingBufferCooldownMs).c_str(), // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_ReplaceMatchingNonGcdCategory[] = "NP_ReplaceMatchingNonGcdCategory";
-        CVarRegister(NP_ReplaceMatchingNonGcdCategory, // name
-                     nullptr, // help
-                     0, // unk1
-                     gUserSettings.replaceMatchingNonGcdCategory ? defaultTrue : defaultFalse, // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_OptimizeBufferUsingPacketTimings[] = "NP_OptimizeBufferUsingPacketTimings";
-        CVarRegister(NP_OptimizeBufferUsingPacketTimings, // name
-                     nullptr, // help
-                     0, // unk1
-                     gUserSettings.optimizeBufferUsingPacketTimings
-                         ? defaultTrue
-                         : defaultFalse, // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_PreventRightClickTargetChange[] = "NP_PreventRightClickTargetChange";
-        CVarRegister(NP_PreventRightClickTargetChange, // name
-                     nullptr, // help
-                     0, // unk1
-                     gUserSettings.preventRightClickTargetChange ? defaultTrue : defaultFalse, // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_PreventRightClickPvPAttack[] = "NP_PreventRightClickPvPAttack";
-        CVarRegister(NP_PreventRightClickPvPAttack, // name
-                     nullptr, // help
-                     0, // unk1
-                     gUserSettings.preventRightClickPvPAttack ? defaultTrue : defaultFalse, // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_DoubleCastToEndChannelEarly[] = "NP_DoubleCastToEndChannelEarly";
-        CVarRegister(NP_DoubleCastToEndChannelEarly, // name
-                     nullptr, // help
-                     0, // unk1
-                     gUserSettings.doubleCastToEndChannelEarly ? defaultTrue : defaultFalse, // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_QuickcastOnDoubleCast[] = "NP_QuickcastOnDoubleCast";
-        CVarRegister(NP_QuickcastOnDoubleCast, // name
-                     nullptr, // help
-                     0, // unk1
-                     gUserSettings.quickcastOnDoubleCast ? defaultTrue : defaultFalse, // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_SpamProtectionEnabled[] = "NP_SpamProtectionEnabled";
-        CVarRegister(NP_SpamProtectionEnabled, // name
-                     nullptr, // help
-                     0, // unk1
-                     gUserSettings.spamProtectionEnabled ? defaultTrue : defaultFalse, // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_PreserveGreaterDemonAutocast[] = "NP_PreserveGreaterDemonAutocast";
-        CVarRegister(NP_PreserveGreaterDemonAutocast, // name
-                     nullptr, // help
-                     0, // unk1
-                     gUserSettings.preserveGreaterDemonAutocast ? defaultTrue : defaultFalse, // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_FelguardAutocastData[] = "NP_FelguardAutocastData";
-        CVarRegister(NP_FelguardAutocastData, // name
-                     nullptr, // help
-                     0, // unk1
-                     "", // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_DoomguardAutocastData[] = "NP_DoomguardAutocastData";
-        CVarRegister(NP_DoomguardAutocastData, // name
-                     nullptr, // help
-                     0, // unk1
-                     "", // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_InfernalAutocastData[] = "NP_InfernalAutocastData";
-        CVarRegister(NP_InfernalAutocastData, // name
-                     nullptr, // help
-                     0, // unk1
-                     "", // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_ChannelLatencyReductionPercentage[] = "NP_ChannelLatencyReductionPercentage";
-        CVarRegister(NP_ChannelLatencyReductionPercentage, // name
-                     nullptr, // help
-                     0, // unk1
-                     std::to_string(gUserSettings.channelLatencyReductionPercentage).c_str(), // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_NameplateDistance[] = "NP_NameplateDistance";
-        CVarRegister(NP_NameplateDistance, // name
-                     nullptr, // help
-                     0, // unk1
-                     std::to_string(GetNameplateDistance()).c_str(), // use the game's DAT value as the default
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_ChatBubbleDistance[] = "NP_ChatBubbleDistance";
-        CVarRegister(NP_ChatBubbleDistance, // name
-                     nullptr, // help
-                     0, // unk1
-                     std::to_string(GetChatBubbleDistance()).c_str(), // use game's value as default
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_ChatBubblesWhisper[] = "NP_ChatBubblesWhisper";
-        CVarRegister(NP_ChatBubblesWhisper, // name
-                     nullptr, // help
-                     0, // unk1
-                     "0", // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_ChatBubblesRaid[] = "NP_ChatBubblesRaid";
-        CVarRegister(NP_ChatBubblesRaid, // name
-                     nullptr, // help
-                     0, // unk1
-                     "0", // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_ChatBubblesBattleground[] = "NP_ChatBubblesBattleground";
-        CVarRegister(NP_ChatBubblesBattleground, // name
-                     nullptr, // help
-                     0, // unk1
-                     "0", // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        char NP_EnableLocalSetRaidTarget[] = "NP_EnableLocalSetRaidTarget";
-        CVarRegister(NP_EnableLocalSetRaidTarget, // name
-                     nullptr, // help
-                     0, // unk1
-                     gUserSettings.enableLocalSetRaidTarget ? defaultTrue : defaultFalse, // default value address
-                     nullptr, // callback
-                     1, // category
-                     0, // unk2
-                     0); // unk3
-
-        // update from cvars
-        loadUserVar("NP_QueueCastTimeSpells");
-        loadUserVar("NP_QueueInstantSpells");
-        loadUserVar("NP_QueueOnSwingSpells");
-        loadUserVar("NP_QueueChannelingSpells");
-        loadUserVar("NP_QueueTargetingSpells");
-        loadUserVar("NP_QueueSpellsOnCooldown");
-
-        loadUserVar("NP_InterruptChannelsOutsideQueueWindow");
-
-        loadUserVar("NP_RetryServerRejectedSpells");
-        loadUserVar("NP_QuickcastTargetingSpells");
-        loadUserVar("NP_QuickcastOnDoubleCast");
-        loadUserVar("NP_ReplaceMatchingNonGcdCategory");
-        loadUserVar("NP_OptimizeBufferUsingPacketTimings");
-        loadUserVar("NP_EnableLocalSetRaidTarget");
-
-        loadUserVar("NP_PreventRightClickTargetChange");
-
-        loadUserVar("NP_PreventRightClickPvPAttack");
-
-        loadUserVar("NP_DoubleCastToEndChannelEarly");
-
-        loadUserVar("NP_SpamProtectionEnabled");
-        loadUserVar("NP_PreserveGreaterDemonAutocast");
-
-        loadUserVar("NP_EnableUnitEventsPet");
-        loadUserVar("NP_EnableUnitEventsParty");
-        loadUserVar("NP_EnableUnitEventsRaid");
-        loadUserVar("NP_EnableUnitEventsMouseover");
-        loadUserVar("NP_EnableUnitEventsGuid");
-        loadUserVar("NP_EnableUnitEventsGuidFiltering");
-
-        loadUserVar("NP_EnableAuraCastEvents");
-        loadUserVar("NP_EnableAutoAttackEvents");
-        loadUserVar("NP_EnableSpellStartEvents");
-        loadUserVar("NP_EnableSpellGoEvents");
-        loadUserVar("NP_EnableSpellHealEvents");
-        loadUserVar("NP_EnableSpellEnergizeEvents");
-        loadUserVar("NP_PreventMountingWhenBuffCapped");
-        loadUserVar("NP_EnableEnhancedTooltips");
-
-        loadUserVar("NP_MinBufferTimeMs");
-        loadUserVar("NP_NonGcdBufferTimeMs");
-        loadUserVar("NP_MaxBufferIncreaseMs");
-
-        loadUserVar("NP_SpellQueueWindowMs");
-        loadUserVar("NP_ChannelQueueWindowMs");
-        loadUserVar("NP_TargetingQueueWindowMs");
-        loadUserVar("NP_OnSwingBufferCooldownMs");
-        loadUserVar("NP_CooldownQueueWindowMs");
-
-        loadUserVar("NP_ChannelLatencyReductionPercentage");
-
-        loadUserVar("NP_NameplateDistance");
-        loadUserVar("NP_ChatBubbleDistance");
-        loadUserVar("EnableLocalSetRaidTarget");
-        loadUserVar("NP_ChatBubblesBattleground");
-
-        gBufferTimeMs = gUserSettings.minBufferTimeMs;
     }
 
     // Creates a hook on the function at offset and queues it for MH_ApplyQueued. FuncT is deduced from
@@ -1388,11 +687,10 @@ namespace Nampower {
 
     // Runs on the game's main thread during startup (from SysMsgInitializeHook). Every hook is created and
     // queued first and then applied together, so a failure leaves the client without any of them.
-    void initHooks() {
+    bool initHooks() {
         DEBUG_LOG("=== Starting hook initialization ===");
 
         bool ok = true;
-        ok &= createHook(Offsets::Script_SetCVar, &Script_SetCVarHook, &Script_SetCVarOriginal);
         ok &= createHook(Offsets::CGSpellBook_CastSpell, &CGSpellBook_CastSpellHook, &CGSpellBook_CastSpellOriginal);
         ok &= createHook(Offsets::CGActionBar_UseAction, &CGActionBar_UseActionHook, &CGActionBar_UseActionOriginal);
         ok &= createHook(Offsets::Spell_C_CastSpell, &Spell_C_CastSpellHook, &Spell_C_CastSpellOriginal);
@@ -1457,20 +755,24 @@ namespace Nampower {
             DEBUG_LOG("Hook initialization failed, no hooks were applied: " << MH_StatusToString(applied));
             MessageBoxA(nullptr, "Nampower failed to install its hooks and is disabled. See the nampower debug log.",
                         "Nampower Error", MB_OK | MB_ICONERROR);
-            return;
+            return false;
         }
 
         ApplyOnChatMessagePatch();
 
         DEBUG_LOG("=== All hooks initialized successfully ===");
+        return true;
     }
 
     void __fastcall SysMsgInitializeHook() {
         auto const sysMsgInitialize = SysMsgInitializeOriginal;
         sysMsgInitialize();
         std::call_once(initHooksFlag, []() {
-            loadConfig();
-            initHooks();
+            initLogging();
+            // the settings' change callback needs the InvalidFunctionPtrCheck hook
+            if (initHooks()) {
+                RegisterSettings();
+            }
         });
     }
 

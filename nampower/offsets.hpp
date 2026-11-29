@@ -175,7 +175,6 @@ enum class Offsets : std::uint32_t {
     Script_CastSpellByName = 0x004B4AB0,
     Script_SetRaidTarget = 0x004BBEC0,
     Script_SpellTargetUnit = 0x006E6D90,
-    Script_SetCVar = 0x00488C10,
     Script_RunScript = 0x0048B980,
     Script_SpellStopCasting = 0x006E6E80,
     Script_IsAltKeyDown = 0x0041F8F0,
