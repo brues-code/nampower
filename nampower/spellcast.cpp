@@ -7,6 +7,7 @@
 #include "helper.hpp"
 #include "offsets.hpp"
 #include "logging.hpp"
+#include "registration.hpp"
 
 namespace Nampower {
     CGSpellBook_CastSpellT CGSpellBook_CastSpellOriginal = nullptr;
@@ -17,6 +18,9 @@ namespace Nampower {
     Spell_C_TargetSpellT Spell_C_TargetSpellOriginal = nullptr;
     Spell_C_HandleTerrainClickT Spell_C_HandleTerrainClickOriginal = nullptr;
     CGWorldFrame_OnLayerTrackTerrainT CGWorldFrame_OnLayerTrackTerrainOriginal = nullptr;
+
+    bool __fastcall Spell_C_CastSpellHook(uint32_t *casterUnit, uint32_t spellId, game::CGItem_C *item,
+                                          std::uint64_t guid);
 
     auto const APPLY_BUFFER_TO_GCD = false; // gcd issue seems fixed for now
     void SetReleaseAction(uint32_t input) {
@@ -945,4 +949,15 @@ namespace Nampower {
             castParams->precastVisualSkipped = precastVisualSkipped;
         }
     }
+
+    const HookRegistration kHooks[] = {
+        {Offsets::CGSpellBook_CastSpell, &CGSpellBook_CastSpellHook, &CGSpellBook_CastSpellOriginal},
+        {Offsets::CGActionBar_UseAction, &CGActionBar_UseActionHook, &CGActionBar_UseActionOriginal},
+        {Offsets::Spell_C_CastSpell, &Spell_C_CastSpellHook, &Spell_C_CastSpellOriginal},
+        {Offsets::SendCast, &SendCastHook, &SendCastOriginal},
+        {Offsets::CancelSpell, &CancelSpellHook, &CancelSpellOriginal},
+        {Offsets::Spell_C_TargetSpell, &Spell_C_TargetSpellHook, &Spell_C_TargetSpellOriginal},
+        {Offsets::Spell_C_HandleTerrainClick, &Spell_C_HandleTerrainClickHook, &Spell_C_HandleTerrainClickOriginal},
+        {Offsets::CGWorldFrame_OnLayerTrackTerrain, &CGWorldFrame_OnLayerTrackTerrainHook, &CGWorldFrame_OnLayerTrackTerrainOriginal},
+    };
 }

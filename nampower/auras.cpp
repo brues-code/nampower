@@ -8,6 +8,7 @@
 #include "logging.hpp"
 #include "game.hpp"
 #include "helper.hpp"
+#include "registration.hpp"
 
 namespace Nampower {
     CGUnit_C_OnAuraRemovedT CGUnit_C_OnAuraRemovedOriginal = nullptr;
@@ -273,4 +274,12 @@ namespace Nampower {
 
         FreeGuidString(guidStr);
     }
+
+    const HookRegistration kHooks[] = {
+        {Offsets::CGUnit_C_OnAuraRemoved, &CGUnit_C_OnAuraRemovedHook, &CGUnit_C_OnAuraRemovedOriginal},
+        {Offsets::CGUnit_C_OnAuraAdded, &CGUnit_C_OnAuraAddedHook, &CGUnit_C_OnAuraAddedOriginal},
+        {Offsets::CGUnit_C_OnAuraStacksChanged, &CGUnit_C_OnAuraStacksChangedHook, &CGUnit_C_OnAuraStacksChangedOriginal},
+        {Offsets::UnitCombatLogUnitDead, &UnitCombatLogUnitDeadHook, &UnitCombatLogUnitDeadOriginal},
+        {Offsets::CGBuffBar_UpdateDuration, &CGBuffBar_UpdateDurationHook, &CGBuffBar_UpdateDurationOriginal},
+    };
 }

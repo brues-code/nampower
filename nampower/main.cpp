@@ -35,25 +35,18 @@
 #include "spellcast.hpp"
 #include "misc_scripts.hpp"
 #include "chat.hpp"
-#include "file_scripts.hpp"
-#include "spell_scripts.hpp"
 #include "player_scripts.hpp"
-#include "unit_scripts.hpp"
-#include "spellchannel.hpp"
 #include "helper.hpp"
 #include "items.hpp"
-#include "item_scripts.hpp"
-#include "cooldown_scripts.hpp"
-#include "item_scripts.hpp"
 #include "auras.hpp"
 #include "lua_refs.hpp"
 #include "autoattack.hpp"
 #include "unit.hpp"
 #include "pet.hpp"
 #include "tooltip.hpp"
-#include "quest.hpp"
 #include "custom_events.hpp"
 #include "settings.hpp"
+#include "registration.hpp"
 
 #include <cstdint>
 #include <memory>
@@ -117,19 +110,6 @@ namespace Nampower {
     // Flags for one-time initialization
     std::once_flag initHooksFlag;
 
-    // Forward declarations for hook functions
-    void __stdcall Player_LoadScriptFunctionsHook();
-
-    void __stdcall Glue_LoadScriptFunctionsHook();
-
-    void __fastcall FrameScript_CreateEventsHook(int param_1, uint32_t maxEventId);
-
-    uint32_t __fastcall FrameScript_Object_RegisterScriptEventHook(void *thisPtr,
-                                                        void *dummy_edx, char *eventName);
-
-    void __fastcall Framescript_SetEventCountHook(void *thisPtr, void *dummy_edx,
-                                       uint32_t count);
-
     uint32_t GetTime() {
         return static_cast<uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
                    std::chrono::high_resolution_clock::now().time_since_epoch()).count()) - gStartTime;
@@ -191,13 +171,6 @@ namespace Nampower {
 
         auto const clientServicesSend = reinterpret_cast<ClientServices_SendT>(Offsets::ClientServices_Send);
         clientServicesSend(&dataStore);
-    }
-
-    void RegisterLuaFunction(char *name, uintptr_t *func) {
-        DEBUG_LOG("Registering " << name << " to " << func);
-        auto const registerFunction = reinterpret_cast<FrameScript_RegisterFunctionT>(
-            Offsets::FrameScript_RegisterFunction);
-        registerFunction(name, func);
     }
 
     // when the game first launches there won't be a cached latency value for 10-20 seconds and this will return 0
@@ -666,91 +639,12 @@ namespace Nampower {
             << (DEVELOPMENT_BUILD ? " (development build)" : ""));
     }
 
-    // Creates a hook on the function at offset and queues it for MH_ApplyQueued. FuncT is deduced from
-    // both the hook and the variable that receives the original, so a hook whose signature or calling
-    // convention differs from its target's typedef does not compile.
-    template<typename FuncT>
-    bool createHook(Offsets offset, FuncT hook, FuncT *original) {
-        auto const target = reinterpret_cast<LPVOID>(static_cast<uintptr_t>(offset));
-
-        auto status = MH_CreateHook(target, reinterpret_cast<LPVOID>(hook), reinterpret_cast<LPVOID *>(original));
-        if (status == MH_OK) {
-            status = MH_QueueEnableHook(target);
-        }
-
-        if (status != MH_OK) {
-            DEBUG_LOG("Failed to hook 0x" << std::hex << static_cast<uint32_t>(offset) << std::dec << ": "
-                << MH_StatusToString(status));
-            return false;
-        }
-        return true;
-    }
-
     // Runs on the game's main thread during startup (from SysMsgInitializeHook). Every hook is created and
     // queued first and then applied together, so a failure leaves the client without any of them.
     bool initHooks() {
         DEBUG_LOG("=== Starting hook initialization ===");
 
-        bool ok = true;
-        ok &= createHook(Offsets::CGSpellBook_CastSpell, &CGSpellBook_CastSpellHook, &CGSpellBook_CastSpellOriginal);
-        ok &= createHook(Offsets::CGActionBar_UseAction, &CGActionBar_UseActionHook, &CGActionBar_UseActionOriginal);
-        ok &= createHook(Offsets::Spell_C_CastSpell, &Spell_C_CastSpellHook, &Spell_C_CastSpellOriginal);
-        ok &= createHook(Offsets::SendCast, &SendCastHook, &SendCastOriginal);
-        ok &= createHook(Offsets::CancelSpell, &CancelSpellHook, &CancelSpellOriginal);
-        ok &= createHook(Offsets::CastResultHandler, &CastResultHandlerHook, &CastResultHandlerOriginal);
-        ok &= createHook(Offsets::SpellStartHandler, &SpellStartHandlerHook, &SpellStartHandlerOriginal);
-        ok &= createHook(Offsets::PeriodicAuraLogHandler, &PeriodicAuraLogHandlerHook, &PeriodicAuraLogHandlerOriginal);
-        ok &= createHook(Offsets::SpellNonMeleeDmgLogHandler, &SpellNonMeleeDmgLogHandlerHook, &SpellNonMeleeDmgLogHandlerOriginal);
-        ok &= createHook(Offsets::SpellChannelStartHandler, &SpellChannelStartHandlerHook, &SpellChannelStartHandlerOriginal);
-        ok &= createHook(Offsets::SpellChannelUpdateHandler, &SpellChannelUpdateHandlerHook, &SpellChannelUpdateHandlerOriginal);
-        ok &= createHook(Offsets::SpellHealingLogHandler, &SpellHealingLogHandlerHook, &SpellHealingLogHandlerOriginal);
-        ok &= createHook(Offsets::SpellEnergizeLogHandler, &SpellEnergizeLogHandlerHook, &SpellEnergizeLogHandlerOriginal);
-        ok &= createHook(Offsets::ProcResistHandler, &ProcResistHandlerHook, &ProcResistHandlerOriginal);
-        ok &= createHook(Offsets::SpellLogMissHandler, &SpellLogMissHandlerHook, &SpellLogMissHandlerOriginal);
-        ok &= createHook(Offsets::SpellOrDamageImmuneHandler, &SpellOrDamageImmuneHandlerHook, &SpellOrDamageImmuneHandlerOriginal);
-        ok &= createHook(Offsets::UnitCombatLogDispelled, &UnitCombatLogDispelledHook, &UnitCombatLogDispelledOriginal);
-        ok &= createHook(Offsets::SpellFailedOtherHandler, &SpellFailedOtherHandlerHook, &SpellFailedOtherHandlerOriginal);
-        ok &= createHook(Offsets::Spell_C_SpellFailed, &Spell_C_SpellFailedHook, &Spell_C_SpellFailedOriginal);
-        ok &= createHook(Offsets::SpellGo, &SpellGoHook, &SpellGoOriginal);
-        ok &= createHook(Offsets::SpellDelayed, &SpellDelayedHook, &SpellDelayedOriginal);
-        ok &= createHook(Offsets::GetGUIDFromName, &GetGUIDFromNameHook, &GetGUIDFromNameOriginal);
-        ok &= createHook(Offsets::Script_CastSpellByName, &Script_CastSpellByNameHook, &Script_CastSpellByNameOriginal);
-        ok &= createHook(Offsets::Script_SetRaidTarget, &Script_SetRaidTargetHook, &Script_SetRaidTargetOriginal);
-        ok &= createHook(Offsets::Script_SpellTargetUnit, &Script_SpellTargetUnitHook, &Script_SpellTargetUnitOriginal);
-        ok &= createHook(Offsets::Script_SpellStopCasting, &Script_SpellStopCastingHook, &Script_SpellStopCastingOriginal);
-        ok &= createHook(Offsets::Spell_C_TargetSpell, &Spell_C_TargetSpellHook, &Spell_C_TargetSpellOriginal);
-        ok &= createHook(Offsets::Spell_C_HandleTerrainClick, &Spell_C_HandleTerrainClickHook, &Spell_C_HandleTerrainClickOriginal);
-        ok &= createHook(Offsets::CGWorldFrame_OnLayerTrackTerrain, &CGWorldFrame_OnLayerTrackTerrainHook, &CGWorldFrame_OnLayerTrackTerrainOriginal);
-        ok &= createHook(Offsets::OnSpriteRightClick, &OnSpriteRightClickHook, &OnSpriteRightClickOriginal);
-        ok &= createHook(Offsets::ISceneEndPtr, &ISceneEndHook, &ISceneEndOriginal);
-        ok &= createHook(Offsets::InvalidFunctionPtrCheck, &InvalidFunctionPtrCheckHook, &InvalidFunctionPtrCheckOriginal);
-        ok &= createHook(Offsets::GetSpellSlotFromLua, &GetSpellSlotFromLuaHook, &GetSpellSlotFromLuaOriginal);
-        ok &= createHook(Offsets::CGUnit_C_OnAuraRemoved, &CGUnit_C_OnAuraRemovedHook, &CGUnit_C_OnAuraRemovedOriginal);
-        ok &= createHook(Offsets::CGUnit_C_OnAuraAdded, &CGUnit_C_OnAuraAddedHook, &CGUnit_C_OnAuraAddedOriginal);
-        ok &= createHook(Offsets::CGUnit_C_OnAuraStacksChanged, &CGUnit_C_OnAuraStacksChangedHook, &CGUnit_C_OnAuraStacksChangedOriginal);
-        ok &= createHook(Offsets::UnitCombatLogUnitDead, &UnitCombatLogUnitDeadHook, &UnitCombatLogUnitDeadOriginal);
-        ok &= createHook(Offsets::CGBuffBar_UpdateDuration, &CGBuffBar_UpdateDurationHook, &CGBuffBar_UpdateDurationOriginal);
-        ok &= createHook(Offsets::AttackRoundInfo_ReadPacket, &AttackRoundInfo_ReadPacketHook, &AttackRoundInfo_ReadPacketOriginal);
-        ok &= createHook(Offsets::CSimpleFrame_GetName, &CSimpleFrame_GetNameHook, &CSimpleFrame_GetNameOriginal);
-        ok &= createHook(Offsets::CGUnit_C_AddChatBubble, &CGUnit_C_AddChatBubbleHook, &CGUnit_C_AddChatBubbleOriginal);
-        ok &= createHook(Offsets::CSimpleTop_OnKeyDown, &CSimpleTop_OnKeyDownHook, &CSimpleTop_OnKeyDownOriginal);
-        ok &= createHook(Offsets::CSimpleTop_OnKeyUp, &CSimpleTop_OnKeyUpHook, &CSimpleTop_OnKeyUpOriginal);
-        ok &= createHook(Offsets::SendUnitSignal, &SendUnitSignalHook, &SendUnitSignalOriginal);
-        ok &= createHook(Offsets::CGPetInfo_SetPet, &CGPetInfo_SetPetHook, &CGPetInfo_SetPetOriginal);
-        ok &= createHook(Offsets::TogglePetSlotAutocast, &TogglePetSlotAutocastHook, &TogglePetSlotAutocastOriginal);
-        ok &= createHook(Offsets::CGPetInfo_GetPetSpellAction, &CGPetInfo_GetPetSpellActionHook, &CGPetInfo_GetPetSpellActionOriginal);
-        ok &= createHook(Offsets::CGPetInfo_SendPetAction, &CGPetInfo_SendPetActionHook, &CGPetInfo_SendPetActionOriginal);
-        ok &= createHook(Offsets::CGGameUI_ShowCombatFeedback, &CGGameUI_ShowCombatFeedbackHook, &CGGameUI_ShowCombatFeedbackOriginal);
-        ok &= createHook(Offsets::CGUnit_C_HandleEnvironmentDamage, &CGUnit_C_HandleEnvironmentDamageHook, &CGUnit_C_HandleEnvironmentDamageOriginal);
-        ok &= createHook(Offsets::UnitCombatLogDamageShield, &UnitCombatLogDamageShieldHook, &UnitCombatLogDamageShieldOriginal);
-        ok &= createHook(Offsets::CGTooltip_SetItem, &CGTooltip_SetItemHook, &CGTooltip_SetItemOriginal);
-        ok &= createHook(Offsets::SpellParserParseText, &SpellParserParseTextHook, &SpellParserParseTextOriginal);
-        ok &= createHook(Offsets::Player_LoadScriptFunctions, &Player_LoadScriptFunctionsHook, &Player_LoadScriptFunctionsOriginal);
-        ok &= createHook(Offsets::Glue_LoadScriptFunctions, &Glue_LoadScriptFunctionsHook, &Glue_LoadScriptFunctionsOriginal);
-        ok &= createHook(Offsets::FrameScript_CreateEvents, &FrameScript_CreateEventsHook, &FrameScript_CreateEventsOriginal);
-        ok &= createHook(Offsets::FrameScript_Object_RegisterScriptEvent, &FrameScript_Object_RegisterScriptEventHook, &FrameScript_Object_RegisterScriptEventOriginal);
-        ok &= createHook(Offsets::Framescript_SetEventCount, &Framescript_SetEventCountHook, &Framescript_SetEventCountOriginal);
-
+        auto const ok = QueueRegisteredHooks();
         auto const applied = ok ? MH_ApplyQueued() : MH_UNKNOWN;
         if (applied != MH_OK) {
             DEBUG_LOG("Hook initialization failed, no hooks were applied: " << MH_StatusToString(applied));
@@ -866,234 +760,34 @@ namespace Nampower {
         CleanupAllLuaTableRefs();
         ClearItemCaches();
 
-        // register our own lua functions
-        DEBUG_LOG("Registering Custom Lua functions");
-        char queueSpellByName[] = "QueueSpellByName";
-        RegisterLuaFunction(queueSpellByName, reinterpret_cast<uintptr_t *>(Script_QueueSpellByName));
-
-        char castSpellByNameNoQueue[] = "CastSpellByNameNoQueue";
-        RegisterLuaFunction(castSpellByNameNoQueue, reinterpret_cast<uintptr_t *>(Script_CastSpellByNameNoQueue));
-
-        char castSpellNoQueue[] = "CastSpellNoQueue";
-        RegisterLuaFunction(castSpellNoQueue, reinterpret_cast<uintptr_t *>(Script_CastSpellNoQueue));
-
-        char queueScript[] = "QueueScript";
-        RegisterLuaFunction(queueScript, reinterpret_cast<uintptr_t *>(Script_QueueScript));
-
-        char isSpellInRange[] = "IsSpellInRange";
-        RegisterLuaFunction(isSpellInRange, reinterpret_cast<uintptr_t *>(Script_IsSpellInRange));
-
-        char isSpellUsable[] = "IsSpellUsable";
-        RegisterLuaFunction(isSpellUsable, reinterpret_cast<uintptr_t *>(Script_IsSpellUsable));
-
-        char getCurrentCastingInfo[] = "GetCurrentCastingInfo";
-        RegisterLuaFunction(getCurrentCastingInfo, reinterpret_cast<uintptr_t *>(Script_GetCurrentCastingInfo));
-
-        char getSpellIdForName[] = "GetSpellIdForName";
-        RegisterLuaFunction(getSpellIdForName, reinterpret_cast<uintptr_t *>(Script_GetSpellIdForName));
-
-        char getSpellNameAndRankForId[] = "GetSpellNameAndRankForId";
-        RegisterLuaFunction(getSpellNameAndRankForId, reinterpret_cast<uintptr_t *>(Script_GetSpellNameAndRankForId));
-
-        char getSpellSlotTypeIdForName[] = "GetSpellSlotTypeIdForName";
-        RegisterLuaFunction(getSpellSlotTypeIdForName, reinterpret_cast<uintptr_t *>(Script_GetSpellSlotTypeIdForName));
-
-        char channelStopCastingNextTick[] = "ChannelStopCastingNextTick";
-        RegisterLuaFunction(channelStopCastingNextTick,
-                            reinterpret_cast<uintptr_t *>(Script_ChannelStopCastingNextTick));
-
-        char getNampowerVersion[] = "GetNampowerVersion";
-        RegisterLuaFunction(getNampowerVersion, reinterpret_cast<uintptr_t *>(Script_GetNampowerVersion));
-
-        char getItemILevel[] = "GetItemLevel";
-        RegisterLuaFunction(getItemILevel, reinterpret_cast<uintptr_t *>(Script_GetItemLevel));
-
-        // 2.14 additions
-        char getItemStats[] = "GetItemStats";
-        RegisterLuaFunction(getItemStats, reinterpret_cast<uintptr_t *>(Script_GetItemStats));
-
-        // for private use only
-        char startItemExport[] = "StartItemExport";
-        RegisterLuaFunction(startItemExport, reinterpret_cast<uintptr_t *>(Script_StartItemExport));
-
-        char getSpellRec[] = "GetSpellRec";
-        RegisterLuaFunction(getSpellRec, reinterpret_cast<uintptr_t *>(Script_GetSpellRec));
-
-        char getItemStatsField[] = "GetItemStatsField";
-        RegisterLuaFunction(getItemStatsField, reinterpret_cast<uintptr_t *>(Script_GetItemStatsField));
-
-        char getSpellRecField[] = "GetSpellRecField";
-        RegisterLuaFunction(getSpellRecField, reinterpret_cast<uintptr_t *>(Script_GetSpellRecField));
-
-        char getRaidTargets[] = "GetRaidTargets";
-        RegisterLuaFunction(getRaidTargets, reinterpret_cast<uintptr_t *>(Script_GetRaidTargets));
-
-        char getUnitData[] = "GetUnitData";
-        RegisterLuaFunction(getUnitData, reinterpret_cast<uintptr_t *>(Script_GetUnitData));
-
-        char getUnitField[] = "GetUnitField";
-        RegisterLuaFunction(getUnitField, reinterpret_cast<uintptr_t *>(Script_GetUnitField));
-
-        char getSpellModifiers[] = "GetSpellModifiers";
-        RegisterLuaFunction(getSpellModifiers, reinterpret_cast<uintptr_t *>(Script_GetSpellModifiers));
-
-        // 2.16 additions
-        char findPlayerItemSlot[] = "FindPlayerItemSlot";
-        RegisterLuaFunction(findPlayerItemSlot, reinterpret_cast<uintptr_t *>(Script_FindPlayerItemSlot));
-
-        char getEquippedItems[] = "GetEquippedItems";
-        RegisterLuaFunction(getEquippedItems, reinterpret_cast<uintptr_t *>(Script_GetEquippedItems));
-
-        char getEquippedItem[] = "GetEquippedItem";
-        RegisterLuaFunction(getEquippedItem, reinterpret_cast<uintptr_t *>(Script_GetEquippedItem));
-
-        char getBagItems[] = "GetBagItems";
-        RegisterLuaFunction(getBagItems, reinterpret_cast<uintptr_t *>(Script_GetBagItems));
-
-        char getBagItem[] = "GetBagItem";
-        RegisterLuaFunction(getBagItem, reinterpret_cast<uintptr_t *>(Script_GetBagItem));
-
-        // 2.17 additions
-        char GetCastInfo[] = "GetCastInfo";
-        RegisterLuaFunction(GetCastInfo, reinterpret_cast<uintptr_t *>(Script_GetCastInfo));
-
-        char getSpellIdCooldown[] = "GetSpellIdCooldown";
-        RegisterLuaFunction(getSpellIdCooldown, reinterpret_cast<uintptr_t *>(Script_GetSpellIdCooldown));
-
-        char getItemIdCooldown[] = "GetItemIdCooldown";
-        RegisterLuaFunction(getItemIdCooldown, reinterpret_cast<uintptr_t *>(Script_GetItemIdCooldown));
-
-        char getTrinketCooldown[] = "GetTrinketCooldown";
-        RegisterLuaFunction(getTrinketCooldown, reinterpret_cast<uintptr_t *>(Script_GetTrinketCooldown));
-
-        // 2.19 additions
-        char useItemIdOrName[] = "UseItemIdOrName";
-        RegisterLuaFunction(useItemIdOrName, reinterpret_cast<uintptr_t *>(Script_UseItemIdOrName));
-
-        char useTrinket[] = "UseTrinket";
-        RegisterLuaFunction(useTrinket, reinterpret_cast<uintptr_t *>(Script_UseTrinket));
-
-        char getTrinkets[] = "GetTrinkets";
-        RegisterLuaFunction(getTrinkets, reinterpret_cast<uintptr_t *>(Script_GetTrinkets));
-
-        char disenchantAll[] = "DisenchantAll";
-        RegisterLuaFunction(disenchantAll, reinterpret_cast<uintptr_t *>(Script_DisenchantAll));
-
-        char getItemIconTexture[] = "GetItemIconTexture";
-        RegisterLuaFunction(getItemIconTexture, reinterpret_cast<uintptr_t *>(Script_GetItemIconTexture));
-
-        char getSpellIconTexture[] = "GetSpellIconTexture";
-        RegisterLuaFunction(getSpellIconTexture, reinterpret_cast<uintptr_t *>(Script_GetSpellIconTexture));
-
-        char getAmmo[] = "GetAmmo";
-        RegisterLuaFunction(getAmmo, reinterpret_cast<uintptr_t *>(Script_GetAmmo));
-
-        char getPlayerAuraDuration[] = "GetPlayerAuraDuration";
-        RegisterLuaFunction(getPlayerAuraDuration, reinterpret_cast<uintptr_t *>(Script_GetPlayerAuraDuration));
-
-        char cancelPlayerAuraSlot[] = "CancelPlayerAuraSlot";
-        RegisterLuaFunction(cancelPlayerAuraSlot, reinterpret_cast<uintptr_t *>(Script_CancelPlayerAuraSlot));
-
-        char cancelPlayerAuraSpellId[] = "CancelPlayerAuraSpellId";
-        RegisterLuaFunction(cancelPlayerAuraSpellId, reinterpret_cast<uintptr_t *>(Script_CancelPlayerAuraSpellId));
-
-        char getSpellPower[] = "GetSpellPower";
-        RegisterLuaFunction(getSpellPower, reinterpret_cast<uintptr_t *>(Script_GetSpellPower));
-
-        char getSpellDuration[] = "GetSpellDuration";
-        RegisterLuaFunction(getSpellDuration, reinterpret_cast<uintptr_t *>(Script_GetSpellDuration));
-
-        char getSpellRangeData[] = "GetSpellRangeData";
-        RegisterLuaFunction(getSpellRangeData, reinterpret_cast<uintptr_t *>(Script_GetSpellRangeData));
-
-        char learnTalentRank[] = "LearnTalentRank";
-        RegisterLuaFunction(learnTalentRank, reinterpret_cast<uintptr_t *>(Script_LearnTalentRank));
-
-        char playerIsMoving[] = "PlayerIsMoving";
-        RegisterLuaFunction(playerIsMoving, reinterpret_cast<uintptr_t *>(Script_PlayerIsMoving));
-
-        char playerIsRooted[] = "PlayerIsRooted";
-        RegisterLuaFunction(playerIsRooted, reinterpret_cast<uintptr_t *>(Script_PlayerIsRooted));
-
-        char playerIsSwimming[] = "PlayerIsSwimming";
-        RegisterLuaFunction(playerIsSwimming, reinterpret_cast<uintptr_t *>(Script_PlayerIsSwimming));
-
-        char setMouseoverUnit[] = "SetMouseoverUnit";
-        RegisterLuaFunction(setMouseoverUnit, reinterpret_cast<uintptr_t *>(Script_SetMouseoverUnit));
-
-        char setLocalRaidTargetIndex[] = "SetLocalRaidTargetIndex";
-        RegisterLuaFunction(setLocalRaidTargetIndex, reinterpret_cast<uintptr_t *>(Script_SetLocalRaidTargetIndex));
-
-        char getUnitGUID[] = "GetUnitGUID";
-        RegisterLuaFunction(getUnitGUID, reinterpret_cast<uintptr_t *>(Script_GetUnitGUID));
-
-        char isAuraHidden[] = "IsAuraHidden";
-        RegisterLuaFunction(isAuraHidden, reinterpret_cast<uintptr_t *>(Script_IsAuraHidden));
-
-        char combatLogFlush[] = "CombatLogFlush";
-        RegisterLuaFunction(combatLogFlush, reinterpret_cast<uintptr_t *>(Script_CombatLogFlush));
-
-        char writeCustomFile[] = "WriteCustomFile";
-        RegisterLuaFunction(writeCustomFile, reinterpret_cast<uintptr_t *>(Script_WriteCustomFile));
-
-        char readCustomFile[] = "ReadCustomFile";
-        RegisterLuaFunction(readCustomFile, reinterpret_cast<uintptr_t *>(Script_ReadCustomFile));
-
-        char customFileExists[] = "CustomFileExists";
-        RegisterLuaFunction(customFileExists, reinterpret_cast<uintptr_t *>(Script_CustomFileExists));
-
-        char importFile[] = "ImportFile";
-        RegisterLuaFunction(importFile, reinterpret_cast<uintptr_t *>(Script_ImportFile));
-
-        char exportFile[] = "ExportFile";
-        RegisterLuaFunction(exportFile, reinterpret_cast<uintptr_t *>(Script_ExportFile));
-
-        char executeCustomLuaFile[] = "ExecuteCustomLuaFile";
-        RegisterLuaFunction(executeCustomLuaFile, reinterpret_cast<uintptr_t *>(Script_ExecuteCustomLuaFile));
-
-        char getQuestLogQuestIds[] = "GetQuestLogQuestIds";
-        RegisterLuaFunction(getQuestLogQuestIds, reinterpret_cast<uintptr_t *>(Script_GetQuestLogQuestIds));
-
-        char getQuestDialogQuestId[] = "GetQuestDialogQuestId";
-        RegisterLuaFunction(getQuestDialogQuestId, reinterpret_cast<uintptr_t *>(Script_GetQuestDialogQuestId));
+        DEBUG_LOG("Registering Lua functions");
+        RegisterLuaFunctions(LuaScope::Game);
     }
 
     void __stdcall Glue_LoadScriptFunctionsHook() {
         auto const loadScriptFunctions = Glue_LoadScriptFunctionsOriginal;
         loadScriptFunctions();
 
-        DEBUG_LOG("Registering Glue Lua functions");
-
-        char writeCustomFile[] = "WriteCustomFile";
-        RegisterLuaFunction(writeCustomFile, reinterpret_cast<uintptr_t *>(Script_WriteCustomFile));
-
-        char readCustomFile[] = "ReadCustomFile";
-        RegisterLuaFunction(readCustomFile, reinterpret_cast<uintptr_t *>(Script_ReadCustomFile));
-
-        char customFileExists[] = "CustomFileExists";
-        RegisterLuaFunction(customFileExists, reinterpret_cast<uintptr_t *>(Script_CustomFileExists));
-
-        char importFile[] = "ImportFile";
-        RegisterLuaFunction(importFile, reinterpret_cast<uintptr_t *>(Script_ImportFile));
-
-        char exportFile[] = "ExportFile";
-        RegisterLuaFunction(exportFile, reinterpret_cast<uintptr_t *>(Script_ExportFile));
-
-        char executeCustomLuaFile[] = "ExecuteCustomLuaFile";
-        RegisterLuaFunction(executeCustomLuaFile, reinterpret_cast<uintptr_t *>(Script_ExecuteCustomLuaFile));
-
-        char encryptPassword[] = "EncryptPassword";
-        RegisterLuaFunction(encryptPassword, reinterpret_cast<uintptr_t *>(Script_EncryptPassword));
-
-        char encryptedServerLogin[] = "EncryptedServerLogin";
-        RegisterLuaFunction(encryptedServerLogin, reinterpret_cast<uintptr_t *>(Script_EncryptedServerLogin));
+        DEBUG_LOG("Registering glue Lua functions");
+        RegisterLuaFunctions(LuaScope::Glue);
     }
+
+    const HookRegistration kHooks[] = {
+        {Offsets::OnSpriteRightClick, &OnSpriteRightClickHook, &OnSpriteRightClickOriginal},
+        {Offsets::ISceneEndPtr, &ISceneEndHook, &ISceneEndOriginal},
+        {Offsets::InvalidFunctionPtrCheck, &InvalidFunctionPtrCheckHook, &InvalidFunctionPtrCheckOriginal},
+        {Offsets::Player_LoadScriptFunctions, &Player_LoadScriptFunctionsHook, &Player_LoadScriptFunctionsOriginal},
+        {Offsets::Glue_LoadScriptFunctions, &Glue_LoadScriptFunctionsHook, &Glue_LoadScriptFunctionsOriginal},
+        {Offsets::FrameScript_CreateEvents, &FrameScript_CreateEventsHook, &FrameScript_CreateEventsOriginal},
+        {Offsets::FrameScript_Object_RegisterScriptEvent, &FrameScript_Object_RegisterScriptEventHook, &FrameScript_Object_RegisterScriptEventOriginal},
+        {Offsets::Framescript_SetEventCount, &Framescript_SetEventCountHook, &Framescript_SetEventCountOriginal},
+    };
 
     // Hooks WowSysMessageOutput::Initialize, which the client calls early in startup on its main thread;
     // SysMsgInitializeHook then opens the debug log and installs every other hook.
     bool load() {
         return MH_Initialize() == MH_OK &&
-               createHook(Offsets::WowSysMessageOutputInitialize, &SysMsgInitializeHook, &SysMsgInitializeOriginal) &&
+               QueueHook(Offsets::WowSysMessageOutputInitialize, &SysMsgInitializeHook, &SysMsgInitializeOriginal) &&
                MH_ApplyQueued() == MH_OK;
     }
 }

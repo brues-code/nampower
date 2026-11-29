@@ -9,6 +9,7 @@
 #include "spellcast.hpp"
 #include "helper.hpp"
 #include "cooldown.hpp"
+#include "registration.hpp"
 #include <sstream>
 
 namespace Nampower {
@@ -1436,4 +1437,22 @@ namespace Nampower {
         FreeGuidString(casterGuidStr);
         FreeGuidString(targetGuidStr);
     }
+
+    const HookRegistration kHooks[] = {
+        {Offsets::CastResultHandler, &CastResultHandlerHook, &CastResultHandlerOriginal},
+        {Offsets::SpellStartHandler, &SpellStartHandlerHook, &SpellStartHandlerOriginal},
+        {Offsets::PeriodicAuraLogHandler, &PeriodicAuraLogHandlerHook, &PeriodicAuraLogHandlerOriginal},
+        {Offsets::SpellNonMeleeDmgLogHandler, &SpellNonMeleeDmgLogHandlerHook, &SpellNonMeleeDmgLogHandlerOriginal},
+        {Offsets::SpellHealingLogHandler, &SpellHealingLogHandlerHook, &SpellHealingLogHandlerOriginal},
+        {Offsets::SpellEnergizeLogHandler, &SpellEnergizeLogHandlerHook, &SpellEnergizeLogHandlerOriginal},
+        {Offsets::ProcResistHandler, &ProcResistHandlerHook, &ProcResistHandlerOriginal},
+        {Offsets::SpellLogMissHandler, &SpellLogMissHandlerHook, &SpellLogMissHandlerOriginal},
+        {Offsets::SpellOrDamageImmuneHandler, &SpellOrDamageImmuneHandlerHook, &SpellOrDamageImmuneHandlerOriginal},
+        {Offsets::UnitCombatLogDispelled, &UnitCombatLogDispelledHook, &UnitCombatLogDispelledOriginal},
+        {Offsets::SpellFailedOtherHandler, &SpellFailedOtherHandlerHook, &SpellFailedOtherHandlerOriginal},
+        {Offsets::Spell_C_SpellFailed, &Spell_C_SpellFailedHook, &Spell_C_SpellFailedOriginal},
+        {Offsets::SpellGo, &SpellGoHook, &SpellGoOriginal},
+        {Offsets::SpellDelayed, &SpellDelayedHook, &SpellDelayedOriginal},
+        {Offsets::Script_SpellTargetUnit, &Script_SpellTargetUnitHook, &Script_SpellTargetUnitOriginal},
+    };
 }

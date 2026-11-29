@@ -1,4 +1,4 @@
-#include "cooldown_scripts.hpp"
+#include "main.hpp"
 
 #include "helper.hpp"
 #include "game.hpp"
@@ -9,6 +9,7 @@
 #include <cstring>
 
 #include "cooldown.hpp"
+#include "registration.hpp"
 
 namespace Nampower {
     // Reusable table reference to reduce memory allocations
@@ -389,4 +390,9 @@ namespace Nampower {
         return 1;
     }
 
+    const LuaFunctionRegistration kLuaFunctions[] = {
+        {"GetSpellIdCooldown", &Script_GetSpellIdCooldown},
+        {"GetItemIdCooldown", &Script_GetItemIdCooldown},
+        {"GetTrinketCooldown", &Script_GetTrinketCooldown},
+    };
 }

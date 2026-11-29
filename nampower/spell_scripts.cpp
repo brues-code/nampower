@@ -2,11 +2,12 @@
 // Created by pmacc on 1/15/2025.
 //
 
-#include "spell_scripts.hpp"
+#include "main.hpp"
 #include "helper.hpp"
 #include "lua_refs.hpp"
 #include "offsets.hpp"
 #include "dbc_fields.hpp"
+#include "registration.hpp"
 #include <cstring>
 #include <set>
 
@@ -985,4 +986,30 @@ namespace Nampower {
         return 4;
     }
 
+    const HookRegistration kHooks[] = {
+        {Offsets::Script_CastSpellByName, &Script_CastSpellByNameHook, &Script_CastSpellByNameOriginal},
+        {Offsets::Script_SpellStopCasting, &Script_SpellStopCastingHook, &Script_SpellStopCastingOriginal},
+        {Offsets::GetSpellSlotFromLua, &GetSpellSlotFromLuaHook, &GetSpellSlotFromLuaOriginal},
+    };
+
+    const LuaFunctionRegistration kLuaFunctions[] = {
+        {"QueueSpellByName", &Script_QueueSpellByName},
+        {"CastSpellByNameNoQueue", &Script_CastSpellByNameNoQueue},
+        {"CastSpellNoQueue", &Script_CastSpellNoQueue},
+        {"IsSpellInRange", &Script_IsSpellInRange},
+        {"IsSpellUsable", &Script_IsSpellUsable},
+        {"GetCurrentCastingInfo", &Script_GetCurrentCastingInfo},
+        {"GetSpellIdForName", &Script_GetSpellIdForName},
+        {"GetSpellNameAndRankForId", &Script_GetSpellNameAndRankForId},
+        {"GetSpellSlotTypeIdForName", &Script_GetSpellSlotTypeIdForName},
+        {"ChannelStopCastingNextTick", &Script_ChannelStopCastingNextTick},
+        {"GetSpellRec", &Script_GetSpellRec},
+        {"GetSpellRecField", &Script_GetSpellRecField},
+        {"GetSpellModifiers", &Script_GetSpellModifiers},
+        {"GetCastInfo", &Script_GetCastInfo},
+        {"GetSpellIconTexture", &Script_GetSpellIconTexture},
+        {"GetSpellPower", &Script_GetSpellPower},
+        {"GetSpellDuration", &Script_GetSpellDuration},
+        {"GetSpellRangeData", &Script_GetSpellRangeData},
+    };
 }

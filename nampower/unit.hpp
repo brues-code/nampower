@@ -74,16 +74,4 @@ namespace Nampower {
     UnitNames GetUnitNames(uint64_t *guid);
     void FireUnitGuidEvent(const UnitNames &names, CustomEvent event);
     void TriggerUnitEvents(const UnitNames &names, uint32_t eventCode);
-
-    extern SendUnitSignalT SendUnitSignalOriginal;
-    void __fastcall SendUnitSignalHook(uint64_t *guid, uint32_t eventCode);
-
-    extern CGGameUI_ShowCombatFeedbackT CGGameUI_ShowCombatFeedbackOriginal;
-    void __fastcall CGGameUI_ShowCombatFeedbackHook(uint64_t *guid, const char *action, int damage, int school, int hitInfo);
-
-    extern CGUnit_C_HandleEnvironmentDamageT CGUnit_C_HandleEnvironmentDamageOriginal;
-    void __fastcall CGUnit_C_HandleEnvironmentDamageHook(uintptr_t *unit, void *dummy_edx, int dmgType, int damage, int absorb, int resist);
-
-    extern UnitCombatLogDamageShieldT UnitCombatLogDamageShieldOriginal;
-    void __fastcall UnitCombatLogDamageShieldHook(uint64_t *targetGuid, uint64_t *unitGuid, uint32_t damage, uint32_t spellSchool);
 }

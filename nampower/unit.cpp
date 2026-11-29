@@ -8,6 +8,7 @@
 #include "game.hpp"
 #include "helper.hpp"
 #include "logging.hpp"
+#include "registration.hpp"
 
 namespace Nampower {
     SendUnitSignalT SendUnitSignalOriginal = nullptr;
@@ -328,4 +329,11 @@ namespace Nampower {
         FreeGuidString(unitGuidStr);
         FreeGuidString(targetGuidString);
     }
+
+    const HookRegistration kHooks[] = {
+        {Offsets::SendUnitSignal, &SendUnitSignalHook, &SendUnitSignalOriginal},
+        {Offsets::CGGameUI_ShowCombatFeedback, &CGGameUI_ShowCombatFeedbackHook, &CGGameUI_ShowCombatFeedbackOriginal},
+        {Offsets::CGUnit_C_HandleEnvironmentDamage, &CGUnit_C_HandleEnvironmentDamageHook, &CGUnit_C_HandleEnvironmentDamageOriginal},
+        {Offsets::UnitCombatLogDamageShield, &UnitCombatLogDamageShieldHook, &UnitCombatLogDamageShieldOriginal},
+    };
 }

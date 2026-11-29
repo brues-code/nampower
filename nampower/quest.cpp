@@ -2,11 +2,12 @@
 // Quest log and dialog quest ID Lua APIs.
 //
 
-#include "quest.hpp"
+#include "main.hpp"
 
 #include "offsets.hpp"
 #include "helper.hpp"
 #include "lua_refs.hpp"
+#include "registration.hpp"
 
 namespace Nampower {
     enum class QuestDialogKind : uint32_t {
@@ -121,4 +122,9 @@ namespace Nampower {
 
         return 1;
     }
+
+    const LuaFunctionRegistration kLuaFunctions[] = {
+        {"GetQuestLogQuestIds", &Script_GetQuestLogQuestIds},
+        {"GetQuestDialogQuestId", &Script_GetQuestDialogQuestId},
+    };
 }

@@ -7,6 +7,7 @@
 #include "helper.hpp"
 #include "offsets.hpp"
 #include "logging.hpp"
+#include "registration.hpp"
 
 namespace Nampower {
     AttackRoundInfo_ReadPacketT AttackRoundInfo_ReadPacketOriginal = nullptr;
@@ -104,4 +105,8 @@ namespace Nampower {
         // Call original function
         attackRoundInfoReadPacket(thisptr, dummy_edx, param_2);
     }
+
+    const HookRegistration kHooks[] = {
+        {Offsets::AttackRoundInfo_ReadPacket, &AttackRoundInfo_ReadPacketHook, &AttackRoundInfo_ReadPacketOriginal},
+    };
 }

@@ -2,12 +2,13 @@
 // Created by pmacc on 4/7/2026.
 //
 
-#include "unit_scripts.hpp"
+#include "main.hpp"
 #include "helper.hpp"
 #include "lua_refs.hpp"
 #include "offsets.hpp"
 #include "party_member_fields.hpp"
 #include "unit_fields.hpp"
+#include "registration.hpp"
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
@@ -536,4 +537,19 @@ namespace Nampower {
 
         return 1;
     }
+
+    const HookRegistration kHooks[] = {
+        {Offsets::GetGUIDFromName, &GetGUIDFromNameHook, &GetGUIDFromNameOriginal},
+        {Offsets::Script_SetRaidTarget, &Script_SetRaidTargetHook, &Script_SetRaidTargetOriginal},
+        {Offsets::CSimpleFrame_GetName, &CSimpleFrame_GetNameHook, &CSimpleFrame_GetNameOriginal},
+    };
+
+    const LuaFunctionRegistration kLuaFunctions[] = {
+        {"GetRaidTargets", &Script_GetRaidTargets},
+        {"GetUnitData", &Script_GetUnitData},
+        {"GetUnitField", &Script_GetUnitField},
+        {"SetMouseoverUnit", &Script_SetMouseoverUnit},
+        {"SetLocalRaidTargetIndex", &Script_SetLocalRaidTargetIndex},
+        {"GetUnitGUID", &Script_GetUnitGUID},
+    };
 }

@@ -13,6 +13,7 @@
 #include "helper.hpp"
 #include "lua_refs.hpp"
 #include "auras.hpp"
+#include "registration.hpp"
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
@@ -160,4 +161,15 @@ namespace Nampower {
         return result;
     }
 
+    const HookRegistration kHooks[] = {
+        {Offsets::CSimpleTop_OnKeyDown, &CSimpleTop_OnKeyDownHook, &CSimpleTop_OnKeyDownOriginal},
+        {Offsets::CSimpleTop_OnKeyUp, &CSimpleTop_OnKeyUpHook, &CSimpleTop_OnKeyUpOriginal},
+    };
+
+    const LuaFunctionRegistration kLuaFunctions[] = {
+        {"QueueScript", &Script_QueueScript},
+        {"GetNampowerVersion", &Script_GetNampowerVersion},
+        {"IsAuraHidden", &Script_IsAuraHidden},
+        {"CombatLogFlush", &Script_CombatLogFlush},
+    };
 }

@@ -3,11 +3,12 @@
 //
 
 #include "custom_events.hpp"
-#include "spellchannel.hpp"
+#include "main.hpp"
 #include "spellcast.hpp"
 #include "logging.hpp"
 #include "offsets.hpp"
 #include "helper.hpp"
+#include "registration.hpp"
 
 namespace Nampower {
     PacketHandlerT SpellChannelStartHandlerOriginal = nullptr;
@@ -168,4 +169,9 @@ namespace Nampower {
         auto const spellChannelUpdateHandler = SpellChannelUpdateHandlerOriginal;
         return spellChannelUpdateHandler(opCode, packet);
     }
+
+    const HookRegistration kHooks[] = {
+        {Offsets::SpellChannelStartHandler, &SpellChannelStartHandlerHook, &SpellChannelStartHandlerOriginal},
+        {Offsets::SpellChannelUpdateHandler, &SpellChannelUpdateHandlerHook, &SpellChannelUpdateHandlerOriginal},
+    };
 }

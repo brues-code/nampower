@@ -7,6 +7,7 @@
 #include "helper.hpp"
 #include "items.hpp"
 #include "offsets.hpp"
+#include "registration.hpp"
 #include <string>
 
 namespace Nampower {
@@ -439,4 +440,15 @@ namespace Nampower {
         lua_pushnumber(luaState, 1);
         return 1;
     }
+
+    const LuaFunctionRegistration kLuaFunctions[] = {
+        {"DisenchantAll", &Script_DisenchantAll},
+        {"GetPlayerAuraDuration", &Script_GetPlayerAuraDuration},
+        {"CancelPlayerAuraSlot", &Script_CancelPlayerAuraSlot},
+        {"CancelPlayerAuraSpellId", &Script_CancelPlayerAuraSpellId},
+        {"LearnTalentRank", &Script_LearnTalentRank},
+        {"PlayerIsMoving", &Script_PlayerIsMoving},
+        {"PlayerIsRooted", &Script_PlayerIsRooted},
+        {"PlayerIsSwimming", &Script_PlayerIsSwimming},
+    };
 }

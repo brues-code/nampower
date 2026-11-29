@@ -1,7 +1,8 @@
-#include "file_scripts.hpp"
+#include "main.hpp"
 
 #include "helper.hpp"
 #include "offsets.hpp"
+#include "registration.hpp"
 
 #include <cstring>
 #include <fstream>
@@ -576,4 +577,14 @@ namespace Nampower {
         return 0;
     }
 
+    const LuaFunctionRegistration kLuaFunctions[] = {
+        {"WriteCustomFile", &Script_WriteCustomFile, LuaScope::GameAndGlue},
+        {"ReadCustomFile", &Script_ReadCustomFile, LuaScope::GameAndGlue},
+        {"CustomFileExists", &Script_CustomFileExists, LuaScope::GameAndGlue},
+        {"ImportFile", &Script_ImportFile, LuaScope::GameAndGlue},
+        {"ExportFile", &Script_ExportFile, LuaScope::GameAndGlue},
+        {"ExecuteCustomLuaFile", &Script_ExecuteCustomLuaFile, LuaScope::GameAndGlue},
+        {"EncryptPassword", &Script_EncryptPassword, LuaScope::Glue},
+        {"EncryptedServerLogin", &Script_EncryptedServerLogin, LuaScope::Glue},
+    };
 }

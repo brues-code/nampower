@@ -2,6 +2,7 @@
 
 #include "cooldown.hpp"
 #include "items.hpp"
+#include "registration.hpp"
 
 #include <cstdio>
 #include <cstring>
@@ -186,4 +187,9 @@ namespace Nampower {
 
         return result;
     }
+
+    const HookRegistration kHooks[] = {
+        {Offsets::CGTooltip_SetItem, &CGTooltip_SetItemHook, &CGTooltip_SetItemOriginal},
+        {Offsets::SpellParserParseText, &SpellParserParseTextHook, &SpellParserParseTextOriginal},
+    };
 }

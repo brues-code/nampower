@@ -201,8 +201,6 @@ namespace Nampower {
 
     using XMLNode_GetAttributeByNameT = uint32_t (__thiscall *)(void *thisptr, const char *name);
 
-    void RegisterLuaFunction(char *, uintptr_t *func);
-
     void LuaCall(const char *code);
 
     uintptr_t *GetLuaStatePtr();
@@ -238,6 +236,4 @@ namespace Nampower {
     void SetAttackTarget(uint64_t target);
 
     const char *GetStringCvar(const char *cvar);
-
-
 }

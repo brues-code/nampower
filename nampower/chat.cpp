@@ -2,6 +2,7 @@
 
 #include "logging.hpp"
 #include "offsets.hpp"
+#include "registration.hpp"
 
 #include <cstdint>
 #include <cstring>
@@ -170,4 +171,8 @@ namespace Nampower {
             orig(unitPtr, dummy_edx, chatType, msg);
         }
     }
+
+    const HookRegistration kHooks[] = {
+        {Offsets::CGUnit_C_AddChatBubble, &CGUnit_C_AddChatBubbleHook, &CGUnit_C_AddChatBubbleOriginal},
+    };
 }

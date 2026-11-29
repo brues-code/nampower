@@ -18,6 +18,8 @@ set(SOURCE_FILES
         custom_events.cpp
         settings.hpp
         settings.cpp
+        registration.hpp
+        registration.cpp
         chat.hpp
         chat.cpp
         offsets.hpp
@@ -25,19 +27,14 @@ set(SOURCE_FILES
         helper.hpp
         spellcast.hpp
         spellcast.cpp
-        spellchannel.hpp
         spellchannel.cpp
         spellevents.hpp
         spellevents.cpp
         misc_scripts.hpp
         misc_scripts.cpp
-        file_scripts.hpp
         file_scripts.cpp
-        spell_scripts.hpp
         spell_scripts.cpp
-        cooldown_scripts.hpp
         cooldown_scripts.cpp
-        item_scripts.hpp
         item_scripts.cpp
         items.hpp
         items.cpp
@@ -55,7 +52,6 @@ set(SOURCE_FILES
         autoattack.cpp
         player_scripts.hpp
         player_scripts.cpp
-        unit_scripts.hpp
         unit_scripts.cpp
         pet.hpp
         pet.cpp
@@ -63,7 +59,6 @@ set(SOURCE_FILES
         unit.cpp
         tooltip.hpp
         tooltip.cpp
-        quest.hpp
         quest.cpp
 )
 

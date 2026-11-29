@@ -8,6 +8,7 @@
 #include "helper.hpp"
 #include "logging.hpp"
 #include "offsets.hpp"
+#include "registration.hpp"
 
 #include <map>
 #include <cstdlib>
@@ -320,4 +321,11 @@ namespace Nampower {
         DEBUG_LOG("Saving greater demon react state slot=" << spellSlot << " actionData=" << actionData);
         SaveGreaterDemonPreferences(spellSlot, actionData);
     }
+
+    const HookRegistration kHooks[] = {
+        {Offsets::CGPetInfo_SetPet, &CGPetInfo_SetPetHook, &CGPetInfo_SetPetOriginal},
+        {Offsets::TogglePetSlotAutocast, &TogglePetSlotAutocastHook, &TogglePetSlotAutocastOriginal},
+        {Offsets::CGPetInfo_GetPetSpellAction, &CGPetInfo_GetPetSpellActionHook, &CGPetInfo_GetPetSpellActionOriginal},
+        {Offsets::CGPetInfo_SendPetAction, &CGPetInfo_SendPetActionHook, &CGPetInfo_SendPetActionOriginal},
+    };
 }

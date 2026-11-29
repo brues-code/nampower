@@ -1,4 +1,4 @@
-#include "item_scripts.hpp"
+#include "main.hpp"
 
 #include "dbc_fields.hpp"
 #include "helper.hpp"
@@ -6,6 +6,7 @@
 #include "logging.hpp"
 #include "lua_refs.hpp"
 #include "offsets.hpp"
+#include "registration.hpp"
 
 #include <string>
 #include <array>
@@ -1425,5 +1426,20 @@ namespace Nampower {
         return 2;
     }
 
-
+    const LuaFunctionRegistration kLuaFunctions[] = {
+        {"GetItemLevel", &Script_GetItemLevel},
+        {"GetItemStats", &Script_GetItemStats},
+        {"StartItemExport", &Script_StartItemExport},
+        {"GetItemStatsField", &Script_GetItemStatsField},
+        {"FindPlayerItemSlot", &Script_FindPlayerItemSlot},
+        {"GetEquippedItems", &Script_GetEquippedItems},
+        {"GetEquippedItem", &Script_GetEquippedItem},
+        {"GetBagItems", &Script_GetBagItems},
+        {"GetBagItem", &Script_GetBagItem},
+        {"UseItemIdOrName", &Script_UseItemIdOrName},
+        {"UseTrinket", &Script_UseTrinket},
+        {"GetTrinkets", &Script_GetTrinkets},
+        {"GetItemIconTexture", &Script_GetItemIconTexture},
+        {"GetAmmo", &Script_GetAmmo},
+    };
 }
