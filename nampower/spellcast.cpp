@@ -19,7 +19,7 @@ namespace Nampower {
     Spell_C_HandleTerrainClickT Spell_C_HandleTerrainClickOriginal = nullptr;
     CGWorldFrame_OnLayerTrackTerrainT CGWorldFrame_OnLayerTrackTerrainOriginal = nullptr;
 
-    bool __fastcall Spell_C_CastSpellHook(uint32_t *casterUnit, uint32_t spellId, game::CGItem_C *item,
+    bool __fastcall Spell_C_CastSpellHook(uintptr_t *casterUnit, uint32_t spellId, game::CGItem_C *item,
                                           std::uint64_t guid);
 
     void SetReleaseAction(uint32_t input) {
@@ -410,7 +410,7 @@ namespace Nampower {
     }
 
     bool
-    __fastcall Spell_C_CastSpellHook(uint32_t *casterUnit, uint32_t spellId,
+    __fastcall Spell_C_CastSpellHook(uintptr_t *casterUnit, uint32_t spellId,
                           game::CGItem_C *item,
                           std::uint64_t guid) {
         // it is possible when spamming to attempt to cast before queues are processed
