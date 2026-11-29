@@ -43,7 +43,7 @@ namespace Nampower {
             return 0;
         }
 
-        auto *unitFields = *reinterpret_cast<game::UnitFields **>(petUnit + 68);
+        auto *unitFields = game::GetUnitFields(petUnit);
         if (!unitFields) {
             return 0;
         }

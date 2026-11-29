@@ -176,6 +176,5 @@ struct EVENT_DATA_KEY {
 struct SpellSlotCacheEntry {
     int32_t slot;
     uint32_t type;
-    std::string cachedNameLower;
-    std::string cachedRankLower;
+    uint32_t spellId; // the spell the slot held, so a hit is checked against the book as it is now
 };

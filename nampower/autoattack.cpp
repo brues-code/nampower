@@ -23,14 +23,14 @@ namespace Nampower {
             eventToTrigger = CustomEvent::AUTO_ATTACK_SELF;
         }
 
-        char *attackerGuidStr = ConvertGuidToString(attackerGuid);
-        char *targetGuidStr = ConvertGuidToString(targetGuid);
+        GuidString const attackerGuidStr{attackerGuid};
+        GuidString const targetGuidStr{targetGuid};
 
         FireCustomEvent(
             eventToTrigger,
             format,
-            attackerGuidStr,
-            targetGuidStr,
+            attackerGuidStr.c_str(),
+            targetGuidStr.c_str(),
             totalDamage,
             hitInfo,
             victimState,
@@ -39,8 +39,6 @@ namespace Nampower {
             totalAbsorb,
             totalResist);
 
-        FreeGuidString(attackerGuidStr);
-        FreeGuidString(targetGuidStr);
     }
 
     void __fastcall AttackRoundInfo_ReadPacketHook(void *thisptr, void *dummy_edx,

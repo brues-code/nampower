@@ -52,12 +52,6 @@ namespace Nampower {
         int partyPetIndex = 0;  // 1-4, 0 = none
         int raidIndex = 0;      // 1-40, 0 = none
         int raidPetIndex = 0;   // 1-40, 0 = none
-
-        bool any() const {
-            return player || pet || target || npc || mouseover ||
-                   partyIndex > 0 || partyPetIndex > 0 ||
-                   raidIndex > 0 || raidPetIndex > 0;
-        }
     };
 
     using CGGameUI_GetPartyMemberT    = uint64_t (__fastcall *)(uint32_t index);
@@ -70,8 +64,4 @@ namespace Nampower {
 
     using CGGameUI_ShowCombatFeedbackT = void (__fastcall *)(uint64_t *guid, const char *action, int damage, int school, int hitInfo);
     using SignalEventParamUnitCombatT  = int (__cdecl *)(uint32_t eventCode, const char *format, const char *unit, const char *action, const char *critIndicator, int damage, int school);
-
-    UnitNames GetUnitNames(uint64_t *guid);
-    void FireUnitGuidEvent(const UnitNames &names, CustomEvent event);
-    void TriggerUnitEvents(const UnitNames &names, uint32_t eventCode);
 }

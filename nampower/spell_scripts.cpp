@@ -9,7 +9,6 @@
 #include "dbc_fields.hpp"
 #include "registration.hpp"
 #include <cstring>
-#include <set>
 
 namespace Nampower {
     LuaScriptT Script_CastSpellByNameOriginal = nullptr;
@@ -71,8 +70,8 @@ namespace Nampower {
             lua_pushnumber(luaState, 0);
         }
 
-        auto const attackPtr = playerUnit + 0x312; // auto attacking
-        if (attackPtr && *reinterpret_cast<uint32_t *>(attackPtr) > 0) {
+        // auto attacking: the uint32 at byte 0xC48 of the player unit
+        if (playerUnit && *reinterpret_cast<uint32_t *>(playerUnit + 0x312) > 0) {
             lua_pushnumber(luaState, 1);
         } else {
             lua_pushnumber(luaState, 0);
@@ -119,7 +118,7 @@ namespace Nampower {
 
         PushTableValue(luaState, LuaFields::castId, castParams->castId);
         PushTableValue(luaState, LuaFields::spellId, castParams->spellId);
-        PushTableValue(luaState, LuaFields::guid, ConvertGuidToString(castParams->guid));
+        PushTableValue(luaState, LuaFields::guid, GuidString{castParams->guid}.c_str());
         PushTableValue(luaState, LuaFields::castType, static_cast<uint32_t>(castParams->castType));
         PushTableValue(luaState, LuaFields::castStartS, castStartTimeWow);
         PushTableValue(luaState, LuaFields::castEndS, castEndTimeWow);
@@ -292,6 +291,28 @@ namespace Nampower {
         return dx * dx + dy * dy < reach * reach;
     }
 
+    // whether the spell's first effect targets something a range check can measure
+    bool HasRangeCheckedTarget(const game::SpellRec *spell) {
+        switch (spell->EffectImplicitTargetA[0]) {
+            case game::TARGET_UNIT_CASTER:
+            case game::TARGET_UNIT_CASTER_PET:
+            case game::TARGET_UNIT_ENEMY:
+            case game::TARGET_UNIT_FRIEND:
+            case game::TARGET_GAMEOBJECT:
+            case game::TARGET_UNIT:
+            case game::TARGET_LOCKED:
+            case game::TARGET_UNIT_PARTY:
+            case game::TARGET_UNIT_FRIEND_CHAIN_HEAL:
+            case game::TARGET_LOCATION_CASTER_TARGET_POSITION:
+            case game::TARGET_UNIT_RAID:
+            case game::TARGET_UNIT_RAID_AND_CLASS:
+            case game::TARGET_LOCATION_UNIT_POSITION:
+                return true;
+            default:
+                return false;
+        }
+    }
+
     uint32_t __fastcall Script_IsSpellInRange(uintptr_t *luaState) {
         auto param1IsString = lua_isstring(luaState, 1);
         auto param1IsNumber = lua_isnumber(luaState, 1);
@@ -318,36 +339,12 @@ namespace Nampower {
 
             auto spell = game::GetSpellInfo(spellId);
             if (spell) {
-                std::set<uint32_t> validTargetTypes = {
-                    game::TARGET_UNIT_CASTER,
-                    game::TARGET_UNIT_CASTER_PET,
-                    game::TARGET_UNIT_ENEMY,
-                    game::TARGET_UNIT_FRIEND,
-                    game::TARGET_GAMEOBJECT,
-                    game::TARGET_UNIT,
-                    game::TARGET_LOCKED,
-                    game::TARGET_UNIT_PARTY,
-                    game::TARGET_UNIT_FRIEND_CHAIN_HEAL,
-                    game::TARGET_LOCATION_CASTER_TARGET_POSITION,
-                    game::TARGET_UNIT_RAID,
-                    game::TARGET_UNIT_RAID_AND_CLASS,
-                    game::TARGET_LOCATION_UNIT_POSITION};
-
-                if (validTargetTypes.count(spell->EffectImplicitTargetA[0]) == 0) {
-                    DEBUG_LOG("Invalid target type " << spell->EffectImplicitTargetA[0] << " for IsSpellInRange spellId:" << spellId);
+                if (!HasRangeCheckedTarget(spell)) {
                     lua_pushnumber(luaState, -1.0);
                     return 1;
                 }
 
-                char *target;
-
-                if (lua_isstring(luaState, 2)) {
-                    target = lua_tostring(luaState, 2);
-                } else {
-                    char defaultTarget[] = "target";
-                    target = defaultTarget;
-                }
-
+                auto const target = lua_isstring(luaState, 2) ? lua_tostring(luaState, 2) : "target";
                 uint64_t targetGUID = GetUnitGuidFromString(target);
 
                 const auto playerGuid = game::ClntObjMgrGetActivePlayerGuid();
@@ -762,68 +759,48 @@ namespace Nampower {
     }
 
     uint32_t __fastcall GetSpellSlotFromLuaHook(uintptr_t *luaState, uint32_t *slot, uint32_t *type) {
-        // Check if first parameter is not a number
-        if (lua_isnumber(luaState, 1) == 0) {
-            const char *spellStr = lua_tostring(luaState, 1);
-
-            // Check if string starts with "spellId:" (case-insensitive)
-            if (_strnicmp(spellStr, "spellId:", 8) == 0) {
-                // Extract spell ID from string
-                uint32_t spellId = atoi(spellStr + 8);
-
-                if (spellId > 0) {
-                    // Check if second parameter has "pet"
-                    uint32_t bookType = 0;
-                    if (lua_isstring(luaState, 2)) {
-                        const char *bookTypeStr = lua_tostring(luaState, 2);
-                        if (_strcmpi(bookTypeStr, "pet") == 0) {
-                            bookType = 1;
-                        }
-                    }
-
-                    uint32_t spellSlot = ConvertSpellIdToSpellSlot(spellId, bookType);
-                    if(!spellSlot){
-                        lua_error(luaState, "Unable convert spell id to spell slot.");
-                        return 0;
-                    }
-
-                    if (slot) {
-                        *slot = spellSlot;
-                    }
-                    if (type) {
-                        *type = bookType; // Use the requested bookType
-                    }
-
-                    return 1;
-                } else {
-                    lua_error(luaState, "Unable parse spell id.  Format is spellId:123.");
-                    return 0;
-                }
-            } else {
-                uint32_t bookType;
-                auto spellSlot =  GetSpellSlotAndTypeForName(spellStr, &bookType);
-                // returns -1 or large number if spell not found
-                if (spellSlot < 0 || spellSlot > 100000) {
-                    lua_error(luaState, "Unable to find spell slot for spell name.");
-                    return 0;
-                } else {
-                    if (slot) {
-                        *slot = spellSlot;
-                    }
-                    if (type) {
-                        *type = bookType;
-                    }
-                }
-
-                return 1;
-            }
-        } else {
+        // the client handles numeric slots and raises its own usage error for anything that is not a string
+        if (lua_isnumber(luaState, 1) || !lua_isstring(luaState, 1)) {
             auto const getSpellSlotFromLua = GetSpellSlotFromLuaOriginal;
-            // Fall back to original function
             return getSpellSlotFromLua(luaState, slot, type);
         }
 
-        return 0;
+        const char *spellStr = lua_tostring(luaState, 1);
+        int32_t spellSlot;
+        uint32_t bookType = 0;
+
+        if (_strnicmp(spellStr, "spellId:", 8) == 0) {
+            auto const spellId = static_cast<uint32_t>(atoi(spellStr + 8));
+            if (spellId == 0) {
+                lua_error(luaState, "Unable parse spell id.  Format is spellId:123.");
+                return 0;
+            }
+
+            if (lua_isstring(luaState, 2) && _stricmp(lua_tostring(luaState, 2), "pet") == 0) {
+                bookType = 1;
+            }
+
+            spellSlot = ConvertSpellIdToSpellSlot(spellId, bookType);
+            if (spellSlot < 0) {
+                lua_error(luaState, "Unable convert spell id to spell slot.");
+                return 0;
+            }
+        } else {
+            spellSlot = GetSpellSlotAndTypeForName(spellStr, &bookType);
+            // the client returns -1 or a large number when the spell is not found
+            if (spellSlot < 0 || spellSlot > 100000) {
+                lua_error(luaState, "Unable to find spell slot for spell name.");
+                return 0;
+            }
+        }
+
+        if (slot) {
+            *slot = static_cast<uint32_t>(spellSlot);
+        }
+        if (type) {
+            *type = bookType;
+        }
+        return 1;
     }
 
     uint32_t __fastcall Script_GetSpellPower(uintptr_t *luaState) {

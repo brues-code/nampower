@@ -71,7 +71,7 @@ namespace Nampower {
             return 1;
         }
 
-        auto *unitFields = *reinterpret_cast<game::UnitFields **>(unit + 68);
+        auto *unitFields = game::GetUnitFields(unit);
         if (!unitFields) {
             lua_pushnil(luaState);
             return 1;
@@ -159,7 +159,7 @@ namespace Nampower {
             return 1;
         }
 
-        auto *unitFields = *reinterpret_cast<game::UnitFields **>(unit + 68);
+        auto *unitFields = game::GetUnitFields(unit);
         if (!unitFields) {
             lua_pushnil(luaState);
             return 1;
@@ -257,38 +257,18 @@ namespace Nampower {
             return 0;
         }
 
-        const char *unitStr = lua_tostring(luaState, 1);
-        int32_t raidTargetIndex = static_cast<int32_t>(lua_tonumber(luaState, 2)) - 1;
-
-        uint64_t targetGuid = GetUnitGuidFromString(unitStr);
-        if (targetGuid == 0) {
-            return 0;
-        }
-
-        auto localPlayer = game::GetObjectPtr(game::ClntObjMgrGetActivePlayerGuid());
-        auto targetUnit = game::GetObjectPtr(targetGuid);
-        if (!localPlayer || !targetUnit) {
-            return 0;
-        }
-
-        using CGUnit_C_CanInteractT = uint32_t (__thiscall *)(uintptr_t *thisPtr, uintptr_t *target);
-        auto const canInteract =
-            reinterpret_cast<CGUnit_C_CanInteractT>(static_cast<uint32_t>(Offsets::CGUnit_C_CanInteract));
-        auto const *targetObject = reinterpret_cast<game::CGObject const *>(targetUnit);
-        if (targetObject->m_obj &&
-            targetObject->m_obj->m_type == game::TYPE_OBJECT &&
-            !canInteract(localPlayer, targetUnit)) {
-            auto const targetTypeMask = targetObject->m_obj->m_type;
-
-            if (((targetTypeMask >> 4) & 1) != 0) {
-                lua_error(luaState, "Cannot set raid target index: player cannot interact with object");
-                return 0;
-            }
-        }
-
-        if (raidTargetIndex >= 8) {
+        // 1-8 picks a mark, 0 clears the unit's mark
+        auto const raidTargetIndex = static_cast<int32_t>(lua_tonumber(luaState, 2)) - 1;
+        if (raidTargetIndex < -1 || raidTargetIndex >= 8) {
             lua_error(luaState, "SetLocalRaidTargetIndex: raidTargetIndex must be in range 0-8");
             return 0;
+        }
+
+        auto const targetGuid = GetUnitGuidFromString(lua_tostring(luaState, 1));
+        auto const targetUnit = targetGuid ? game::GetObjectPtr(targetGuid) : nullptr;
+        if (!targetUnit) {
+            lua_pushnumber(luaState, 0);
+            return 1;
         }
 
         using CGUnit_C_NamePlateUpdateRaidTargetT = void (__thiscall *)(uintptr_t *thisPtr);
@@ -296,42 +276,35 @@ namespace Nampower {
             reinterpret_cast<CGUnit_C_NamePlateUpdateRaidTargetT>(
                 static_cast<uint32_t>(Offsets::CGUnit_C_NamePlateUpdateRaidTarget));
 
-        auto raidTargets =
+        auto const raidTargets =
             reinterpret_cast<uint64_t *>(static_cast<uint32_t>(Offsets::CGRaidInfo_m_raidtargets));
 
-        // if raidTargetIndex is valid and already has the targetGuid, do nothing
         if (raidTargetIndex >= 0 && raidTargets[raidTargetIndex] == targetGuid) {
+            lua_pushnumber(luaState, 1);
             return 1;
         }
 
-        // Clear out previous mark for this guid if there was one
+        // a unit holds at most one mark
         for (uint32_t i = 0; i < 8; ++i) {
-            if (i == static_cast<uint32_t>(raidTargetIndex) || raidTargets[i] != targetGuid) {
-                continue;
-            }
-
-            raidTargets[i] = 0;
-        }
-
-        auto const previousTargetGuid = raidTargets[raidTargetIndex];
-        // Update the nameplate for the previous guid for the mark we are going to use
-        if (previousTargetGuid != 0) {
-            raidTargets[raidTargetIndex] = 0;
-
-            auto previousTargetUnit = game::GetObjectPtr(previousTargetGuid);
-            if (previousTargetUnit) {
-                namePlateUpdateRaidTarget(previousTargetUnit);
+            if (raidTargets[i] == targetGuid) {
+                raidTargets[i] = 0;
             }
         }
 
-        // Store new mark if >= 0, -1 means clear
         if (raidTargetIndex >= 0) {
+            // the mark moves off the unit that held it
+            auto const previousTargetGuid = raidTargets[raidTargetIndex];
             raidTargets[raidTargetIndex] = targetGuid;
+            if (previousTargetGuid != 0) {
+                if (auto const previousTargetUnit = game::GetObjectPtr(previousTargetGuid)) {
+                    namePlateUpdateRaidTarget(previousTargetUnit);
+                }
+            }
         }
 
-        // Update the nameplate for the new guid for the mark we are going to use
         namePlateUpdateRaidTarget(targetUnit);
 
+        lua_pushnumber(luaState, 1);
         return 1;
     }
 

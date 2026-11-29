@@ -66,8 +66,6 @@ namespace Nampower {
     extern CastQueue gNonGcdCastQueue;
     extern CastQueue gCastHistory;
 
-    extern bool gScriptQueued;
-    extern bool gQueuesProcessed;
 
     using RangeCheckSelectedT = bool (__fastcall *)(uintptr_t *playerUnit, const game::SpellRec *,
                                                     std::uint64_t targetGuid, char ignoreErrors);
@@ -80,7 +78,7 @@ namespace Nampower {
     using SignalEventT = void (__fastcall *)(game::Events);
     using PacketHandlerT = int (__stdcall *)(uint32_t *opCode, CDataStore *packet);
     using FastCallPacketHandlerT = int (__fastcall *)(uint32_t unk, uint32_t opCode, uint32_t unk2, CDataStore *packet);
-    using ISceneEndT = int *(__fastcall *)(uintptr_t *unk);
+    using UIRenderRootT = void (__stdcall *)(const float *bounds, float elapsed);
     using EndSceneT = int (__fastcall *)(uintptr_t *unk);
     using OnSpriteRightClickT = int (__fastcall *)(uint64_t objectGUID);
     using CGGameUI_TargetT = void (__stdcall *)(uint64_t objectGUID);
@@ -109,7 +107,7 @@ namespace Nampower {
             float unk4);
     using Spell_C_GetCastTimeT = uint32_t (__fastcall *)(uint32_t spellId, uint64_t *casterGuid, int avoidRounding);
     using Spell_C_GetSpellCooldownT = int (__fastcall *)(uint32_t spellId, uint32_t isPetSpell,
-                                                         uint32_t *duration, uint64_t *startTime, uint32_t *enable);
+                                                         uint32_t *duration, uint32_t *startTime, uint32_t *enable);
     using Spell_C_IsSpellUsableT = int (__fastcall *)(const game::SpellRec *spellRec, uint32_t *usesManaReturn);
     using Spell_C_GetSpellRadiusT = float (__fastcall *)();
     using Spell_C_GetSpellModifiersT = void (__fastcall *)(const game::SpellRec *spellRec, int *returnVal, game::SpellModOp modOp);
@@ -153,6 +151,8 @@ namespace Nampower {
     using lua_tonumberT = double (__fastcall *)(uintptr_t *, int);
     using lua_pushnumberT = void (__fastcall *)(uintptr_t *, double);
     using lua_pushstringT = void (__fastcall *)(uintptr_t *, char *);
+    using lua_pushlstringT = void (__fastcall *)(uintptr_t *, const char *, uint32_t);
+    using lua_strlenT = uint32_t (__fastcall *)(uintptr_t *, int);
     using lua_pushbooleanT = void (__fastcall *)(uintptr_t *, bool);
     using lua_pcallT = int (__fastcall *)(uintptr_t *, int nArgs, int nResults, int errFunction);
     using lua_pushnilT = void (__fastcall *)(uintptr_t *);

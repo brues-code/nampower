@@ -20,6 +20,8 @@ namespace Nampower {
     extern lua_tonumberT lua_tonumber;
     extern lua_pushnumberT lua_pushnumber;
     extern lua_pushstringT lua_pushstring;
+    extern lua_pushlstringT lua_pushlstring;
+    extern lua_strlenT lua_strlen;
     extern lua_pushbooleanT lua_pushboolean;
     extern lua_pushnilT lua_pushnil;
     extern lua_newtableT lua_newtable;
@@ -47,7 +49,8 @@ namespace Nampower {
 
     uint32_t GetSpellIdFromSpellName(const char *spellName);
 
-    uint32_t ConvertSpellIdToSpellSlot(uint32_t spellId, uint32_t bookType);
+    // the spellbook slot that holds spellId, or -1
+    int32_t ConvertSpellIdToSpellSlot(uint32_t spellId, uint32_t bookType);
 
     void ClearSpellSlotCaches();
 
@@ -67,15 +70,20 @@ namespace Nampower {
 
     uint32_t GetGcdOrCooldownForSpell(uint32_t spellId);
 
-    uint32_t GetRemainingGcdOrCooldownForSpell(uint32_t spellId);
-
     uint32_t GetRemainingCooldownForSpell(uint32_t spellId);
 
     bool IsSpellOnCooldown(uint32_t spellId);
 
-    extern const char kNilGuidStr[];
-    char *ConvertGuidToString(uint64_t guid);
-    void FreeGuidString(char *str);
+    // A GUID as "0x" and 16 hex digits, formatted on the stack
+    class GuidString {
+    public:
+        explicit GuidString(uint64_t guid);
+        const char *c_str() const { return text_; }
+
+    private:
+        char text_[19];
+    };
+
     void PushGuidString(uintptr_t *luaState, uint64_t guid);
     bool IsValidAsciiString(const char *str);
     std::string GetAddonOrFrameName(void *frame);

@@ -725,6 +725,8 @@ namespace Nampower {
                 if (item) {
                     PushBagCGItemToTable(luaState, -999, slot, item);
                 } else {
+                    // so the next item in the slot is pushed even when it matches the last one
+                    equippedItemDataCache[slot] = CachedItemData();
                     lua_pushnumber(luaState, static_cast<double>(slot + 1));
                     lua_pushnil(luaState);
                     lua_settable(luaState, -3);
@@ -853,6 +855,10 @@ namespace Nampower {
 
         auto playerGuid = game::ClntObjMgrGetActivePlayerGuid();
         auto player = game::GetObjectPtr(playerGuid);
+        if (!player) {
+            lua_pushnil(luaState);
+            return 1;
+        }
         auto inventory = game::GetPlayerInventoryPtr(player);
 
         game::CGItem_C *item = nullptr;
@@ -956,6 +962,9 @@ namespace Nampower {
         if (bagIndex == 0 || bagIndex == -1) {
             const auto playerGuid = game::ClntObjMgrGetActivePlayerGuid();
             const auto player = game::GetObjectPtr(playerGuid);
+            if (!player) {
+                return 0;
+            }
             const auto inventory = game::GetPlayerInventoryPtr(player);
 
             if (bagIndex == 0) {

@@ -18,14 +18,17 @@
 #include <cctype>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 
 namespace Nampower {
     CSimpleTop_OnKeyDownT CSimpleTop_OnKeyDownOriginal = nullptr;
     CSimpleTop_OnKeyUpT CSimpleTop_OnKeyUpOriginal = nullptr;
 
-    bool gScriptQueued;
-    int gScriptPriority = 1;
-    char *queuedScript;
+    namespace {
+        // a copy, because Lua may collect the argument's string before the script runs
+        std::string queuedScript;
+        int gScriptPriority = 1;
+    }
 
     uint32_t __fastcall Script_GetNampowerVersion(uintptr_t *luaState) {
         lua_pushnumber(luaState, MAJOR_VERSION);
@@ -52,16 +55,8 @@ namespace Nampower {
                 if (script != nullptr && strlen(script) > 0) {
                     // save the script to be run later
                     queuedScript = script;
-                    gScriptQueued = true;
-
-                    // check if priority is set
-                    if (lua_isnumber(luaState, 2)) {
-                        gScriptPriority = (int) lua_tonumber(luaState, 2);
-
-                        DEBUG_LOG("Queuing script priority " << gScriptPriority << ": " << script);
-                    } else {
-                        DEBUG_LOG("Queuing script: " << script);
-                    }
+                    gScriptPriority = lua_isnumber(luaState, 2) ? static_cast<int>(lua_tonumber(luaState, 2)) : 1;
+                    DEBUG_LOG("Queuing script priority " << gScriptPriority << ": " << queuedScript);
                 }
             } else {
                 DEBUG_LOG("Invalid script");
@@ -77,7 +72,7 @@ namespace Nampower {
     }
 
     bool RunQueuedScript(int priority) {
-        if (gScriptQueued && gScriptPriority == priority) {
+        if (!queuedScript.empty() && gScriptPriority == priority) {
             auto currentTime = GetTime();
 
             auto effectiveCastEndMs = EffectiveCastEndMs();
@@ -86,9 +81,11 @@ namespace Nampower {
 
             if (delay <= currentTime) {
                 DEBUG_LOG("Running queued script priority " << gScriptPriority << ": " << queuedScript);
-                LuaCall(queuedScript);
-                gScriptQueued = false;
+                // the script may queue another one
+                auto const script = std::move(queuedScript);
+                queuedScript.clear();
                 gScriptPriority = 1;
+                LuaCall(script.c_str());
                 return true;
             }
         }

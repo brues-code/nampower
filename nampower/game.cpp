@@ -34,29 +34,6 @@
 #include <cstdint>
 
 namespace game {
-    namespace {
-        // CGUnit_C descriptor pointer is stored at object + 0x110 in this client build.
-        constexpr uintptr_t kUnitDescriptorPtrOffset = 0x110;
-        constexpr uintptr_t kOwnerGuidOffset = 0x10;
-        constexpr uintptr_t kOwnerGuidFallbackOffset = 0x20;
-        constexpr uintptr_t kPetGuidOffset = 0x08;
-        constexpr uintptr_t kTargetGuidOffset = 0x28;
-
-        uint8_t *GetUnitDescriptor(uintptr_t *unit) {
-            if (!unit) {
-                return nullptr;
-            }
-
-            auto descriptorPtr = *reinterpret_cast<uintptr_t *>(reinterpret_cast<uint8_t *>(unit) +
-                                                                kUnitDescriptorPtrOffset);
-            if (descriptorPtr == 0) {
-                return nullptr;
-            }
-
-            return reinterpret_cast<uint8_t *>(descriptorPtr);
-        }
-    }
-
     bool EventHasListeners(uint32_t eventCode) {
         // The event table holds a 0x10-byte record per event code with its first listener node at +0xC.
         // A null node or one with the low bit set (the list terminator) means no listeners; this is the
@@ -192,6 +169,11 @@ namespace game {
         return *reinterpret_cast<std::uint64_t *>(Offsets::SelectedCharacterGuid);
     }
 
+    UnitFields *GetUnitFields(uintptr_t *unit) {
+        // the CGUnit_C's field pointer sits at byte 0x110
+        return unit ? *reinterpret_cast<UnitFields **>(reinterpret_cast<uint8_t *>(unit) + 0x110) : nullptr;
+    }
+
     UnitFields *GetActivePlayerUnitFields() {
         auto const playerGuid = ClntObjMgrGetActivePlayerGuid();
         auto *playerUnit = GetObjectPtr(playerGuid);
@@ -199,7 +181,7 @@ namespace game {
             return nullptr;
         }
 
-        return *reinterpret_cast<UnitFields **>(playerUnit + 68);
+        return GetUnitFields(playerUnit);
     }
 
     std::uint64_t GetCurrentTargetGuid() {
@@ -236,7 +218,7 @@ namespace game {
             return 0.0f;
         }
 
-        auto *unitFields = *reinterpret_cast<UnitFields **>(unit + 68);
+        auto *unitFields = GetUnitFields(unit);
 
         if (unitFields == nullptr) {
             return 0.0f;
@@ -246,44 +228,25 @@ namespace game {
     }
 
     uint64_t UnitGetTargetGuid(uintptr_t *unit) {
-        if (!unit) {
-            return 0;
-        }
-
-        auto *unitFields = *reinterpret_cast<UnitFields **>(unit + 68);
-
-        if (unitFields == nullptr) {
-            return 0;
-        }
-
-        return unitFields->target;
+        auto const *unitFields = GetUnitFields(unit);
+        return unitFields ? unitFields->target : 0;
     }
 
     uint64_t UnitGetOwnerGuid(uintptr_t *unit) {
-        auto *desc = GetUnitDescriptor(unit);
-        if (!desc) {
+        auto const *unitFields = GetUnitFields(unit);
+        if (!unitFields) {
             return 0;
         }
-
-        uint32_t low = *reinterpret_cast<uint32_t *>(desc + kOwnerGuidOffset);
-        uint32_t high = *reinterpret_cast<uint32_t *>(desc + kOwnerGuidOffset + sizeof(uint32_t));
-        if (low == 0 && high == 0) {
-            low = *reinterpret_cast<uint32_t *>(desc + kOwnerGuidFallbackOffset);
-            high = *reinterpret_cast<uint32_t *>(desc + kOwnerGuidFallbackOffset + sizeof(uint32_t));
-        }
-
-        return (static_cast<uint64_t>(high) << 32) | low;
+        return unitFields->charmedBy ? unitFields->charmedBy : unitFields->createdBy;
     }
 
+    // the charmed unit, else the summoned one, as the client resolves "pet" (GetGUIDFromName 0x515970)
     uint64_t UnitGetPetGuid(uintptr_t *unit) {
-        auto *desc = GetUnitDescriptor(unit);
-        if (!desc) {
+        auto const *unitFields = GetUnitFields(unit);
+        if (!unitFields) {
             return 0;
         }
-
-        uint32_t low = *reinterpret_cast<uint32_t *>(desc + kPetGuidOffset);
-        uint32_t high = *reinterpret_cast<uint32_t *>(desc + kPetGuidOffset + sizeof(uint32_t));
-        return (static_cast<uint64_t>(high) << 32) | low;
+        return unitFields->charm ? unitFields->charm : unitFields->summon;
     }
 
     uint64_t UnitGetOwnerGuidForGuid(uint64_t guid) {
@@ -293,24 +256,7 @@ namespace game {
 
     uint64_t UnitGetTargetGuidForGuid(uint64_t guid) {
         auto *unit = ClntObjMgrObjectPtr(static_cast<TypeMask>(TYPEMASK_UNIT | TYPEMASK_PLAYER), guid);
-        if (!unit) {
-            return 0;
-        }
-
-        uint64_t targetGuid = UnitGetTargetGuid(unit);
-        if (targetGuid != 0) {
-            return targetGuid;
-        }
-
-        // Fallback to descriptor offsets used by legacy code paths.
-        auto *desc = GetUnitDescriptor(unit);
-        if (!desc) {
-            return 0;
-        }
-
-        uint32_t low = *reinterpret_cast<uint32_t *>(desc + kTargetGuidOffset);
-        uint32_t high = *reinterpret_cast<uint32_t *>(desc + kTargetGuidOffset + sizeof(uint32_t));
-        return (static_cast<uint64_t>(high) << 32) | low;
+        return UnitGetTargetGuid(unit);
     }
 
     uint64_t UnitGetPetGuidForGuid(uint64_t guid) {
@@ -323,7 +269,7 @@ namespace game {
             return false;
         }
 
-        auto *unitFields = *reinterpret_cast<UnitFields **>(unit + 68);
+        auto *unitFields = GetUnitFields(unit);
 
         if (unitFields == nullptr) {
             // we don't have attribute info.
@@ -339,7 +285,7 @@ namespace game {
             return false;
         }
 
-        auto *unitFields = *reinterpret_cast<UnitFields **>(unit + 68);
+        auto *unitFields = GetUnitFields(unit);
 
         if (unitFields == nullptr) {
             // we don't have attribute info.
@@ -359,7 +305,7 @@ namespace game {
             return false;
         }
 
-        auto *unitFields = *reinterpret_cast<UnitFields **>(unit + 68);
+        auto *unitFields = GetUnitFields(unit);
         if (!unitFields) {
             return false;
         }
@@ -378,7 +324,7 @@ namespace game {
             return false;
         }
 
-        auto *unitFields = *reinterpret_cast<UnitFields **>(unit + 68);
+        auto *unitFields = GetUnitFields(unit);
         if (!unitFields) {
             return false;
         }
@@ -424,7 +370,7 @@ namespace game {
             return 0;
         }
 
-        auto *unitFields = *reinterpret_cast<UnitFields **>(unit + 68);
+        auto *unitFields = GetUnitFields(unit);
         if (!unitFields) {
             return 0;
         }

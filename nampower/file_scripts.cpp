@@ -227,16 +227,21 @@ namespace Nampower {
         return true;
     }
 
-    static uint32_t ReadFileFromDirectory(uintptr_t *luaState, const char *baseDir, bool forceTxtExtension,
-                                          bool returnNilIfMissing) {
-        const auto *filename = lua_tostring(luaState, 1);
+    // lua_error leaves through longjmp, which skips C++ destructors: a string would leak and a stream would keep
+    // its file open. So the work runs in functions that return an error message, and the Lua functions raise it
+    // once every C++ object is gone.
+
+    static const char *InvalidPathError(const char *baseDir) {
+        return std::strcmp(baseDir, "Imports") == 0
+                   ? "Invalid filename/path (must remain inside Imports)."
+                   : "Invalid filename/path (must remain inside CustomData).";
+    }
+
+    static const char *ReadFileContents(const char *baseDir, const char *filename, bool forceTxtExtension,
+                                        std::string &data, bool &missing) {
         std::string fullPath;
         if (!ResolveValidatedPath(baseDir, filename, forceTxtExtension, fullPath)) {
-            std::string err = "Invalid filename/path (must remain inside ";
-            err += baseDir;
-            err += ").";
-            lua_error(luaState, err.c_str());
-            return 0;
+            return InvalidPathError(baseDir);
         }
 
         DEBUG_LOG("Attempting to read file from " << baseDir << ": " << fullPath);
@@ -245,47 +250,55 @@ namespace Nampower {
         const DWORD attributes = GetFileAttributesW(wideFullPath.c_str());
         if (attributes == INVALID_FILE_ATTRIBUTES) {
             const DWORD errorCode = GetLastError();
-            if (returnNilIfMissing && (errorCode == ERROR_FILE_NOT_FOUND || errorCode == ERROR_PATH_NOT_FOUND)) {
-                lua_pushnil(luaState);
-                return 1;
-            }
-            lua_error(luaState, "Failed to open file for reading.");
-            return 0;
+            missing = errorCode == ERROR_FILE_NOT_FOUND || errorCode == ERROR_PATH_NOT_FOUND;
+            return "Failed to open file for reading.";
         }
 
         if ((attributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
-            lua_error(luaState, "Failed to open file for reading.");
-            return 0;
+            return "Failed to open file for reading.";
         }
 
         std::ifstream in(wideFullPath);
         if (!in) {
-            lua_error(luaState, "Failed to open file for reading.");
-            return 0;
+            return "Failed to open file for reading.";
         }
 
         std::ostringstream buf;
         buf << in.rdbuf();
-        std::string data = buf.str();
-
-        lua_pushstring(luaState, const_cast<char *>(data.c_str()));
-        return 1;
+        data = buf.str();
+        return nullptr;
     }
 
-    static uint32_t WriteFileToDirectory(uintptr_t *luaState, const char *baseDir, bool forceTxtExtension,
-                                         const char *filename, char mode, const char *content) {
+    static uint32_t ReadFileFromDirectory(uintptr_t *luaState, const char *baseDir, bool forceTxtExtension,
+                                          bool returnNilIfMissing) {
+        const char *error;
+        {
+            std::string data;
+            bool missing = false;
+            error = ReadFileContents(baseDir, lua_tostring(luaState, 1), forceTxtExtension, data, missing);
+            if (!error) {
+                // with its length, so a NUL byte does not end the string
+                lua_pushlstring(luaState, data.data(), static_cast<uint32_t>(data.size()));
+                return 1;
+            }
+            if (missing && returnNilIfMissing) {
+                lua_pushnil(luaState);
+                return 1;
+            }
+        }
+        lua_error(luaState, error);
+        return 0;
+    }
+
+    static const char *WriteFileContents(const char *baseDir, bool forceTxtExtension, const char *filename,
+                                         char mode, const char *content, uint32_t contentLength) {
         if (!EnsureDirectoryExists(baseDir)) {
-            lua_error(luaState, "Failed to create output directory.");
-            return 0;
+            return "Failed to create output directory.";
         }
 
         std::string fullPath;
         if (!ResolveValidatedPath(baseDir, filename, forceTxtExtension, fullPath)) {
-            std::string err = "Invalid filename/path (must remain inside ";
-            err += baseDir;
-            err += ").";
-            lua_error(luaState, err.c_str());
-            return 0;
+            return InvalidPathError(baseDir);
         }
 
         DEBUG_LOG("Writing file to " << baseDir << ": " << fullPath << " (mode=" << mode << ")");
@@ -298,48 +311,58 @@ namespace Nampower {
         } else if (mode == 'b') {
             openMode |= std::ios::binary;
         } else {
-            lua_error(luaState, "WriteCustomFile: mode must be 'w', 'b', or 'a'");
+            return "WriteCustomFile: mode must be 'w', 'b', or 'a'";
+        }
+
+        if (mode == 'a') {
+            std::ofstream out(Utf8ToWide(fullPath), openMode);
+            if (!out) {
+                return "Failed to open file for writing.";
+            }
+            return out.write(content, contentLength) ? nullptr : "Failed to write file.";
+        }
+
+        // Truncating writes go to a temp file that is then renamed over the destination, so a crash during the
+        // write doesn't leave the original file empty or corrupt.
+        const std::wstring wideFull = Utf8ToWide(fullPath);
+        const std::wstring wideTemp = wideFull + L".tmp";
+
+        bool written;
+        {
+            std::ofstream out(wideTemp, openMode);
+            if (!out) {
+                return "Failed to open temp file for writing.";
+            }
+            written = static_cast<bool>(out.write(content, contentLength));
+        }
+
+        if (!written) {
+            DeleteFileW(wideTemp.c_str());
+            return "Failed to write temp file.";
+        }
+
+        if (!MoveFileExW(wideTemp.c_str(), wideFull.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+            DeleteFileW(wideTemp.c_str());
+            return "Failed to rename temp file to destination.";
+        }
+
+        return nullptr;
+    }
+
+    // writes the string at contentIndex with its length, so binary content may hold NUL bytes
+    static uint32_t WriteFileToDirectory(uintptr_t *luaState, const char *baseDir, bool forceTxtExtension,
+                                         const char *filename, char mode, int contentIndex) {
+        auto const content = lua_tostring(luaState, contentIndex);
+        if (!content) {
+            lua_error(luaState, "WriteCustomFile: invalid content");
             return 0;
         }
 
-        // For truncating writes use a temp file + atomic rename so a crash
-        // during the write doesn't leave the original file empty/corrupt.
-        if (mode == 'w' || mode == 'b') {
-            const std::wstring wideFull = Utf8ToWide(fullPath);
-            const std::wstring wideTemp = wideFull + L".tmp";
-
-            {
-                std::ofstream out(wideTemp, openMode);
-                if (!out) {
-                    lua_error(luaState, "Failed to open temp file for writing.");
-                    return 0;
-                }
-                out << content;
-                if (!out) {
-                    lua_error(luaState, "Failed to write temp file.");
-                    DeleteFileW(wideTemp.c_str());
-                    return 0;
-                }
-            }
-
-            if (!MoveFileExW(wideTemp.c_str(), wideFull.c_str(), MOVEFILE_REPLACE_EXISTING)) {
-                lua_error(luaState, "Failed to rename temp file to destination.");
-                DeleteFileW(wideTemp.c_str());
-                return 0;
-            }
-        } else {
-            std::ofstream out(Utf8ToWide(fullPath), openMode);
-            if (!out) {
-                lua_error(luaState, "Failed to open file for writing.");
-                return 0;
-            }
-            out << content;
-            if (!out) {
-                lua_error(luaState, "Failed to write file.");
-                return 0;
-            }
+        auto const error = WriteFileContents(baseDir, forceTxtExtension, filename, mode, content,
+                                             lua_strlen(luaState, contentIndex));
+        if (error) {
+            lua_error(luaState, error);
         }
-
         return 0;
     }
 
@@ -360,7 +383,6 @@ namespace Nampower {
             return 0;
         }
 
-        const auto *content = lua_tostring(luaState, 2);
         char mode = 'w';
         if (argCount == 3) {
             if (!lua_isstring(luaState, 3)) {
@@ -375,12 +397,7 @@ namespace Nampower {
             mode = modeStr[0];
         }
 
-        if (!content) {
-            lua_error(luaState, "WriteCustomFile: invalid content");
-            return 0;
-        }
-
-        return WriteFileToDirectory(luaState, "CustomData", false, filename, mode, content);
+        return WriteFileToDirectory(luaState, "CustomData", false, filename, mode, 2);
     }
 
     uint32_t __fastcall Script_ReadCustomFile(uintptr_t *luaState) {
@@ -407,25 +424,28 @@ namespace Nampower {
             return 0;
         }
 
-        std::string fullPath;
-        if (!ResolveValidatedPath("CustomData", filename, false, fullPath)) {
-            lua_error(luaState, "Invalid filename/path (must remain inside CustomData).");
-            return 0;
-        }
+        const char *error;
+        {
+            std::string fullPath;
+            if (!ResolveValidatedPath("CustomData", filename, false, fullPath)) {
+                error = InvalidPathError("CustomData");
+            } else {
+                const DWORD attributes = GetFileAttributesW(Utf8ToWide(fullPath).c_str());
+                if (attributes != INVALID_FILE_ATTRIBUTES) {
+                    lua_pushboolean(luaState, (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0);
+                    return 1;
+                }
 
-        const DWORD attributes = GetFileAttributesW(Utf8ToWide(fullPath).c_str());
-        if (attributes == INVALID_FILE_ATTRIBUTES) {
-            const DWORD errorCode = GetLastError();
-            if (errorCode == ERROR_FILE_NOT_FOUND || errorCode == ERROR_PATH_NOT_FOUND) {
-                lua_pushboolean(luaState, 0);
-                return 1;
+                const DWORD errorCode = GetLastError();
+                if (errorCode == ERROR_FILE_NOT_FOUND || errorCode == ERROR_PATH_NOT_FOUND) {
+                    lua_pushboolean(luaState, false);
+                    return 1;
+                }
+                error = "CustomFileExists: failed to check file";
             }
-            lua_error(luaState, "CustomFileExists: failed to check file");
-            return 0;
         }
-
-        lua_pushboolean(luaState, (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0);
-        return 1;
+        lua_error(luaState, error);
+        return 0;
     }
 
     uint32_t __fastcall Script_ImportFile(uintptr_t *luaState) {
@@ -453,9 +473,7 @@ namespace Nampower {
             return 0;
         }
 
-        const auto *content = lua_tostring(luaState, 2);
-        lua_settop(luaState, 2);
-        return WriteFileToDirectory(luaState, "Imports", true, filename, 'w', content);
+        return WriteFileToDirectory(luaState, "Imports", true, filename, 'w', 2);
     }
 
     uint32_t __fastcall Script_ExecuteCustomLuaFile(uintptr_t *luaState) {
@@ -475,18 +493,19 @@ namespace Nampower {
             return 0;
         }
 
-        std::string validatedFullPath;
-        if (!ResolveValidatedPath("CustomData", filename, false, validatedFullPath)) {
-            lua_error(luaState, "Invalid filename/path (must remain inside CustomData).");
-            return 0;
+        {
+            std::string validatedFullPath;
+            if (ResolveValidatedPath("CustomData", filename, false, validatedFullPath)) {
+                std::string relativePath = BuildPath("CustomData", filename, false);
+                DEBUG_LOG("Executing Lua file: " << validatedFullPath);
+                auto const executeFile =
+                    reinterpret_cast<uint32_t(__fastcall *)(char *filePath, int *updateMD5, int *cStatus)>(
+                        Offsets::FrameScript_ExecuteFile);
+                executeFile(const_cast<char *>(relativePath.c_str()), nullptr, nullptr);
+                return 0;
+            }
         }
-
-        std::string relativePath = BuildPath("CustomData", filename, false);
-        DEBUG_LOG("Executing Lua file: " << validatedFullPath);
-        auto const executeFile = reinterpret_cast<uint32_t(__fastcall *)(char *filePath, int *updateMD5, int *cStatus)>(
-            Offsets::FrameScript_ExecuteFile);
-        executeFile(const_cast<char *>(relativePath.c_str()), nullptr, nullptr);
-
+        lua_error(luaState, InvalidPathError("CustomData"));
         return 0;
     }
 
@@ -502,29 +521,27 @@ namespace Nampower {
             return 0;
         }
 
-        const std::string passwordString(password);
-        const std::string prefix(kEncryptedPasswordPrefix);
-        if (passwordString.compare(0, prefix.size(), prefix) == 0) {
-            lua_pushstring(luaState, const_cast<char *>(passwordString.c_str()));
+        if (std::strncmp(password, kEncryptedPasswordPrefix, std::strlen(kEncryptedPasswordPrefix)) == 0) {
+            lua_pushstring(luaState, password);
             return 1;
         }
 
-        std::string entropy;
-        if (!GetEnvVar("WOW_ENCRYPTION_KEY", entropy)) {
-            lua_error(luaState, "EncryptPassword: WOW_ENCRYPTION_KEY is not set");
-            return 0;
+        const char *error;
+        {
+            std::string entropy;
+            std::string encryptedPasswordBase64;
+            if (!GetEnvVar("WOW_ENCRYPTION_KEY", entropy)) {
+                error = "EncryptPassword: WOW_ENCRYPTION_KEY is not set";
+            } else if (!EncryptDpapiBase64(password, entropy, encryptedPasswordBase64)) {
+                error = "EncryptPassword: failed to encrypt password";
+            } else {
+                encryptedPasswordBase64.insert(0, kEncryptedPasswordPrefix);
+                lua_pushstring(luaState, const_cast<char *>(encryptedPasswordBase64.c_str()));
+                return 1;
+            }
         }
-
-        std::string encryptedPasswordBase64;
-        if (!EncryptDpapiBase64(passwordString, entropy, encryptedPasswordBase64)) {
-            lua_error(luaState, "EncryptPassword: failed to encrypt password");
-            return 0;
-        }
-
-        encryptedPasswordBase64.insert(0, prefix);
-
-        lua_pushstring(luaState, const_cast<char *>(encryptedPasswordBase64.c_str()));
-        return 1;
+        lua_error(luaState, error);
+        return 0;
     }
 
     uint32_t __fastcall Script_EncryptedServerLogin(uintptr_t *luaState) {
@@ -540,29 +557,29 @@ namespace Nampower {
             return 0;
         }
 
-        std::string encryptedPasswordValue(encryptedPasswordBase64);
-        const std::string prefix(kEncryptedPasswordPrefix);
-        if (encryptedPasswordValue.compare(0, prefix.size(), prefix) != 0) {
+        auto const prefixLength = std::strlen(kEncryptedPasswordPrefix);
+        if (std::strncmp(encryptedPasswordBase64, kEncryptedPasswordPrefix, prefixLength) != 0) {
             lua_error(luaState, "EncryptedServerLogin: encrypted password must start with :encrypted:");
             return 0;
         }
-        encryptedPasswordValue.erase(0, prefix.size());
 
-        std::string entropy;
-        if (!GetEnvVar("WOW_ENCRYPTION_KEY", entropy)) {
-            lua_error(luaState, "EncryptedServerLogin: WOW_ENCRYPTION_KEY is not set");
-            return 0;
+        const char *error;
+        {
+            std::string entropy;
+            std::string decryptedPassword;
+            if (!GetEnvVar("WOW_ENCRYPTION_KEY", entropy)) {
+                error = "EncryptedServerLogin: WOW_ENCRYPTION_KEY is not set";
+            } else if (!DecryptDpapiBase64(encryptedPasswordBase64 + prefixLength, entropy, decryptedPassword)) {
+                error = "EncryptedServerLogin: failed to decrypt password";
+            } else {
+                auto const defaultServerLogin =
+                    reinterpret_cast<void(__fastcall *)(char *username, char *password)>(
+                        Offsets::CGlueMgr_DefaultServerLogin);
+                defaultServerLogin(username, const_cast<char *>(decryptedPassword.c_str()));
+                return 0;
+            }
         }
-
-        std::string decryptedPassword;
-        if (!DecryptDpapiBase64(encryptedPasswordValue, entropy, decryptedPassword)) {
-            lua_error(luaState, "EncryptedServerLogin: failed to decrypt password");
-            return 0;
-        }
-
-        auto const defaultServerLogin = reinterpret_cast<void(__fastcall *)(char *username, char *password)>(
-            Offsets::CGlueMgr_DefaultServerLogin);
-        defaultServerLogin(username, const_cast<char *>(decryptedPassword.c_str()));
+        lua_error(luaState, error);
         return 0;
     }
 

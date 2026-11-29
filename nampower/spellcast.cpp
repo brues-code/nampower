@@ -347,7 +347,7 @@ namespace Nampower {
             // default to current target
             guid = game::GetCurrentTargetGuid();
         }
-        char *guidStr = ConvertGuidToString(guid);
+        GuidString const guidStr{guid};
 
         FireCustomEvent(
             CustomEvent::SPELL_CAST_EVENT, // SPELL_CAST_EVENT event we are adding
@@ -355,10 +355,9 @@ namespace Nampower {
             result,
             spellId,
             castType,
-            guidStr,
+            guidStr.c_str(),
             itemId);
 
-        FreeGuidString(guidStr);
     }
 
     void clearCastingSpell() {

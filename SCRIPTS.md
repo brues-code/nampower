@@ -977,7 +977,7 @@ If the selected slot already has a unit assigned, that slot is cleared first and
 
 **Parameters:**
 - `unitToken` (string): The unit to assign
-- `raidTargetIndex` (number): Local raid-target slot index in the `0..8` range
+- `raidTargetIndex` (number): `1..8` picks a raid-target icon (as `SetRaidTarget` does); `0` clears the unit's icon
 
 **Returns:**
 - `1` on success

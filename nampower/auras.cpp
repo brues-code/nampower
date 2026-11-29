@@ -138,15 +138,6 @@ namespace Nampower {
         // Trigger the appropriate event based on buff/debuff, add/remove, and self/other
         CustomEvent eventToTrigger;
 
-        auto *unitFields = *reinterpret_cast<game::UnitFields **>(unit + 68);
-
-        auto auraLevels = unitFields->auraLevels;
-        auto auraStacks = unitFields->auraApplications;
-        int luaUnitSlot = CalculateLuaUnitSlotFromAuraSlot(unitFields, slot);
-
-        auto luaStacks = (state == 1) ? auraStacks[slot] : auraStacks[slot] + 1;
-        // for some crazy reason the stack count is 0 indexed but also 0 instead of -1 when removed
-
         if (isBuff) {
             if (wasAdded) {
                 // Buff added
@@ -165,16 +156,28 @@ namespace Nampower {
             }
         }
 
+        auto *unitFields = game::GetUnitFields(unit);
+        if (!unitFields || !CustomEventHasListeners(eventToTrigger)) {
+            return;
+        }
+
+        auto auraLevels = unitFields->auraLevels;
+        auto auraStacks = unitFields->auraApplications;
+        int luaUnitSlot = CalculateLuaUnitSlotFromAuraSlot(unitFields, slot);
+
+        // for some crazy reason the stack count is 0 indexed but also 0 instead of -1 when removed
+        auto luaStacks = (state == 1) ? auraStacks[slot] : auraStacks[slot] + 1;
+
         bool isHidden = IsHiddenAura(unitFields, slot, spellId, state);
         static char format[] = "%s%d%d%d%d%d%d";
-        char *guidStr = ConvertGuidToString(isSelf ? playerGuid : unitGuid);
+        GuidString const guidStr{isSelf ? playerGuid : unitGuid};
         int eventLuaSlot = isHidden ? 0 : luaUnitSlot;
 
         // Trigger the event with spellId as parameter
         FireCustomEvent(
             eventToTrigger,
             format,
-            guidStr,
+            guidStr.c_str(),
             eventLuaSlot,
             spellId,
             luaStacks,
@@ -182,7 +185,6 @@ namespace Nampower {
             slot,
             state);
 
-        FreeGuidString(guidStr);
     }
 
     void __fastcall CGUnit_C_OnAuraRemovedHook(uintptr_t *unit, void *dummy_edx, uint32_t slot,
@@ -210,7 +212,7 @@ namespace Nampower {
         auto const onAuraStacksChanged = CGUnit_C_OnAuraStacksChangedOriginal;
 
         // Get spell ID from the aura slot
-        auto *unitFields = *reinterpret_cast<game::UnitFields **>(unit + 68);
+        auto *unitFields = game::GetUnitFields(unit);
         auto auras = unitFields->aura;
         uint32_t spellId = auras[slot];
 
@@ -265,14 +267,13 @@ namespace Nampower {
 
         // Trigger UNIT_DIED event
         static char format[] = "%s";
-        char *guidStr = ConvertGuidToString(guid);
+        GuidString const guidStr{guid};
 
         FireCustomEvent(
             CustomEvent::UNIT_DIED,
             format,
-            guidStr);
+            guidStr.c_str());
 
-        FreeGuidString(guidStr);
     }
 
     const HookRegistration kHooks[] = {

@@ -2063,6 +2063,9 @@ namespace game {
 
     C3Vector UnitGetPosition(uintptr_t *unit);
 
+    // the unit's fields, or nullptr for a null unit
+    UnitFields *GetUnitFields(uintptr_t *unit);
+
     float UnitGetCombatReach(uintptr_t *unit);
 
     // The spell whose precast visual the unit shows (+0xC8C), 0 for none. The client sets it when it plays a

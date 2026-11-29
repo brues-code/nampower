@@ -52,7 +52,7 @@
 
 namespace Nampower {
     OnSpriteRightClickT OnSpriteRightClickOriginal = nullptr;
-    ISceneEndT ISceneEndOriginal = nullptr;
+    UIRenderRootT UIRenderRootOriginal = nullptr;
     InvalidFunctionPtrCheckT InvalidFunctionPtrCheckOriginal = nullptr;
     LoadScriptFunctionsT Player_LoadScriptFunctionsOriginal = nullptr;
     LoadScriptFunctionsT Glue_LoadScriptFunctionsOriginal = nullptr;
@@ -74,7 +74,6 @@ namespace Nampower {
 
     bool gForceQueueCast;
     bool gNoQueueCast;
-    bool gQueuesProcessed;
 
     bool lastCastUsedServerDelay;
 
@@ -364,10 +363,17 @@ namespace Nampower {
         }
     }
 
-    bool processQueues() {
-        if (!gCastData.channeling && !gQueuesProcessed) {
-            gQueuesProcessed = true;
+    // Set while the queues have run this frame. Casting a queued spell goes back through Spell_C_CastSpellHook,
+    // which runs the queues too, so without this the queued cast would replay itself until the stack overflows.
+    bool gQueuesProcessed = false;
 
+    bool processQueues() {
+        if (gQueuesProcessed) {
+            return false;
+        }
+        gQueuesProcessed = true;
+
+        if (!gCastData.channeling) {
             // check for high priority script
             if (RunQueuedScript(1)) {
                 // script ran, stop processing
@@ -460,11 +466,6 @@ namespace Nampower {
             }
         }
 
-        gQueuesProcessed = true;
-
-        // Process item export if active (low priority, runs when nothing else is queued)
-        // ProcessItemExport();
-
         return false;
     }
 
@@ -505,22 +506,20 @@ namespace Nampower {
         return onSpriteRightClick(objectGUID);
     }
 
-    int *__fastcall ISceneEndHook(uintptr_t *ptr) {
-        auto const iSceneEnd = ISceneEndOriginal;
+    // The UI root's render callback runs once a frame under either graphics backend, on the glue screens too.
+    // The queues run after the UI has drawn, so no frame is mid-draw when a queued script changes one.
+    void __stdcall UIRenderRootHook(const float *bounds, float elapsed) {
+        auto const uiRenderRoot = UIRenderRootOriginal;
+        uiRenderRoot(bounds, elapsed);
 
-        // check if it's time to end channeling
         if (gCastData.channeling) {
             checkForStopChanneling();
         }
 
-        // process any queued spells/scripts
         processQueues();
-
         gQueuesProcessed = false;
 
         FlushLog();
-
-        return iSceneEnd(ptr);
     }
 
     void __fastcall InvalidFunctionPtrCheckHook(uint32_t param_1) {
@@ -642,55 +641,50 @@ namespace Nampower {
         ForgetCustomEventSlots();
     }
 
+    // The events an NP_Enable*Events setting gates. Registering one turns its setting on for the session, so an
+    // addon gets the events it asks for without the user changing a setting.
+    struct GatedEvent {
+        const char *name;
+        bool UserSettings::*setting;
+    };
+
+    const GatedEvent kGatedEvents[] = {
+        {"AURA_CAST_ON_SELF", &UserSettings::enableAuraCastEvents},
+        {"AURA_CAST_ON_OTHER", &UserSettings::enableAuraCastEvents},
+        {"AUTO_ATTACK_SELF", &UserSettings::enableAutoAttackEvents},
+        {"AUTO_ATTACK_OTHER", &UserSettings::enableAutoAttackEvents},
+        {"SPELL_START_SELF", &UserSettings::enableSpellStartEvents},
+        {"SPELL_START_OTHER", &UserSettings::enableSpellStartEvents},
+        {"SPELL_GO_SELF", &UserSettings::enableSpellGoEvents},
+        {"SPELL_GO_OTHER", &UserSettings::enableSpellGoEvents},
+        {"SPELL_HEAL_BY_SELF", &UserSettings::enableSpellHealEvents},
+        {"SPELL_HEAL_BY_OTHER", &UserSettings::enableSpellHealEvents},
+        {"SPELL_HEAL_ON_SELF", &UserSettings::enableSpellHealEvents},
+        {"SPELL_ENERGIZE_BY_SELF", &UserSettings::enableSpellEnergizeEvents},
+        {"SPELL_ENERGIZE_BY_OTHER", &UserSettings::enableSpellEnergizeEvents},
+        {"SPELL_ENERGIZE_ON_SELF", &UserSettings::enableSpellEnergizeEvents},
+        {"KEY_DOWN", &UserSettings::enableKeyPressEvents},
+        {"KEY_UP", &UserSettings::enableKeyPressEvents},
+    };
+
     void EnableEvents(void *thisPtr, const char *eventName) {
         if (!eventName || !*eventName) {
             return;
         }
 
-        auto const addonOrFrameName = GetAddonOrFrameName(thisPtr);
+        for (auto const &gatedEvent: kGatedEvents) {
+            if (_stricmp(eventName, gatedEvent.name) != 0) {
+                continue;
+            }
 
-        if (_stricmp(eventName, "AURA_CAST_ON_SELF") == 0 || _stricmp(eventName, "AURA_CAST_ON_OTHER") == 0) {
-            if (!gUserSettings.enableAuraCastEvents) {
-                gUserSettings.enableAuraCastEvents = true;
-                DEBUG_LOG("RegisterScriptEvent enabled " << eventName << " for " << addonOrFrameName);
+            auto &enabled = gUserSettings.*gatedEvent.setting;
+            if (!enabled) {
+                enabled = true;
+                DEBUG_LOG("RegisterScriptEvent enabled " << eventName << " for " << GetAddonOrFrameName(thisPtr));
             }
-        } else if (_stricmp(eventName, "AUTO_ATTACK_SELF") == 0 || _stricmp(eventName, "AUTO_ATTACK_OTHER") == 0) {
-            if (!gUserSettings.enableAutoAttackEvents) {
-                gUserSettings.enableAutoAttackEvents = true;
-                DEBUG_LOG("RegisterScriptEvent enabled " << eventName << " for " << addonOrFrameName);
-            }
-        } else if (_stricmp(eventName, "SPELL_START_SELF") == 0 || _stricmp(eventName, "SPELL_START_OTHER") == 0) {
-            if (!gUserSettings.enableSpellStartEvents) {
-                gUserSettings.enableSpellStartEvents = true;
-                DEBUG_LOG("RegisterScriptEvent enabled " << eventName << " for " << addonOrFrameName);
-            }
-        } else if (_stricmp(eventName, "SPELL_GO_SELF") == 0 || _stricmp(eventName, "SPELL_GO_OTHER") == 0) {
-            if (!gUserSettings.enableSpellGoEvents) {
-                gUserSettings.enableSpellGoEvents = true;
-                DEBUG_LOG("RegisterScriptEvent enabled " << eventName << " for " << addonOrFrameName);
-            }
-        } else if (_stricmp(eventName, "SPELL_HEAL_BY_SELF") == 0 ||
-                   _stricmp(eventName, "SPELL_HEAL_BY_OTHER") == 0 ||
-                   _stricmp(eventName, "SPELL_HEAL_ON_SELF") == 0) {
-            if (!gUserSettings.enableSpellHealEvents) {
-                gUserSettings.enableSpellHealEvents = true;
-                DEBUG_LOG("RegisterScriptEvent enabled " << eventName << " for " << addonOrFrameName);
-            }
-        } else if (_stricmp(eventName, "SPELL_ENERGIZE_BY_SELF") == 0 ||
-                   _stricmp(eventName, "SPELL_ENERGIZE_BY_OTHER") == 0 ||
-                   _stricmp(eventName, "SPELL_ENERGIZE_ON_SELF") == 0) {
-            if (!gUserSettings.enableSpellEnergizeEvents) {
-                gUserSettings.enableSpellEnergizeEvents = true;
-                DEBUG_LOG("RegisterScriptEvent enabled " << eventName << " for " << addonOrFrameName);
-            }
-        } else if (_stricmp(eventName, "KEY_DOWN") == 0 || _stricmp(eventName, "KEY_UP") == 0) {
-            if (!gUserSettings.enableKeyPressEvents) {
-                gUserSettings.enableKeyPressEvents = true;
-                DEBUG_LOG("RegisterScriptEvent enabled " << eventName << " for " << addonOrFrameName);
-            }
+            return;
         }
     }
-
 
     uint32_t __fastcall FrameScript_Object_RegisterScriptEventHook(void *thisPtr,
                                                         void *dummy_edx, char *eventName) {
@@ -738,7 +732,7 @@ namespace Nampower {
 
     const HookRegistration kHooks[] = {
         {Offsets::OnSpriteRightClick, &OnSpriteRightClickHook, &OnSpriteRightClickOriginal},
-        {Offsets::ISceneEndPtr, &ISceneEndHook, &ISceneEndOriginal},
+        {Offsets::UIRenderRoot, &UIRenderRootHook, &UIRenderRootOriginal},
         {Offsets::InvalidFunctionPtrCheck, &InvalidFunctionPtrCheckHook, &InvalidFunctionPtrCheckOriginal},
         {Offsets::Player_LoadScriptFunctions, &Player_LoadScriptFunctionsHook, &Player_LoadScriptFunctionsOriginal},
         {Offsets::Glue_LoadScriptFunctions, &Glue_LoadScriptFunctionsHook, &Glue_LoadScriptFunctionsOriginal},

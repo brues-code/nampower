@@ -21,32 +21,30 @@ namespace Nampower {
         auto playerUnit = game::GetObjectPtr(playerGuid);
         auto unitTargetGuid = game::UnitGetTargetGuid(playerUnit); // channel target guid gets updated later
 
-        char *targetGuidStr = ConvertGuidToString(unitTargetGuid);
+        GuidString const targetGuidStr{unitTargetGuid};
 
         FireCustomEvent(
             CustomEvent::SPELL_CHANNEL_START,
             format,
             spellId,
-            targetGuidStr,
+            targetGuidStr.c_str(),
             duration);
 
-        FreeGuidString(targetGuidStr);
     }
 
     void TriggerSpellChannelUpdateEvent(uint32_t spellId, uint32_t channelRemainingTime) {
         static char format[] = "%d%s%d";
 
         auto channelTargetGuid = *reinterpret_cast<uint64_t *>(Offsets::ChannelTargetGuid);
-        char *targetGuidStr = ConvertGuidToString(channelTargetGuid);
+        GuidString const targetGuidStr{channelTargetGuid};
 
         FireCustomEvent(
             CustomEvent::SPELL_CHANNEL_UPDATE,
             format,
             spellId,
-            targetGuidStr,
+            targetGuidStr.c_str(),
             channelRemainingTime);
 
-        FreeGuidString(targetGuidStr);
     }
 
     int __stdcall SpellChannelStartHandlerHook(uint32_t *opCode, CDataStore *packet) {
@@ -77,7 +75,7 @@ namespace Nampower {
                 gCastData.channelSpellId = spellId;
                 gCastData.channelDuration = duration;
 
-                auto originalDuration = game::GetDurationObject(spell->DurationIndex)->m_Duration;
+                auto originalDuration = GetChannelBaseDuration(spell);
 
                 float durationReduction = 1.0f;
 
