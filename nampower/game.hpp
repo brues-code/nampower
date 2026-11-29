@@ -2143,6 +2143,10 @@ namespace game {
 
     float UnitGetCombatReach(uintptr_t *unit);
 
+    // The spell whose precast visual the unit shows (+0xC8C), 0 for none. The client sets it when it plays a
+    // precast visual (0x60D020) and clears it when that spell ends (0x60D040).
+    uint32_t UnitGetPrecastSpellId(uintptr_t *unit);
+
     char *UnitGetName(uintptr_t *unit);
 
     bool UnitCanAttackUnit(uintptr_t *unit1, uintptr_t *unit2);

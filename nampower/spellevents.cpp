@@ -1030,6 +1030,7 @@ namespace Nampower {
 
             uint32_t castTime;
             packet->Get(castTime);
+            auto const serverCastTime = castTime; // castTime may be replaced by the gcd below
 
             int16_t spellCastTargetMask;
             packet->Get(spellCastTargetMask);
@@ -1132,17 +1133,19 @@ namespace Nampower {
                 // spell start successful, reset gLastNormalCastParams.numRetries
                 gLastNormalCastParams.numRetries = 0;
 
-                // avoid clearing visual spell id as much as possible as it can cause weird sound/animation issues
-                // only do it for normal gcd spells with a cast time
-                if (castTime > 0 && gLastCastData.wasQueued && gLastCastData.wasOnGcd && !gLastCastData.wasItem) {
-                    auto visualSpellId = reinterpret_cast<uint32_t *>(Offsets::VisualSpellId);
-                    // only clear if the current visual spell id is the same as the spell we are casting
-                    // as that seems to be when cast animation breaks
-                    if (*visualSpellId == spellId) {
-                        *visualSpellId = 0;
-
-                        previousVisualSpellId = spellId;
-                    }
+                // The client plays the precast visual for our own spell start only when the spell is not the
+                // pending cast's (0x6E79AF), which it normally is, because the visual already played when the
+                // cast was sent. When that was skipped (SendCastHook), clear the pending spell id while the
+                // original handler runs so it plays the visual now. The start belongs to the oldest cast of
+                // the spell the server has not finished yet.
+                auto const startedCast = gCastHistory.findOldestWaitingForServerSpellId(spellId);
+                auto const visualSpellId = reinterpret_cast<uint32_t *>(Offsets::VisualSpellId);
+                if (serverCastTime > 0 && !isAutoRepeat && startedCast && startedCast->precastVisualSkipped &&
+                    *visualSpellId == spellId) {
+                    DEBUG_LOG("Playing skipped precast visual for " << game::GetSpellName(spellId));
+                    startedCast->precastVisualSkipped = false;
+                    *visualSpellId = 0;
+                    previousVisualSpellId = spellId;
                 }
             }
         }

@@ -151,7 +151,6 @@ namespace Nampower {
         gLastCastData.castTimeMs = castTime;
 
         gCastData.channeling = SpellIsChanneling(spell);
-        gLastCastData.wasQueued = false; // reset the last spell queued flag
 
         if (gCastData.channeling) {
             gCastData.channelDuration = GetChannelBaseDuration(spell);
@@ -164,7 +163,6 @@ namespace Nampower {
         auto lastCastParams = gCastHistory.peek();
         uint64_t lastCastId = 0;
         if (lastCastParams != nullptr) {
-            gLastCastData.wasItem = lastCastParams->itemGuid != 0;
             lastCastParams->castResult = CastResult::WAITING_FOR_SERVER;
             lastCastId = lastCastParams->castId;
         }
@@ -263,10 +261,8 @@ namespace Nampower {
                 gCastData.targetingSpellId = 0;
                 gCastData.numRetries = nonGcdCastParams.numRetries;
                 ReplayCast(nonGcdCastParams);
-                gLastCastData.wasQueued = true;
             } else {
                 DEBUG_LOG("Ignoring queued non gcd cast, no spell id");
-                gLastCastData.wasQueued = false;
             }
             TriggerSpellQueuedEvent(NON_GCD_QUEUE_POPPED, nonGcdCastParams.spellId);
             gCastData.nonGcdSpellQueued = !gNonGcdCastQueue.isEmpty();
@@ -286,10 +282,8 @@ namespace Nampower {
                 gCastData.targetingSpellId = 0;
                 gCastData.numRetries = gLastNormalCastParams.numRetries;
                 ReplayCast(gLastNormalCastParams);
-                gLastCastData.wasQueued = true;
             } else {
                 DEBUG_LOG("Ignoring queued cast, no spell id");
-                gLastCastData.wasQueued = false;
             }
             TriggerSpellQueuedEvent(NORMAL_QUEUE_POPPED, gLastNormalCastParams.spellId);
             gCastData.normalSpellQueued = false;
@@ -879,8 +873,6 @@ namespace Nampower {
                 DEBUG_LOG("Canceling spell cast due to previous spell having cast time of "
                     << gLastCastData.castTimeMs);
 
-                //JT: Suggest replacing CancelSpell with InterruptSpell (the API called when moving during casting).
-                // The address of InterruptSpell needs to be dug out. It could possibly fix the sometimes broken animations.
                 gCastData.cancellingSpell = true;
 
                 auto const cancelSpell = reinterpret_cast<CancelSpellT>(Offsets::CancelSpell);
@@ -933,10 +925,23 @@ namespace Nampower {
     }
 
     void __fastcall SendCastHook(game::SpellCast *cast, char unk) {
+        // After sending, the client plays the player's precast visual only when the spell differs from the
+        // one the player unit still shows. Chaining the same spell before the previous cast's SMSG_SPELL_GO
+        // clears it skips the visual; SpellStartHandlerHook repairs it.
+        auto const playerGuid = game::ClntObjMgrGetActivePlayerGuid();
+        auto const precastVisualSkipped = unk == 0 && cast->caster == playerGuid &&
+                                          game::UnitGetPrecastSpellId(game::GetObjectPtr(playerGuid)) ==
+                                          static_cast<uint32_t>(cast->spellId);
+
         auto const sendCast = SendCastOriginal;
         sendCast(cast, unk);
 
         auto const spell = game::GetSpellInfo(cast->spellId);
         BeginCast(gCastData.attemptedCastTimeMs, spell, cast);
+
+        auto const castParams = gCastHistory.peek();
+        if (castParams && castParams->spellId == static_cast<uint32_t>(cast->spellId)) {
+            castParams->precastVisualSkipped = precastVisualSkipped;
+        }
     }
 }

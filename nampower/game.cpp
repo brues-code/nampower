@@ -213,6 +213,14 @@ namespace game {
         return guid;
     }
 
+    uint32_t UnitGetPrecastSpellId(uintptr_t *unit) {
+        if (!unit) {
+            return 0;
+        }
+
+        return *reinterpret_cast<uint32_t *>(reinterpret_cast<uintptr_t>(unit) + 0xC8C);
+    }
+
     float UnitGetCombatReach(uintptr_t *unit) {
         if (!unit) {
             return 0.0f;

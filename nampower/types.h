@@ -109,6 +109,7 @@ struct CastSpellParams {
     CastType castType;
     uint32_t numRetries;
     CastResult castResult;
+    bool precastVisualSkipped = false; // the client did not play the precast visual when sending this cast
 };
 
 struct LastCastData {
@@ -121,9 +122,7 @@ struct LastCastData {
     uint32_t channelStartTimeMs; // event time in ms
     uint32_t onSwingStartTimeMs; // event time in ms
 
-    bool wasItem;
     bool wasOnGcd;
-    bool wasQueued;
 };
 
 struct CastData {
