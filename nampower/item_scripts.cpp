@@ -900,8 +900,9 @@ namespace Nampower {
     // Updates the bag's reusable table from its slots and pushes it, or pushes nothing and returns 0 for a bank
     // bag while the bank is closed or before the player object exists. A bag slot without a bag clears its table.
     uint32_t GetSingleBagItems(uintptr_t *luaState, int32_t bagIndex) {
-        if (bagIndex != BANK_BAG_INDEX && (bagIndex < 0 || bagIndex > 10)) {
-            lua_error(luaState, "Invalid bag index. Valid values: 0 (backpack), 1-4, -1 (bank backpack), 5-10 (bank)");
+        if (bagIndex != BANK_BAG_INDEX && bagIndex != KEYRING_BAG_INDEX && (bagIndex < 0 || bagIndex > 10)) {
+            lua_error(luaState,
+                      "Invalid bag index. Valid values: 0 (backpack), 1-4, -1 (bank backpack), 5-10 (bank), -2 (keyring)");
             return 0;
         }
 
@@ -910,7 +911,10 @@ namespace Nampower {
             return 0;
         }
 
-        GetTableRef(luaState, bagTableRefs[bagIndex == BANK_BAG_INDEX ? BANK_CACHE_INDEX : bagIndex]);
+        auto const tableIndex = bagIndex == BANK_BAG_INDEX      ? BANK_CACHE_INDEX
+                                : bagIndex == KEYRING_BAG_INDEX ? KEYRING_CACHE_INDEX
+                                                                : static_cast<uint32_t>(bagIndex);
+        GetTableRef(luaState, bagTableRefs[tableIndex]);
 
         if (bagIndex >= 1 && !GetEquippedBag(bagIndex)) {
             for (uint32_t slot = 0; slot < MAX_BAG_SLOTS; slot++) {
@@ -919,8 +923,11 @@ namespace Nampower {
             return 1;
         }
 
-        // the backpack and bank slots sit in the player's inventory after the slots before them
-        auto const firstSlot = bagIndex == 0 ? 23u : bagIndex == BANK_BAG_INDEX ? 39u : 0u;
+        // the backpack, bank and keyring slots sit in the player's inventory after the slots before them
+        auto const firstSlot = bagIndex == 0                   ? 23u
+                               : bagIndex == BANK_BAG_INDEX    ? 39u
+                               : bagIndex == KEYRING_BAG_INDEX ? 81u
+                                                               : 0u;
         VisitBagSlots(bagIndex, [&](game::CGItem_C *item, uint32_t slot) {
             auto const bagSlot = slot - firstSlot;
             if (bagSlot >= MAX_BAG_SLOTS) {
@@ -941,7 +948,7 @@ namespace Nampower {
         GetTableRef(luaState, bagItemsTableRef);
 
         // the bank's entries go while it is closed, so a closed bank does not show the last contents
-        for (int32_t bagIndex: {0, 1, 2, 3, 4, BANK_BAG_INDEX, 5, 6, 7, 8, 9, 10}) {
+        for (int32_t bagIndex: {0, 1, 2, 3, 4, KEYRING_BAG_INDEX, BANK_BAG_INDEX, 5, 6, 7, 8, 9, 10}) {
             auto const top = lua_gettop(luaState);
             lua_pushnumber(luaState, static_cast<double>(bagIndex));
             if (!GetSingleBagItems(luaState, bagIndex)) {

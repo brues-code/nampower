@@ -22,10 +22,7 @@ if (NOT EXISTS "${CMAKE_SOURCE_DIR}/external/minhook/include/MinHook.h")
 endif()
 
 add_definitions(-DUNICODE -D_UNICODE -D_SCL_SECURE_NO_WARNINGS -D_CRT_SECURE_NO_WARNINGS)
-include_directories(
-        "Include"
-        "${CMAKE_CURRENT_SOURCE_DIR}"
-)
+include_directories("${CMAKE_CURRENT_SOURCE_DIR}")
 
 # MinHook from the external/minhook submodule, built from its sources here so its own install rules
 # stay out of the release

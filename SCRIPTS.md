@@ -1244,7 +1244,7 @@ A Lua table where each entry contains:
 - `texture` (string): Texture name for the item icon
 - `itemLevel` (number): Item level
 - `bagIndex` (number|nil): `nil` when equipped; `0` for backpack; `1-4` for equipped bags
-- `slotIndex` (number): Lua 1-based slot within the container (or 1/2 for equipped trinket slots)
+- `slotIndex` (number): Lua 1-based slot within the container, or 13/14 for the equipped trinket slots (the inventory slots `UseTrinket` takes)
 
 **Notes:**
 - Scans only equipped trinket slots and bags 0-4 (backpack + equipped bags). Does not scan bank or keyring.

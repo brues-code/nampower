@@ -1,6 +1,6 @@
 set(DLL_NAME nampower)
 
-include_directories(Include ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR})
+include_directories(${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR})
 
 set(SOURCE_FILES
         types.h
@@ -84,7 +84,7 @@ target_compile_definitions(${DLL_NAME} PRIVATE
         NAMPOWER_VERSION_MINOR=${NAMPOWER_VERSION_MINOR}
         NAMPOWER_VERSION_PATCH=${NAMPOWER_VERSION_PATCH}
         NAMPOWER_DEVELOPMENT_BUILD=${NAMPOWER_DEVELOPMENT_BUILD})
-target_link_libraries(${DLL_NAME} shlwapi.lib minhook)
+target_link_libraries(${DLL_NAME} minhook)
 
 # Compile every source file as its own parallel job (MSBuild's MultiToolTask); without it MSBuild
 # compiles a project's files one after another.

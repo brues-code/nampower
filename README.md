@@ -36,7 +36,7 @@ git submodule update --init
 cmake --preset release
 cmake --build --preset release
 ```
-The dll is written to `build/nampower/Release/nampower.dll`.  A release is built from a `vX.Y.Z` tag, which sets the version `GetNampowerVersion()` returns; any other build reports 9999.99.99.  Hooks use [MinHook](https://github.com/TsudaKageyu/minhook), included as a submodule in `external/minhook`.
+The dll is written to `build/nampower/Release/nampower.dll`.  A release is built from a `vX.Y.Z` tag, which sets the version `GetNampowerVersion()` returns; any other build reports 9999.99.99.  Hooks use [MinHook](https://github.com/TsudaKageyu/minhook), included as a submodule in `external/minhook`.  Releases bundle the [NampowerSettings](https://github.com/brues-code/NampowerSettings) addon at the commit the `external/NampowerSettings` submodule pins; to ship a newer version, move it to the addon's latest commit with `git submodule update --remote external/NampowerSettings` and commit the submodule.
 
 ## Configuration
 
