@@ -2108,6 +2108,9 @@ namespace game {
 
     uintptr_t *GetObjectPtr(std::uint64_t guid);
 
+    // True when at least one frame is registered for the event
+    bool EventHasListeners(uint32_t eventCode);
+
     std::uint32_t GetCastTime(void *unit, uint32_t spellId);
 
     CDuration *GetDurationObject(uint32_t durationIndex);

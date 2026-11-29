@@ -193,6 +193,11 @@ namespace Nampower {
     }
 
     void FireUnitGuidEvent(const UnitNames &names, uint32_t guidEventCode) {
+        // these fire for every matching unit event, so skip building the guid string when nobody listens
+        if (!game::EventHasListeners(guidEventCode)) {
+            return;
+        }
+
         static constexpr char kGuidFormat[] = "%s%d%d%d%d%d%d";
         auto const SignalGuidEvent = reinterpret_cast<SignalEventParamGuidT>(Offsets::SignalEventParam);
         char *guidStr = ConvertGuidToString(names.guid);

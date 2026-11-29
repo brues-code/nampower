@@ -57,6 +57,19 @@ namespace game {
         }
     }
 
+    bool EventHasListeners(uint32_t eventCode) {
+        // The event table holds a 0x10-byte record per event code with its first listener node at +0xC.
+        // A null node or one with the low bit set (the list terminator) means no listeners; this is the
+        // test the client's own SignalEvent (0x703F50) makes before running any handler.
+        auto const table = *reinterpret_cast<uintptr_t *>(Offsets::Framescript_EventObject_Data);
+        if (table == 0) {
+            return false;
+        }
+
+        auto const firstNode = *reinterpret_cast<uintptr_t *>(table + eventCode * 0x10 + 0xC);
+        return firstNode != 0 && (firstNode & 1) == 0;
+    }
+
     uintptr_t *GetObjectPtr(std::uint64_t guid) {
         uintptr_t *(__stdcall *getObjectPtr)(std::uint64_t) = reinterpret_cast<decltype(getObjectPtr)>(
                 Offsets::GetObjectPtr);
