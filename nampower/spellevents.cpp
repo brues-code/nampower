@@ -300,8 +300,8 @@ namespace Nampower {
             } else if (spellResult == game::SpellCastResult::SPELL_FAILED_ITEM_NOT_READY) {
                 // check if item is just on cooldown still
                 auto castParams = gCastHistory.findSpellId(spellId);
-                if (castParams && castParams->item) {
-                    auto const itemId = game::GetItemId(castParams->item);
+                if (castParams && castParams->itemId) {
+                    auto const itemId = castParams->itemId;
                     auto const itemCooldown = GetItemCooldownDetail(itemId);
                     if (itemCooldown.cooldownRemainingMs > 0) {
                         // mark as failed so it can be cast again
@@ -1019,9 +1019,7 @@ namespace Nampower {
                             << game::GetSpellName(gLastOnSwingCastParams.spellId));
 
                         TriggerSpellQueuedEvent(ON_SWING_QUEUE_POPPED, gLastOnSwingCastParams.spellId);
-                        Spell_C_CastSpellHook(castSpellDetour, gLastOnSwingCastParams.casterUnit,
-                                              gLastOnSwingCastParams.spellId,
-                                              gLastOnSwingCastParams.item, gLastOnSwingCastParams.guid);
+                        ReplayCast(gLastOnSwingCastParams);
                         gCastData.onSwingQueued = false;
                     }
                 }

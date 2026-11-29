@@ -90,12 +90,15 @@ enum CastResult {
 };
 
 struct CastSpellParams {
-    /* Original cast spell function arguments */
     uint64_t castId;
 
-    uint32_t *casterUnit;
+    /* Original cast spell function arguments.
+     * Caster and item are stored by guid: the client can free their objects (e.g. on a loading screen)
+     * before a queued cast is replayed. */
+    uint64_t casterGuid;
     uint32_t spellId;
-    game::CGItem_C *item;
+    uint64_t itemGuid;
+    uint32_t itemId;
     uint64_t guid;
     /* *********************** */
 

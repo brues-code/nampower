@@ -15,6 +15,8 @@ namespace Nampower {
 
     void CastQueuedSpells();
 
+    void ReplayCast(const CastSpellParams &params);
+
     void TriggerSpellQueuedEvent(QueueEvents queueEventCode, uint32_t spellId);
 
     void CGSpellBook_CastSpellHook(hadesmem::PatchDetourBase *detour, uint32_t spellSlot, int bookType,

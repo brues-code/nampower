@@ -169,7 +169,7 @@ namespace Nampower {
         auto lastCastParams = gCastHistory.peek();
         uint64_t lastCastId = 0;
         if (lastCastParams != nullptr) {
-            gLastCastData.wasItem = lastCastParams->item != nullptr;
+            gLastCastData.wasItem = lastCastParams->itemGuid != 0;
             lastCastParams->castResult = CastResult::WAITING_FOR_SERVER;
             lastCastId = lastCastParams->castId;
         }
@@ -237,6 +237,26 @@ namespace Nampower {
         gLastCastData.startTimeMs = currentTime;
     }
 
+    void ReplayCast(const CastSpellParams &params) {
+        // look the caster and item up again, their objects may have been freed since the cast was saved
+        auto const casterUnit = params.casterGuid ? game::GetObjectPtr(params.casterGuid) : nullptr;
+        if (!casterUnit) {
+            DEBUG_LOG("Dropping queued cast of " << game::GetSpellName(params.spellId) << ", caster no longer exists");
+            return;
+        }
+
+        game::CGItem_C *item = nullptr;
+        if (params.itemGuid) {
+            item = reinterpret_cast<game::CGItem_C *>(game::ClntObjMgrObjectPtr(game::TYPEMASK_ITEM, params.itemGuid));
+            if (!item) {
+                DEBUG_LOG("Dropping queued cast of " << game::GetSpellName(params.spellId) << ", item no longer exists");
+                return;
+            }
+        }
+
+        Spell_C_CastSpellHook(castSpellDetour, casterUnit, params.spellId, item, params.guid);
+    }
+
     void CastQueuedNonGcdSpell() {
         if (gCastData.nonGcdSpellQueued) {
             auto nonGcdCastParams = gNonGcdCastQueue.pop();
@@ -247,8 +267,7 @@ namespace Nampower {
                 gCastData.targetingSpellQueued = false; // make sure this is off so SendCast is allowed
                 gCastData.targetingSpellId = 0;
                 gCastData.numRetries = nonGcdCastParams.numRetries;
-                Spell_C_CastSpellHook(castSpellDetour, nonGcdCastParams.casterUnit, nonGcdCastParams.spellId,
-                                      nonGcdCastParams.item, nonGcdCastParams.guid);
+                ReplayCast(nonGcdCastParams);
                 gLastCastData.wasQueued = true;
             } else {
                 DEBUG_LOG("Ignoring queued non gcd cast, no spell id");
@@ -271,8 +290,7 @@ namespace Nampower {
                 gCastData.targetingSpellQueued = false; // make sure this is off so SendCast is allowed
                 gCastData.targetingSpellId = 0;
                 gCastData.numRetries = gLastNormalCastParams.numRetries;
-                Spell_C_CastSpellHook(castSpellDetour, gLastNormalCastParams.casterUnit, gLastNormalCastParams.spellId,
-                                               gLastNormalCastParams.item, gLastNormalCastParams.guid);
+                ReplayCast(gLastNormalCastParams);
                 gLastCastData.wasQueued = true;
             } else {
                 DEBUG_LOG("Ignoring queued cast, no spell id");
@@ -296,18 +314,20 @@ namespace Nampower {
     }
 
     void SaveCastParams(CastSpellParams *params,
-                        uint32_t *casterUnit,
+                        uint64_t casterGuid,
                         uint32_t spellId,
-                        game::CGItem_C *item,
+                        uint64_t itemGuid,
+                        uint32_t itemId,
                         std::uint64_t guid,
                         uint32_t gcDCategory,
                         uint32_t castTimeMs,
                         uint32_t castStartTimeMs,
                         CastType castType,
                         uint32_t numRetries) {
-        params->casterUnit = casterUnit;
+        params->casterGuid = casterGuid;
         params->spellId = spellId;
-        params->item = item;
+        params->itemGuid = itemGuid;
+        params->itemId = itemId;
         params->guid = guid;
 
         params->gcdCategory = gcDCategory;
@@ -537,9 +557,12 @@ namespace Nampower {
         gLastCastData.attemptTimeMs = currentTime;
         gLastCastData.attemptSpellId = spellId;
 
+        auto const casterGuid = game::UnitGetGuid(casterUnit);
+        uint64_t itemGuid = 0;
         uint32_t itemId = 0;
         if (item) {
-            itemId = game::GetItemId(reinterpret_cast<game::CGItem_C *>(item));
+            itemGuid = item->object.m_obj->m_guid;
+            itemId = game::GetItemId(item);
         }
 
         DEBUG_LOG("Attempt cast " << spellName << " itemId " << itemId << " on guid " << guid << " target "
@@ -559,12 +582,12 @@ namespace Nampower {
 
         // on swing spells are independent of cast bar / gcd, handle them separately
         if (spellIsOnSwing) {
-            SaveCastParams(&gLastOnSwingCastParams, casterUnit, spellId, item, guid, spell->StartRecoveryCategory,
+            SaveCastParams(&gLastOnSwingCastParams, casterGuid, spellId, itemGuid, itemId, guid, spell->StartRecoveryCategory,
                            castTime,
                            currentTime, ON_SWING, 0);
 
             gCastHistory.pushFront({
-                gNextCastId, casterUnit, spellId, item, guidForHistory,
+                gNextCastId, casterGuid, spellId, itemGuid, itemId, guidForHistory,
                 spell->StartRecoveryCategory,
                 castTime,
                 currentTime,
@@ -623,7 +646,7 @@ namespace Nampower {
                 castType = CHANNEL;
             }
 
-            SaveCastParams(&gLastNormalCastParams, casterUnit, spellId, item, guid,
+            SaveCastParams(&gLastNormalCastParams, casterGuid, spellId, itemGuid, itemId, guid,
                            spell->StartRecoveryCategory,
                            castTime,
                            currentTime, castType, 0);
@@ -677,7 +700,7 @@ namespace Nampower {
                                         << spell->StartRecoveryCategory);
 
                                     gNonGcdCastQueue.push({
-                                                              0, casterUnit, spellId, item, guid,
+                                                              0, casterGuid, spellId, itemGuid, itemId, guid,
                                                               spell->StartRecoveryCategory,
                                                               castTime,
                                                               0,
@@ -713,7 +736,7 @@ namespace Nampower {
                                 << spell->StartRecoveryCategory);
 
                             gNonGcdCastQueue.push({
-                                                      0, casterUnit, spellId, item, guid,
+                                                      0, casterGuid, spellId, itemGuid, itemId, guid,
                                                       spell->StartRecoveryCategory,
                                                       castTime,
                                                       0,
@@ -752,7 +775,7 @@ namespace Nampower {
                                 << spell->StartRecoveryCategory);
 
                             gNonGcdCastQueue.push({
-                                                      0, casterUnit, spellId, item, guid,
+                                                      0, casterGuid, spellId, itemGuid, itemId, guid,
                                                       spell->StartRecoveryCategory,
                                                       castTime,
                                                       0,
@@ -834,7 +857,7 @@ namespace Nampower {
         }
 
         gCastHistory.pushFront({
-            gNextCastId, casterUnit, spellId, item, guidForHistory,
+            gNextCastId, casterGuid, spellId, itemGuid, itemId, guidForHistory,
             spell->StartRecoveryCategory,
             castTime,
             currentTime,
