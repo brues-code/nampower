@@ -201,6 +201,20 @@ namespace game {
         return guid;
     }
 
+    float UnitGetCombatReach(uintptr_t *unit) {
+        if (!unit) {
+            return 0.0f;
+        }
+
+        auto *unitFields = *reinterpret_cast<UnitFields **>(unit + 68);
+
+        if (unitFields == nullptr) {
+            return 0.0f;
+        }
+
+        return unitFields->combatReach;
+    }
+
     uint64_t UnitGetTargetGuid(uintptr_t *unit) {
         if (!unit) {
             return 0;

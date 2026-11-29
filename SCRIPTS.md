@@ -1042,6 +1042,8 @@ If using spell name it must be a spell you have in your spellbook.  If using spe
 Returns 1 if the spell is in range, 0 if not in range, and -1 if the spell is not valid for this check (must be TARGET_UNIT_PET, TARGET_UNIT_TARGET_ENEMY, TARGET_UNIT_TARGET_ALLY, TARGET_UNIT_TARGET_ANY).
 This is because this uses the same underlying function as `IsActionInRange` which returns 1 for spells that are not single target which can be misleading.
 
+On-next-swing spells (Heroic Strike, Raptor Strike, Maul, Cleave) are checked against melee swing range: the 2D distance to the target must be less than both units' combat reach plus 4/3 yards, and the range is never less than 5 yards. The client alone treats these spells as in range anywhere within 100 yards.
+
 Examples:
 ```
 /run local result=IsSpellInRange("Frostbolt"); if result == 1 then print("In range") else if result == 0 then print("Out of range") else print("Not single target") end

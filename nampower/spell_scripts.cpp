@@ -284,6 +284,24 @@ namespace Nampower {
         return spellStopCasting(luaState);
     }
 
+    // The server's melee swing range test: 2D distance (melee ignores height) below both units' combat
+    // reach plus 4/3 yards, and never below 5 yards (the client's own constants at 0x80B058 and 0x80A1E8)
+    static bool UnitInMeleeRange(uintptr_t *attacker, uintptr_t *target) {
+        constexpr float MELEE_REACH_BONUS = 4.0f / 3.0f;
+        constexpr float MELEE_RANGE_MIN = 5.0f;
+
+        auto reach = game::UnitGetCombatReach(attacker) + game::UnitGetCombatReach(target) + MELEE_REACH_BONUS;
+        if (reach < MELEE_RANGE_MIN) {
+            reach = MELEE_RANGE_MIN;
+        }
+
+        auto const attackerPos = game::UnitGetPosition(attacker);
+        auto const targetPos = game::UnitGetPosition(target);
+        auto const dx = attackerPos.x - targetPos.x;
+        auto const dy = attackerPos.y - targetPos.y;
+        return dx * dx + dy * dy < reach * reach;
+    }
+
     uint32_t Script_IsSpellInRange(uintptr_t *luaState) {
         luaState = GetLuaStatePtr(); // pcall leads to corrupted lua state pointer on added scripts, not sure why
 
@@ -357,9 +375,22 @@ namespace Nampower {
                 }
 
                 auto const RangeCheckSelected = reinterpret_cast<RangeCheckSelectedT>(Offsets::RangeCheckSelected);
-                auto const result = RangeCheckSelected(playerUnit, spell, targetGUID, '\0');
+                auto result = RangeCheckSelected(playerUnit, spell, targetGUID, '\0') != 0;
 
-                if (result != 0) {
+                // The client gives on-next-swing spells a flat 0-100 yard range without reading their range
+                // row (GetMinMaxRange 0x6E3480), so they would pass anywhere within 100 yards. They land on
+                // the next melee swing, so measure them with the swing range instead.
+                if (result && (spell->Attributes & (game::SPELL_ATTR_ON_NEXT_SWING_1 |
+                                                    game::SPELL_ATTR_ON_NEXT_SWING_2))) {
+                    auto const targetUnit = targetGUID
+                                                ? game::ClntObjMgrObjectPtr(game::TYPEMASK_UNIT, targetGUID)
+                                                : nullptr;
+                    if (targetUnit) {
+                        result = UnitInMeleeRange(playerUnit, targetUnit);
+                    }
+                }
+
+                if (result) {
                     lua_pushnumber(luaState, 1.0);
                 } else {
                     lua_pushnumber(luaState, 0);

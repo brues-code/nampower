@@ -2138,6 +2138,8 @@ namespace game {
 
     C3Vector UnitGetPosition(uintptr_t *unit);
 
+    float UnitGetCombatReach(uintptr_t *unit);
+
     char *UnitGetName(uintptr_t *unit);
 
     bool UnitCanAttackUnit(uintptr_t *unit1, uintptr_t *unit2);
