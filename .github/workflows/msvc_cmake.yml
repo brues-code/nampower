@@ -16,7 +16,7 @@ jobs:
     runs-on: windows-latest
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
       with:
         submodules: true
 
@@ -30,7 +30,7 @@ jobs:
         cmake --install build --config Release
 
     - name: Publish artifact
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: nampower
         path: ${{ github.workspace }}/artifact/*
@@ -44,11 +44,11 @@ jobs:
 
     steps:
     # the release bundles the NampowerSettings commit the external/NampowerSettings submodule pins
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
       with:
         submodules: true
 
-    - uses: actions/download-artifact@v4
+    - uses: actions/download-artifact@v8
       with:
         name: nampower
         path: nampower-${{ github.ref_name }}
@@ -70,7 +70,7 @@ jobs:
 
         Compress-Archive nampower-${{ github.ref_name }} nampower-${{ github.ref_name }}.zip
 
-    - uses: softprops/action-gh-release@v2
+    - uses: softprops/action-gh-release@v3
       name: Upload assets to release
       with:
         draft: true
