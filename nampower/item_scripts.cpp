@@ -679,8 +679,8 @@ namespace Nampower {
         // an item the client has not cached yet is requested from the server
         auto const itemStats = GetItemStats(static_cast<uint32_t>(lua_tonumber(luaState, 1)));
         if (!itemStats) {
-            lua_error(luaState, "Item not found in DBCache");
-            return 0;
+            lua_pushnil(luaState);
+            return 1;
         }
 
         lua_pushnumber(luaState, itemStats->m_itemLevel);

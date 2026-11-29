@@ -99,7 +99,7 @@ SET NP_TargetingQueueWindowMs "1000"
 
 - `NP_SpamProtectionEnabled` - Whether to enable spam protection functionality that blocks spamming spells while waiting for the server to respond to your initial cast due to issues spamming can cause.  0 to disable, 1 to enable. Default is 1.
 
-- `NP_PreserveGreaterDemonAutocast` - Whether to remember and restore Felguard/Doomguard/Infernal autocast preferences when swapping or resummoning those greater demons. 0 to disable, 1 to enable. Default is 1.
+- `NP_PreserveGreaterDemonAutocast` - Whether to remember and restore Felguard/Doomguard/Infernal autocast preferences when swapping or resummoning those greater demons. It remembers each pet bar slot's autocast on or off and the pet's reaction (aggressive, defensive, passive). 0 to disable, 1 to enable. Default is 1.
 - `NP_FelguardAutocastData` - Saved Felguard autocast state data used by `NP_PreserveGreaterDemonAutocast` (managed automatically).
 - `NP_DoomguardAutocastData` - Saved Doomguard autocast state data used by `NP_PreserveGreaterDemonAutocast` (managed automatically).
 - `NP_InfernalAutocastData` - Saved Infernal autocast state data used by `NP_PreserveGreaterDemonAutocast` (managed automatically).

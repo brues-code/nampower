@@ -6,6 +6,7 @@
 #include "lua_refs.hpp"
 #include "offsets.hpp"
 
+#include <cstddef>
 #include <cstring>
 
 #include "cooldown.hpp"
@@ -15,9 +16,15 @@ namespace Nampower {
     // Reusable table reference to reduce memory allocations
     static int cooldownDetailTableRef = LUA_REFNIL;
 
-    static uint32_t GetNonNegativeItemCooldownMs(int32_t durationMs) {
-        return durationMs > 0 ? static_cast<uint32_t>(durationMs) : 0;
-    }
+    // the item spell trigger of an on-use spell
+    constexpr int32_t kItemSpellTriggerOnUse = 0;
+
+    static_assert(offsetof(game::SpellRec, Category) == 0x8, "SpellRec::Category");
+    static_assert(offsetof(game::SpellRec, Effect) == 0xF4, "SpellRec::Effect");
+    static_assert(offsetof(game::SpellRec, StartRecoveryCategory) == 0x274, "SpellRec::StartRecoveryCategory");
+    static_assert(offsetof(game::ItemStats_C, m_spellID) == 0x11C, "ItemStats_C::m_spellID");
+    static_assert(offsetof(game::ItemStats_C, m_spellTrigger) == 0x130, "ItemStats_C::m_spellTrigger");
+    static_assert(offsetof(game::ItemStats_C, m_spellCategory) == 0x16C, "ItemStats_C::m_spellCategory");
 
     // The first entry of the player's spell history list, or nullptr when it is empty. SpellHistory::GetCooldown
     // (0x6E13E0) reads the head at +8 and takes a null or low-bit-tagged pointer as the end of the list.
@@ -26,7 +33,21 @@ namespace Nampower {
         return (head & 0x1) ? nullptr : reinterpret_cast<game::SpellHistoryEntry *>(head);
     }
 
-    CooldownDetail GetCooldownFromSpellHistory(uint32_t spellId, uint32_t itemId, uint32_t itemCategoryOverride) {
+    // True when a SpellCategory record has flag 2, whose cooldowns SpellHistory::GetCooldown applies to every spell
+    static bool IsCategorySharedByAllSpells(uint32_t category) {
+        auto const maxId = *reinterpret_cast<int32_t *>(Offsets::SpellCategoryDBMaxId);
+        if (static_cast<int32_t>(category) < 0 || static_cast<int32_t>(category) > maxId) {
+            return false;
+        }
+
+        auto const records = *reinterpret_cast<uintptr_t **>(Offsets::SpellCategoryDBArray);
+        auto const record = records[category];
+        return record != 0 && (*reinterpret_cast<const uint32_t *>(record + 4) & 2) != 0;
+    }
+
+    // The cooldown of a spell, or of an item's spell, leg by leg as SpellHistory::GetCooldown (0x6E13E0) reads
+    // them. A held spell or category leg shows its whole time as remaining, starting now.
+    CooldownDetail GetCooldownFromSpellHistory(uint32_t spellId, uint32_t itemId) {
         CooldownDetail detail{};
 
         auto const spellRec = game::GetSpellInfo(spellId);
@@ -41,15 +62,29 @@ namespace Nampower {
         detail.categoryDurationMs = spellRec->CategoryRecoveryTime;
         detail.gcdCategoryDurationMs = spellRec->StartRecoveryTime;
 
-        auto const category = itemCategoryOverride ? itemCategoryOverride : spellRec->Category;
+        // an item's spell slot naming the spell with a positive category replaces the spell's, the last one winning
+        auto category = spellRec->Category;
+        if (itemId != 0) {
+            if (auto const itemStats = GetItemStats(itemId)) {
+                for (int i = 0; i < 5; ++i) {
+                    if (static_cast<uint32_t>(itemStats->m_spellID[i]) == spellId && itemStats->m_spellCategory[i] > 0) {
+                        category = static_cast<uint32_t>(itemStats->m_spellCategory[i]);
+                    }
+                }
+            }
+        }
         auto const startRecoveryCategory = spellRec->StartRecoveryCategory;
 
         detail.categoryId = category;
         detail.gcdCategoryId = startRecoveryCategory;
 
+        // the client keeps no cooldown for these effects
+        if (spellRec->Effect[0] == game::SPELL_EFFECT_ATTACK || spellRec->Effect[0] == game::SPELL_EFFECT_TRADE_SKILL) {
+            return detail;
+        }
+
         auto const now = GetTime();
 
-        int entryCount = 0;
         for (auto entry = GetSpellHistoryHead();
              entry && ((reinterpret_cast<uintptr_t>(entry) & 0x1) == 0);
              entry = reinterpret_cast<game::SpellHistoryEntry *>(entry->field4_0x4)) {
@@ -60,7 +95,7 @@ namespace Nampower {
                 auto const remaining = entry->onHold ? entry->recoveryTime
                                                      : RemainingMs(start + entry->recoveryTime, now);
 
-                if (remaining > 0) {
+                if (remaining > detail.individualRemainingMs) {
                     detail.individualStartMs = start;
                     detail.individualDurationMs = entry->recoveryTime;
                     detail.individualRemainingMs = remaining;
@@ -68,13 +103,15 @@ namespace Nampower {
                 }
             }
 
-            // Category cooldown
-            if (entry->categoryRecoveryTime != 0 && entry->category == category && category != 0) {
+            // Category cooldown: the spell's category, or a category every spell shares
+            if (entry->categoryRecoveryTime != 0 &&
+                ((entry->category != 0 && entry->category == category) ||
+                 IsCategorySharedByAllSpells(entry->category))) {
                 auto const start = entry->onHold ? now : entry->categoryRecoveryStart;
                 auto const remaining = entry->onHold ? entry->categoryRecoveryTime
                                                      : RemainingMs(start + entry->categoryRecoveryTime, now);
 
-                if (remaining > 0) {
+                if (remaining > detail.categoryRemainingMs) {
                     detail.categoryId = entry->category;
                     detail.categoryStartMs = start;
                     detail.categoryDurationMs = entry->categoryRecoveryTime;
@@ -83,16 +120,13 @@ namespace Nampower {
                 }
             }
 
-            // GCD category cooldown (startRecoveryCategory)
-            if (entry->startRecoveryCategory == startRecoveryCategory && entry->startRecoveryTime != 0 &&
-                startRecoveryCategory != 0) {
-                auto const start = entry->onHold ? now : entry->recoveryStart;
-                auto const remaining = entry->onHold ? entry->startRecoveryTime
-                                                     : RemainingMs(start + entry->startRecoveryTime, now);
+            // GCD category cooldown, which runs from the record's start whether or not it is held
+            if (entry->startRecoveryCategory == startRecoveryCategory && entry->startRecoveryTime != 0) {
+                auto const remaining = RemainingMs(entry->recoveryStart + entry->startRecoveryTime, now);
 
-                if (remaining > 0) {
+                if (remaining > detail.gcdCategoryRemainingMs) {
                     detail.gcdCategoryId = entry->startRecoveryCategory;
-                    detail.gcdCategoryStartMs = start;
+                    detail.gcdCategoryStartMs = entry->recoveryStart;
                     detail.gcdCategoryDurationMs = entry->startRecoveryTime;
                     detail.gcdCategoryRemainingMs = remaining;
                     detail.isOnGcdCategoryCooldown = true;
@@ -160,22 +194,25 @@ namespace Nampower {
         }
 
         for (int i = 0; i < 5; ++i) {
-            if (itemStats->m_spellID[i] != spellId) {
+            if (static_cast<uint32_t>(itemStats->m_spellID[i]) != spellId) {
                 continue;
             }
 
-            auto const categoryOverride = static_cast<uint32_t>(itemStats->m_spellCategory[i]);
-            auto detail = GetCooldownFromSpellHistory(spellId, itemId, categoryOverride);
-            auto const spellCooldownMs = GetNonNegativeItemCooldownMs(itemStats->m_spellCooldown[i]);
-            auto const spellCategoryCooldownMs = GetNonNegativeItemCooldownMs(itemStats->m_spellCategoryCooldown[i]);
+            auto detail = GetCooldownFromSpellHistory(spellId, itemId);
 
-            if (spellCooldownMs > 0 || spellCategoryCooldownMs > 0) {
+            // an item's cooldown of -1 leaves the spell's
+            if (itemStats->m_spellCooldown[i] >= 0) {
+                detail.individualDurationMs = static_cast<uint32_t>(itemStats->m_spellCooldown[i]);
+            }
+            if (itemStats->m_spellCategoryCooldown[i] >= 0) {
+                detail.categoryDurationMs = static_cast<uint32_t>(itemStats->m_spellCategoryCooldown[i]);
+            }
+
+            if (itemStats->m_spellTrigger[i] == kItemSpellTriggerOnUse) {
                 detail.itemHasActiveSpell = true;
                 detail.itemActiveSpellId = spellId;
-                detail.individualDurationMs = spellCooldownMs;
-                detail.categoryDurationMs = spellCategoryCooldownMs;
             } else {
-                // Passive/on-equip effects can share a spell record but don't expose an item-use cooldown.
+                // an equip or proc effect starts no global cooldown
                 detail.gcdCategoryDurationMs = 0;
                 detail.gcdCategoryId = 0;
             }
@@ -187,28 +224,18 @@ namespace Nampower {
     }
 
     CooldownDetail GetItemCooldownDetail(uint32_t itemId) {
-        auto *itemStats = GetItemStats(itemId);
-
-        CooldownDetail activeCooldownDetail{};
-        uint32_t longestCooldownMs = 0;
-
-        if (itemStats) {
+        // the item's first on-use spell, as GetItemCooldown (0x6E2ED0) picks it
+        if (auto const itemStats = GetItemStats(itemId)) {
             for (int i = 0; i < 5; ++i) {
-                auto const spellId = static_cast<uint32_t>(itemStats->m_spellID[i]);
-                if (spellId == 0) {
-                    continue;
-                }
-
-                auto const detail = GetItemSpellCooldownDetail(itemId, spellId);
-
-                if (detail.cooldownRemainingMs >= longestCooldownMs) {
-                    activeCooldownDetail = detail;
-                    longestCooldownMs = detail.cooldownRemainingMs;
+                if (itemStats->m_spellID[i] > 0 && itemStats->m_spellTrigger[i] == kItemSpellTriggerOnUse) {
+                    return GetItemSpellCooldownDetail(itemId, static_cast<uint32_t>(itemStats->m_spellID[i]));
                 }
             }
         }
 
-        return activeCooldownDetail;
+        CooldownDetail detail{};
+        detail.itemId = itemId;
+        return detail;
     }
 
     uint32_t __fastcall Script_GetSpellIdCooldown(uintptr_t *luaState) {
@@ -219,7 +246,7 @@ namespace Nampower {
 
         uint32_t spellId = static_cast<uint32_t>(lua_tonumber(luaState, 1));
 
-        auto const cooldown = GetCooldownFromSpellHistory(spellId, 0, 0);
+        auto const cooldown = GetCooldownFromSpellHistory(spellId, 0);
 
         PushCooldownDetailTable(luaState, cooldown);
         return 1;

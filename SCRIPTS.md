@@ -217,7 +217,7 @@ print("Weapon speed: " .. (delay / 1000) .. " seconds") -- 1.9 seconds
 ```
 
 ##### GetItemLevel(itemId)
-Returns the item level of an item.  Returns an error if the item id is invalid.
+Returns the item level of an item, or nil if the client has no record of the item yet. For an item it has not cached, the client asks the server, so a later call can return the level.
 
 Examples:
 ```
@@ -333,7 +333,7 @@ Returns a table reference containing all equipped items for the specified unit.
 
 **Returns:**
 - A Lua table reference with equipment slot indices as keys (1-19) and item info tables as values. Empty slots are nil.
-- Returns nil if the unit cannot be found or inspected. Only the player and players close enough to inspect can be read; other units give nil.
+- Returns nil if the unit cannot be found or inspected. Only the player and friendly players within 10 yards can be read; other units give nil.
 - Player and non-player calls return separate table references, so results do not overwrite each other
 
 For the player, item info includes:
@@ -1216,8 +1216,9 @@ Returns detailed cooldown information for an item from the spell history. Works 
 A Lua table reference with the same structure as GetSpellIdCooldown (see above).
 
 **Notes:**
-- Returns the longest cooldown among all spells associated with the item
-- If the item has multiple on-use effects, returns information for the one with the longest remaining cooldown
+- Returns the cooldown of the item's first on-use spell, the spell the client's own item cooldown uses
+- An item with no on-use spell returns a table with `itemHasActiveSpell` = 0 and no cooldown
+- An item spell cooldown of -1 in the item record means the spell's own cooldown, which the durations then show
 - Item cooldowns are tracked through their associated spell entries in the spell history
 
 **Example:**

@@ -228,6 +228,8 @@ enum class Offsets : std::uint32_t {
 
     SpellIconDBMaxId = 0x00c0d7f0,
     SpellIconDBArray = 0x00c0d7ec,
+    SpellCategoryDBArray = 0x00c0d864,
+    SpellCategoryDBMaxId = 0x00c0d868,
 
     DBCache_ItemCacheDBGetRow = 0x0055BA30,
 
@@ -248,8 +250,9 @@ enum class Offsets : std::uint32_t {
 
     CGPetInfo_SetPet = 0x004bc7e0,
     TogglePetSlotAutocast = 0x004bcbb0,
-    CGPetInfo_GetPetSpellAction = 0x004bd190,
-    CGPetInfo_SendPetAction = 0x004bd1d0,
+    SyncPetSlotToSpellArray = 0x004bd190,
+    PressPetAction = 0x004bd1d0,
+    SetPetReaction = 0x004bc940,
     CGTooltip_SetItem = 0x0052B650,
     SpellParserParseText = 0x005075F0,
     PetActionBarSlots = 0x00b71438,

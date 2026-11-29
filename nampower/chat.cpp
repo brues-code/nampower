@@ -89,87 +89,80 @@ namespace Nampower {
             << std::dec);
     }
 
+    // The CVar that turns bubbles on for a chat kind the client gives none, or nullptr for the kinds the client
+    // handles itself (say, yell and party) and the rest
+    static const char *CustomBubbleCvar(game::CHAT_COMMAND_ID chatType) {
+        switch (chatType) {
+            case game::CHAT_CMD_WHISPER:
+            case game::CHAT_CMD_WHISPER_INFORM:
+                return "NP_ChatBubblesWhisper";
+            case game::CHAT_CMD_RAID:
+            case game::CHAT_CMD_RAID_LEADER:
+            case game::CHAT_CMD_RAID_WARNING:
+                return "NP_ChatBubblesRaid";
+            case game::CHAT_CMD_BATTLEGROUND:
+            case game::CHAT_CMD_BATTLEGROUND_LEADER:
+                return "NP_ChatBubblesBattleground";
+            default:
+                return nullptr;
+        }
+    }
+
+    // Spawns the bubble as the client's own spawn does, under the custom kind's CVar instead of ChatBubbles
     void __fastcall CGUnit_C_AddChatBubbleHook(uintptr_t *unitPtr,
                                     void *dummy_edx,
                                     game::CHAT_COMMAND_ID chatType,
                                     char *msg) {
-        const char *bubbleEnabledCvar = nullptr;
-        switch (chatType) {
-            case game::CHAT_CMD_SAY:
-            case game::CHAT_CMD_YELL:
-                bubbleEnabledCvar = "ChatBubbles";
-                break;
-            case game::CHAT_CMD_PARTY:
-                bubbleEnabledCvar = "ChatBubblesParty";
-                break;
-            case game::CHAT_CMD_WHISPER:
-            case game::CHAT_CMD_WHISPER_INFORM:
-                bubbleEnabledCvar = "NP_ChatBubblesWhisper";
-                break;
-            case game::CHAT_CMD_RAID:
-            case game::CHAT_CMD_RAID_LEADER:
-            case game::CHAT_CMD_RAID_WARNING:
-                bubbleEnabledCvar = "NP_ChatBubblesRaid";
-                break;
-            case game::CHAT_CMD_BATTLEGROUND:
-            case game::CHAT_CMD_BATTLEGROUND_LEADER:
-                bubbleEnabledCvar = "NP_ChatBubblesBattleground";
-                break;
-            default:
-                break;
+        auto const bubbleEnabledCvar = CustomBubbleCvar(chatType);
+        if (!bubbleEnabledCvar) {
+            CGUnit_C_AddChatBubbleOriginal(unitPtr, dummy_edx, chatType, msg);
+            return;
         }
 
-        if (bubbleEnabledCvar) {
-            // Check if the bubble cvar is enabled.
-            auto const cvarLookup = reinterpret_cast<CVarLookupT>(Offsets::CVarLookup);
-            auto *cvar = cvarLookup(bubbleEnabledCvar);
-            if (!cvar || cvar->m_intValue == 0) return;
-
-            // Get active player object.
-            uint64_t playerGuid = game::ClntObjMgrGetActivePlayerGuid();
-            auto *playerObj = game::GetObjectPtr(playerGuid);
-            if (!playerObj) return;
-
-            auto unitPos = game::UnitGetPosition(unitPtr);
-            auto playerPos = game::UnitGetPosition(playerObj);
-
-            // Distance check against NP_ChatBubbleDistance (cached as squared float).
-            float distLimitSq = *reinterpret_cast<float *>(Offsets::ChatBubbleDistanceSq);
-            float dx = playerPos.x - unitPos.x;
-            float dy = playerPos.y - unitPos.y;
-            float dz = playerPos.z - unitPos.z;
-            if (dx * dx + dy * dy + dz * dz > distLimitSq) return;
-
-            // Get chat color.
-            uint32_t color = 0;
-            auto const getChatColor = reinterpret_cast<CGChat_GetChatColorT>(Offsets::CGChat_GetChatColor);
-            getChatColor(&color, chatType);
-
-            // Remove any existing bubble on this unit.
-            auto const removeBubble = reinterpret_cast<CGUnit_RemoveChatBubbleT>(Offsets::CGUnit_RemoveChatBubble);
-            removeBubble(unitPtr, nullptr);
-
-            // Get a new bubble frame from the current frame.
-            auto *currentFrame = *reinterpret_cast<void **>(Offsets::CurrentFramePointer);
-            if (!currentFrame) return;
-
-            auto const getNewBubble = reinterpret_cast<CGChatBubbleFrame_GetNewChatBubbleT>(Offsets::CGChatBubbleFrame_GetNewChatBubble);
-            uintptr_t *bubbleFrame = getNewBubble(currentFrame);
-            if (!bubbleFrame) return;
-            unitPtr[0x399] = reinterpret_cast<uintptr_t>(bubbleFrame); // store bubble frame pointer in unit
-
-            // Read unit GUID from CGObject::m_obj->m_guid.
-            uint64_t unitGuid = game::UnitGetGuid(unitPtr);
-            if (unitGuid == 0) return;
-
-            // Initialize the bubble with the unit GUID, message, and color.
-            auto const initBubble = reinterpret_cast<CGChatBubbleFrame_InitializeT>(Offsets::CGChatBubbleFrame_Initialize);
-            initBubble(bubbleFrame, &unitGuid, msg, &color);
-        } else {
-            // Just call original.
-            auto const orig = CGUnit_C_AddChatBubbleOriginal;
-            orig(unitPtr, dummy_edx, chatType, msg);
+        // a unit with a nameplate shows no bubble, nor does an empty line or a unit with no scene node
+        auto const unitBytes = reinterpret_cast<const uint8_t *>(unitPtr);
+        if (*reinterpret_cast<const uintptr_t *>(unitBytes + 0xE60) != 0 || !msg || msg[0] == '\0' ||
+            *reinterpret_cast<const uintptr_t *>(unitBytes + 0xE0) == 0) {
+            return;
         }
+
+        auto const cvarLookup = reinterpret_cast<CVarLookupT>(Offsets::CVarLookup);
+        auto *cvar = cvarLookup(bubbleEnabledCvar);
+        if (!cvar || cvar->m_intValue == 0) return;
+
+        uint64_t playerGuid = game::ClntObjMgrGetActivePlayerGuid();
+        auto *playerObj = game::GetObjectPtr(playerGuid);
+        if (!playerObj) return;
+
+        auto unitPos = game::UnitGetPosition(unitPtr);
+        auto playerPos = game::UnitGetPosition(playerObj);
+
+        // the squared NP_ChatBubbleDistance, which the client's spawn reads too
+        float distLimitSq = *reinterpret_cast<float *>(Offsets::ChatBubbleDistanceSq);
+        float dx = playerPos.x - unitPos.x;
+        float dy = playerPos.y - unitPos.y;
+        float dz = playerPos.z - unitPos.z;
+        if (dx * dx + dy * dy + dz * dz > distLimitSq) return;
+
+        uint32_t color = 0;
+        auto const getChatColor = reinterpret_cast<CGChat_GetChatColorT>(Offsets::CGChat_GetChatColor);
+        getChatColor(&color, chatType);
+
+        // a new line replaces the unit's bubble
+        auto const removeBubble = reinterpret_cast<CGUnit_RemoveChatBubbleT>(Offsets::CGUnit_RemoveChatBubble);
+        removeBubble(unitPtr, nullptr);
+
+        auto *currentFrame = *reinterpret_cast<void **>(Offsets::CurrentFramePointer);
+        if (!currentFrame) return;
+
+        auto const getNewBubble = reinterpret_cast<CGChatBubbleFrame_GetNewChatBubbleT>(Offsets::CGChatBubbleFrame_GetNewChatBubble);
+        uintptr_t *bubbleFrame = getNewBubble(currentFrame);
+        if (!bubbleFrame) return;
+        unitPtr[0x399] = reinterpret_cast<uintptr_t>(bubbleFrame); // the unit's bubble at +0xE64
+
+        uint64_t unitGuid = game::UnitGetGuid(unitPtr);
+        auto const initBubble = reinterpret_cast<CGChatBubbleFrame_InitializeT>(Offsets::CGChatBubbleFrame_Initialize);
+        initBubble(bubbleFrame, &unitGuid, msg, &color);
     }
 
     const HookRegistration kHooks[] = {
