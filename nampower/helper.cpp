@@ -92,11 +92,12 @@ namespace Nampower {
     }
 
 
-    namespace {
-        uint32_t SpellIdAtSlot(uint32_t slot, uint32_t bookType) {
-            auto const book = bookType == 0 ? Offsets::CGSpellBook_mKnownSpells : Offsets::CGSpellBook_mKnownPetSpells;
-            return reinterpret_cast<uint32_t *>(static_cast<uint32_t>(book))[slot];
+    uint32_t SpellIdAtSlot(uint32_t slot, uint32_t bookType) {
+        if (slot >= 1024 || bookType > 1) {
+            return 0;
         }
+        auto const book = bookType == 0 ? Offsets::CGSpellBook_mKnownSpells : Offsets::CGSpellBook_mKnownPetSpells;
+        return reinterpret_cast<uint32_t *>(static_cast<uint32_t>(book))[slot];
     }
 
     int32_t GetSpellSlotAndTypeForName(const char *spellName, uint32_t *spellType) {

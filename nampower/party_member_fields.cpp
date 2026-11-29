@@ -12,7 +12,7 @@ namespace Nampower {
     static bool cgPartyMemberFieldMapsInitialized = false;
 
     const FieldDescriptor cgPartyMemberFields[] = {
-        {"guid",      offsetof(game::CGPartyMemberInfo, guid),      FieldType::UINT64},
+        {"guid",      offsetof(game::CGPartyMemberInfo, guid),      FieldType::GUID},
         {"status",    offsetof(game::CGPartyMemberInfo, status),    FieldType::UINT8},
         {"powerType", offsetof(game::CGPartyMemberInfo, powerType), FieldType::UINT8},
         {"health",    offsetof(game::CGPartyMemberInfo, health),    FieldType::UINT16},
@@ -32,7 +32,7 @@ namespace Nampower {
     const size_t cgPartyMemberArrayFieldsCount = sizeof(cgPartyMemberArrayFields) / sizeof(cgPartyMemberArrayFields[0]);
 
     const FieldDescriptor cgPartyMemberPetFields[] = {
-        {"guid",      offsetof(game::CGPartyMemberPetInfo, guid),      FieldType::UINT64},
+        {"guid",      offsetof(game::CGPartyMemberPetInfo, guid),      FieldType::GUID},
         {"name",      offsetof(game::CGPartyMemberPetInfo, name),      FieldType::INLINE_STRING},
         {"powerType", offsetof(game::CGPartyMemberPetInfo, powerType), FieldType::UINT8},
         {"displayId", offsetof(game::CGPartyMemberPetInfo, displayId), FieldType::UINT16},
@@ -75,13 +75,8 @@ namespace Nampower {
         if (simpleIt != fieldMap.end()) {
             const auto &field = fields[simpleIt->second];
             const char *ptr = reinterpret_cast<const char *>(info) + field.offset;
-            switch (field.type) {
-                case FieldType::UINT64: PushGuidString(luaState, *reinterpret_cast<const uint64_t *>(ptr)); return 1;
-                case FieldType::UINT16: lua_pushnumber(luaState, *reinterpret_cast<const uint16_t *>(ptr)); return 1;
-                case FieldType::UINT8:  lua_pushnumber(luaState, *reinterpret_cast<const uint8_t *>(ptr));  return 1;
-                case FieldType::INLINE_STRING: lua_pushstring(luaState, const_cast<char *>(ptr));           return 1;
-                default: break;
-            }
+            PushFieldValue(luaState, ptr, field.type);
+            return 1;
         }
 
         auto arrayIt = arrayFieldMap.find(fieldName);
@@ -94,11 +89,7 @@ namespace Nampower {
             else
                 GetTableRef(luaState, arrayRefs[fieldName]);
 
-            for (size_t i = 0; i < field.count; ++i) {
-                lua_pushnumber(luaState, static_cast<double>(i + 1));
-                lua_pushnumber(luaState, reinterpret_cast<const uint16_t *>(ptr)[i]);
-                lua_settable(luaState, -3);
-            }
+            FillArrayTable(luaState, ptr, field);
             return 1;
         }
 

@@ -5,7 +5,10 @@
 #pragma once
 
 #include "main.hpp"
+#include "offsets.hpp"
+
 #include <array>
+#include <initializer_list>
 
 namespace Nampower {
     using TooltipItemStatsCallbackT = void (__fastcall *)(uint32_t itemId, const uint64_t *ownerGuid, void *userData, bool resultFlag);
@@ -96,6 +99,74 @@ namespace Nampower {
     extern std::array<std::array<CachedTrinketData, MAX_BAG_SLOTS>, MAX_BAGS> bagTrinketDataCache;
     extern std::array<CachedTrinketData, MAX_EQUIPPED_SLOTS> equippedTrinketDataCache;
 
+    uintptr_t *GetBagPtrFromContainer(uintptr_t *containerPtr);
+
+    // The player's inventory, which holds the equipped items, backpack, bank and keyring slots, or nullptr
+    uintptr_t *GetPlayerInventory();
+
+    // The bag in an equipped bag slot (1-4) or bank bag slot (5-10), or nullptr when the slot is empty
+    uintptr_t *GetEquippedBag(int32_t bagIndex);
+
+    bool BankIsOpen();
+
+    // Calls visit(item, slot) for every slot of one of the player's bags, with a null item for an empty slot,
+    // until visit returns true. bagIndex numbers the bags as PlayerItemSearchResult does, and slot is what the
+    // client's bag functions take: -3 equipped (inventory slots 0-18), 0 backpack (23-38), 1-4 bags and 5-10 bank
+    // bags (from 0), -1 bank (inventory slots 39-62), -2 keyring (81-96). Returns true when visit stopped the walk.
+    template<typename Visit>
+    bool VisitBagSlots(int32_t bagIndex, Visit visit) {
+        uintptr_t *bag = nullptr;
+        uint32_t first = 0;
+        uint32_t end = 0;
+
+        if (bagIndex >= 1 && bagIndex <= 10) {
+            bag = GetEquippedBag(bagIndex);
+            end = bag ? *bag : 0;
+        } else {
+            bag = GetPlayerInventory();
+            switch (bagIndex) {
+                case EQUIPPED_BAG_INDEX: first = 0; end = 19; break;
+                case 0: first = 23; end = 39; break;
+                case BANK_BAG_INDEX: first = 39; end = 63; break;
+                case KEYRING_BAG_INDEX: first = 81; end = 97; break;
+                default: return false;
+            }
+        }
+
+        if (!bag) {
+            return false;
+        }
+
+        auto const getBagItem = reinterpret_cast<CGBag_C_GetItemAtSlotT>(Offsets::CGBag_C_GetItemAtSlot);
+        for (uint32_t slot = first; slot < end; ++slot) {
+            if (visit(getBagItem(bag, slot), slot)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // The first item in the bags, searched in order, that match accepts
+    template<typename Match>
+    PlayerItemSearchResult FindItemInBags(std::initializer_list<int32_t> bagIndexes, Match match) {
+        PlayerItemSearchResult result;
+        for (auto const bagIndex: bagIndexes) {
+            auto const found = VisitBagSlots(bagIndex, [&](game::CGItem_C *item, uint32_t slot) {
+                if (!item || !match(item)) {
+                    return false;
+                }
+                result.item = item;
+                result.bagIndex = bagIndex;
+                result.slot = slot;
+                return true;
+            });
+            if (found) {
+                break;
+            }
+        }
+        return result;
+    }
+
     void ClearItemCaches();
     game::ItemStats_C* GetItemStats(uint32_t itemId);
     uint32_t GetItemIdFromCache(const char *itemName);
@@ -103,6 +174,5 @@ namespace Nampower {
     bool DoesItemMatch(uint32_t itemId, uint32_t searchItemId, const char *searchItemName);
     PlayerItemSearchResult FindPlayerItem(uint32_t searchItemId, const char *searchItemName);
     PlayerItemSearchResult FindPlayerDisenchantItem(uint32_t qualityBitmask, bool includeSoulbound = false);
-    uintptr_t *GetBagPtrFromContainer(uintptr_t *containerPtr);
 
 }

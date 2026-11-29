@@ -184,8 +184,7 @@ namespace Nampower {
         constexpr uint32_t DISENCHANT_SPELL_ID = 13262;
         bool hasDisenchant = false;
         for (uint32_t slot = 0; slot < 1024; slot++) {
-            uint32_t spellId = *reinterpret_cast<uint32_t *>(static_cast<uint32_t>(Offsets::CGSpellBook_mKnownSpells) + slot * 4);
-            if (spellId == DISENCHANT_SPELL_ID) {
+            if (SpellIdAtSlot(slot, 0) == DISENCHANT_SPELL_ID) {
                 hasDisenchant = true;
                 break;
             }

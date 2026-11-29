@@ -167,6 +167,49 @@ namespace Nampower {
     };
     const size_t spellRecArrayFieldsCount = sizeof(spellRecArrayFields) / sizeof(spellRecArrayFields[0]);
 
+    void PushFieldValue(uintptr_t *luaState, const char *fieldPtr, FieldType type, size_t index) {
+        switch (type) {
+            case FieldType::INT32:
+                lua_pushnumber(luaState, reinterpret_cast<const int32_t *>(fieldPtr)[index]);
+                return;
+            case FieldType::UINT32:
+                lua_pushnumber(luaState, reinterpret_cast<const uint32_t *>(fieldPtr)[index]);
+                return;
+            case FieldType::FLOAT:
+                lua_pushnumber(luaState, reinterpret_cast<const float *>(fieldPtr)[index]);
+                return;
+            case FieldType::UINT64:
+                lua_pushnumber(luaState, static_cast<double>(reinterpret_cast<const uint64_t *>(fieldPtr)[index]));
+                return;
+            case FieldType::GUID:
+                PushGuidString(luaState, reinterpret_cast<const uint64_t *>(fieldPtr)[index]);
+                return;
+            case FieldType::UINT8:
+                lua_pushnumber(luaState, reinterpret_cast<const uint8_t *>(fieldPtr)[index]);
+                return;
+            case FieldType::UINT16:
+                lua_pushnumber(luaState, reinterpret_cast<const uint16_t *>(fieldPtr)[index]);
+                return;
+            case FieldType::STRING: {
+                auto const str = reinterpret_cast<const char *const *>(fieldPtr)[index];
+                lua_pushstring(luaState, const_cast<char *>(str ? str : ""));
+                return;
+            }
+            case FieldType::INLINE_STRING:
+                lua_pushstring(luaState, const_cast<char *>(fieldPtr));
+                return;
+        }
+        lua_pushnil(luaState);
+    }
+
+    void FillArrayTable(uintptr_t *luaState, const char *fieldPtr, const ArrayFieldDescriptor &field) {
+        for (size_t j = 0; j < field.count; ++j) {
+            lua_pushnumber(luaState, static_cast<double>(j + 1)); // Lua is 1-indexed
+            PushFieldValue(luaState, fieldPtr, field.type, j);
+            lua_settable(luaState, -3);
+        }
+    }
+
     void InitializeFieldMaps() {
         if (fieldMapsInitialized) return;
 

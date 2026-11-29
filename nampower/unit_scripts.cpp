@@ -83,36 +83,12 @@ namespace Nampower {
             GetTableRef(luaState, unitDataTableRef);
         }
 
-        for (size_t i = 0; i < unitFieldsFieldsCount; ++i) {
-            const auto &field = unitFieldsFields[i];
-            lua_pushstring(luaState, const_cast<char *>(field.name));
-
-            const char *fieldPtr = reinterpret_cast<const char *>(unitFields) + field.offset;
-            switch (field.type) {
-                case FieldType::UINT32:
-                    lua_pushnumber(luaState, *reinterpret_cast<const uint32_t *>(fieldPtr));
-                    break;
-                case FieldType::UINT8:
-                    lua_pushnumber(luaState, *reinterpret_cast<const uint8_t *>(fieldPtr));
-                    break;
-                case FieldType::FLOAT:
-                    lua_pushnumber(luaState, *reinterpret_cast<const float *>(fieldPtr));
-                    break;
-                case FieldType::UINT64:
-                    PushGuidString(luaState, *reinterpret_cast<const uint64_t *>(fieldPtr));
-                    break;
-                default:
-                    lua_pushnil(luaState);
-                    break;
-            }
-
-            lua_settable(luaState, -3);
-        }
+        PushFieldsToLua(luaState, unitFields, unitFieldsFields, unitFieldsFieldsCount);
 
         if (useCopy) {
             PushArrayFieldsToLua(luaState, unitFields, unitFieldsArrayFields, unitFieldsArrayFieldsCount);
         } else {
-            PushArrayFieldsToLuaWithRefs(luaState, unitFields, unitFieldsArrayFields, unitFieldsArrayFieldsCount, unitFieldsNestedArrayRefs);
+            PushArrayFieldsToLua(luaState, unitFields, unitFieldsArrayFields, unitFieldsArrayFieldsCount, &unitFieldsNestedArrayRefs);
         }
 
         return 1;
@@ -170,22 +146,8 @@ namespace Nampower {
             size_t i = simpleIt->second;
             const char *fieldPtr = reinterpret_cast<const char *>(unitFields) + unitFieldsFields[i].offset;
 
-            switch (unitFieldsFields[i].type) {
-                case FieldType::UINT32:
-                    lua_pushnumber(luaState, *reinterpret_cast<const uint32_t *>(fieldPtr));
-                    return 1;
-                case FieldType::UINT8:
-                    lua_pushnumber(luaState, *reinterpret_cast<const uint8_t *>(fieldPtr));
-                    return 1;
-                case FieldType::UINT64:
-                    PushGuidString(luaState, *reinterpret_cast<const uint64_t *>(fieldPtr));
-                    return 1;
-                case FieldType::FLOAT:
-                    lua_pushnumber(luaState, *reinterpret_cast<const float *>(fieldPtr));
-                    return 1;
-                default:
-                    break;
-            }
+            PushFieldValue(luaState, fieldPtr, unitFieldsFields[i].type);
+            return 1;
         }
 
         auto arrayIt = unitFieldsArrayFieldMap.find(fieldName);
@@ -201,25 +163,7 @@ namespace Nampower {
 
             const char *fieldPtr = reinterpret_cast<const char *>(unitFields) + field.offset;
 
-            for (size_t j = 0; j < field.count; ++j) {
-                lua_pushnumber(luaState, j + 1);
-
-                switch (field.type) {
-                    case FieldType::UINT32:
-                        lua_pushnumber(luaState, reinterpret_cast<const uint32_t *>(fieldPtr)[j]);
-                        break;
-                    case FieldType::UINT8:
-                        lua_pushnumber(luaState, reinterpret_cast<const uint8_t *>(fieldPtr)[j]);
-                        break;
-                    case FieldType::FLOAT:
-                        lua_pushnumber(luaState, reinterpret_cast<const float *>(fieldPtr)[j]);
-                        break;
-                    default:
-                        lua_pushnumber(luaState, 0);
-                        break;
-                }
-                lua_settable(luaState, -3);
-            }
+            FillArrayTable(luaState, fieldPtr, field);
             return 1;
         }
 

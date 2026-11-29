@@ -481,53 +481,23 @@ namespace Nampower {
     }
 
     uint32_t __fastcall Script_GetSpellSlotTypeIdForName(uintptr_t *luaState) {
-        if (lua_isstring(luaState, 1)) {
-            auto const spellName = lua_tostring(luaState, 1);
-            uint32_t bookType;
-            auto spellSlot = GetSpellSlotAndTypeForName(spellName, &bookType);
-
-            // returns -1 or large number if spell not found
-            if (spellSlot < 0 || spellSlot > 100000) {
-                lua_pushnumber(luaState, 0);
-                spellSlot = 0;
-                bookType = 999;
-
-                lua_pushnumber(luaState, spellSlot);
-            } else {
-                lua_pushnumber(luaState, spellSlot + 1); // lua is 1 indexed
-            }
-
-            if (bookType == 0) {
-                char spell[] = "spell";
-                lua_pushstring(luaState, spell);
-            } else if (bookType == 1) {
-                char pet[] = "pet";
-                lua_pushstring(luaState, pet);
-            } else {
-                char unknown[] = "unknown";
-                lua_pushstring(luaState, unknown);
-            }
-
-            if (spellSlot > 0 && spellSlot < 1024) {
-                uint32_t spellId = 0;
-                if (bookType == 0) {
-                    spellId = *reinterpret_cast<uint32_t *>(static_cast<uint32_t>(Offsets::CGSpellBook_mKnownSpells) +
-                                                            spellSlot * 4);
-                } else {
-                    spellId = *reinterpret_cast<uint32_t *>(static_cast<uint32_t>(Offsets::CGSpellBook_mKnownPetSpells) +
-                                                            spellSlot * 4);
-                }
-                lua_pushnumber(luaState, spellId);
-            } else {
-                lua_pushnumber(luaState, 0);
-            }
-
-            return 3;
-        } else {
+        if (!lua_isstring(luaState, 1)) {
             lua_error(luaState, "Usage: GetSpellSlotTypeIdForName(spellName)");
+            return 0;
         }
 
-        return 0;
+        uint32_t bookType = 0;
+        auto const spellSlot = GetSpellSlotAndTypeForName(lua_tostring(luaState, 1), &bookType);
+        // the client returns -1 or a large number when the spell is not found
+        auto const found = spellSlot >= 0 && spellSlot < 1024;
+
+        lua_pushnumber(luaState, found ? spellSlot + 1 : 0); // lua is 1 indexed
+        char spell[] = "spell";
+        char pet[] = "pet";
+        char unknown[] = "unknown";
+        lua_pushstring(luaState, !found ? unknown : bookType == 0 ? spell : bookType == 1 ? pet : unknown);
+        lua_pushnumber(luaState, found ? SpellIdAtSlot(spellSlot, bookType) : 0);
+        return 3;
     }
 
     uint32_t __fastcall Script_GetSpellRec(uintptr_t *luaState) {
@@ -580,7 +550,7 @@ namespace Nampower {
         if (useCopy) {
             PushArrayFieldsToLua(luaState, spell, spellRecArrayFields, spellRecArrayFieldsCount);
         } else {
-            PushArrayFieldsToLuaWithRefs(luaState, spell, spellRecArrayFields, spellRecArrayFieldsCount, spellRecNestedArrayRefs);
+            PushArrayFieldsToLua(luaState, spell, spellRecArrayFields, spellRecArrayFieldsCount, &spellRecNestedArrayRefs);
         }
 
         return 1; // Return the table
@@ -616,28 +586,8 @@ namespace Nampower {
             size_t i = simpleIt->second;
             const char *fieldPtr = reinterpret_cast<const char *>(spell) + spellRecFields[i].offset;
 
-            switch (spellRecFields[i].type) {
-                case FieldType::INT32:
-                    lua_pushnumber(luaState, *reinterpret_cast<const int32_t *>(fieldPtr));
-                    return 1;
-                case FieldType::UINT32:
-                    lua_pushnumber(luaState, *reinterpret_cast<const uint32_t *>(fieldPtr));
-                    return 1;
-                case FieldType::UINT8:
-                    lua_pushnumber(luaState, *reinterpret_cast<const uint8_t *>(fieldPtr));
-                    return 1;
-                case FieldType::FLOAT:
-                    lua_pushnumber(luaState, *reinterpret_cast<const float *>(fieldPtr));
-                    return 1;
-                case FieldType::UINT64:
-                    lua_pushnumber(luaState, static_cast<double>(*reinterpret_cast<const uint64_t *>(fieldPtr)));
-                    return 1;
-                case FieldType::STRING: {
-                    const char *str = *reinterpret_cast<const char *const *>(fieldPtr);
-                    lua_pushstring(luaState, str ? const_cast<char *>(str) : const_cast<char *>(""));
-                    return 1;
-                }
-            }
+            PushFieldValue(luaState, fieldPtr, spellRecFields[i].type);
+            return 1;
         }
 
         // O(1) hash table lookup for array fields
@@ -656,28 +606,7 @@ namespace Nampower {
 
             const char *fieldPtr = reinterpret_cast<const char *>(spell) + field.offset;
 
-            for (size_t j = 0; j < field.count; ++j) {
-                lua_pushnumber(luaState, j + 1);
-
-                switch (field.type) {
-                    case FieldType::INT32:
-                        lua_pushnumber(luaState, reinterpret_cast<const int32_t *>(fieldPtr)[j]);
-                        break;
-                    case FieldType::UINT32:
-                        lua_pushnumber(luaState, reinterpret_cast<const uint32_t *>(fieldPtr)[j]);
-                        break;
-                    case FieldType::UINT8:
-                        lua_pushnumber(luaState, reinterpret_cast<const uint8_t *>(fieldPtr)[j]);
-                        break;
-                    case FieldType::FLOAT:
-                        lua_pushnumber(luaState, reinterpret_cast<const float *>(fieldPtr)[j]);
-                        break;
-                    default:
-                        lua_pushnumber(luaState, 0);
-                        break;
-                }
-                lua_settable(luaState, -3);
-            }
+            FillArrayTable(luaState, fieldPtr, field);
             return 1;
         }
 

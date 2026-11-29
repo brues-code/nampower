@@ -49,6 +49,9 @@ namespace Nampower {
 
     uint32_t GetSpellIdFromSpellName(const char *spellName);
 
+    // the spell in a slot of the player (bookType 0) or pet (1) spellbook, or 0
+    uint32_t SpellIdAtSlot(uint32_t slot, uint32_t bookType);
+
     // the spellbook slot that holds spellId, or -1
     int32_t ConvertSpellIdToSpellSlot(uint32_t spellId, uint32_t bookType);
 

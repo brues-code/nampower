@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "helper.hpp"
 #include "main.hpp"
 #include "lua_refs.hpp"
 #include <unordered_map>
@@ -17,7 +18,8 @@ namespace Nampower {
         UINT32,
         FLOAT,
         STRING,
-        UINT64,
+        UINT64, // pushed as a number
+        GUID,   // a uint64 pushed as a GUID string
         UINT8,
         UINT16,
         INLINE_STRING  // inline char array (not a pointer)
@@ -59,146 +61,35 @@ namespace Nampower {
     // Initialize field maps (call once before using field lookups)
     void InitializeFieldMaps();
 
-    // Forward declarations for Lua functions (defined in offsets.hpp/misc_scripts.cpp/spell_scripts.cpp)
-    using lua_pushnumberT = void (__fastcall *)(uintptr_t *, double);
-    using lua_pushstringT = void (__fastcall *)(uintptr_t *, char *);
-    using lua_newtableT = void (__fastcall *)(uintptr_t *);
-    using lua_settableT = void (__fastcall *)(uintptr_t *, int);
+    // Pushes element index of the field at fieldPtr to Lua
+    void PushFieldValue(uintptr_t *luaState, const char *fieldPtr, FieldType type, size_t index = 0);
 
-    extern lua_pushnumberT lua_pushnumber;
-    extern lua_pushstringT lua_pushstring;
-    extern lua_newtableT lua_newtable;
-    extern lua_settableT lua_settable;
+    // Sets keys 1 to field.count of the table on top of the stack to the array's elements
+    void FillArrayTable(uintptr_t *luaState, const char *fieldPtr, const ArrayFieldDescriptor &field);
 
-    // Helper template functions to push fields to Lua (inline for performance)
+    // Sets each field of the table on top of the stack to the object's value
     template<typename T>
-    inline void PushFieldsToLua(uintptr_t* luaState, const T* obj, const FieldDescriptor* fields, size_t fieldCount) {
+    void PushFieldsToLua(uintptr_t *luaState, const T *obj, const FieldDescriptor *fields, size_t fieldCount) {
         for (size_t i = 0; i < fieldCount; ++i) {
-            const auto& field = fields[i];
-            lua_pushstring(luaState, const_cast<char*>(field.name));
-
-            const char* fieldPtr = reinterpret_cast<const char*>(obj) + field.offset;
-
-            switch (field.type) {
-                case FieldType::INT32:
-                    lua_pushnumber(luaState, *reinterpret_cast<const int32_t*>(fieldPtr));
-                    break;
-                case FieldType::UINT32:
-                    lua_pushnumber(luaState, *reinterpret_cast<const uint32_t*>(fieldPtr));
-                    break;
-                case FieldType::FLOAT:
-                    lua_pushnumber(luaState, *reinterpret_cast<const float*>(fieldPtr));
-                    break;
-                case FieldType::UINT64:
-                    lua_pushnumber(luaState, static_cast<double>(*reinterpret_cast<const uint64_t*>(fieldPtr)));
-                    break;
-                case FieldType::UINT8:
-                    lua_pushnumber(luaState, *reinterpret_cast<const uint8_t*>(fieldPtr));
-                    break;
-                case FieldType::UINT16:
-                    lua_pushnumber(luaState, *reinterpret_cast<const uint16_t*>(fieldPtr));
-                    break;
-                case FieldType::STRING: {
-                    const char* str = *reinterpret_cast<const char* const*>(fieldPtr);
-                    lua_pushstring(luaState, str ? const_cast<char*>(str) : const_cast<char*>(""));
-                    break;
-                }
-                case FieldType::INLINE_STRING:
-                    lua_pushstring(luaState, const_cast<char*>(fieldPtr));
-                    break;
-            }
+            lua_pushstring(luaState, const_cast<char *>(fields[i].name));
+            PushFieldValue(luaState, reinterpret_cast<const char *>(obj) + fields[i].offset, fields[i].type);
             lua_settable(luaState, -3);
         }
     }
 
+    // Sets each array field of the table on top of the stack to a table of the object's elements: a new table,
+    // or with refMap the field's reusable one
     template<typename T>
-    inline void PushArrayFieldsToLua(uintptr_t* luaState, const T* obj, const ArrayFieldDescriptor* fields, size_t fieldCount) {
+    void PushArrayFieldsToLua(uintptr_t *luaState, const T *obj, const ArrayFieldDescriptor *fields, size_t fieldCount,
+                              std::unordered_map<std::string, int> *refMap = nullptr) {
         for (size_t i = 0; i < fieldCount; ++i) {
-            const auto& field = fields[i];
-            lua_pushstring(luaState, const_cast<char*>(field.name));
-            lua_newtable(luaState);
-
-            const char* fieldPtr = reinterpret_cast<const char*>(obj) + field.offset;
-
-            for (size_t j = 0; j < field.count; ++j) {
-                lua_pushnumber(luaState, j + 1); // Lua is 1-indexed
-
-                switch (field.type) {
-                    case FieldType::INT32:
-                        lua_pushnumber(luaState, reinterpret_cast<const int32_t*>(fieldPtr)[j]);
-                        break;
-                    case FieldType::UINT32:
-                        lua_pushnumber(luaState, reinterpret_cast<const uint32_t*>(fieldPtr)[j]);
-                        break;
-                    case FieldType::FLOAT:
-                        lua_pushnumber(luaState, reinterpret_cast<const float*>(fieldPtr)[j]);
-                        break;
-                    case FieldType::UINT64:
-                        lua_pushnumber(luaState, static_cast<double>(reinterpret_cast<const uint64_t*>(fieldPtr)[j]));
-                        break;
-                    case FieldType::UINT8:
-                        lua_pushnumber(luaState, reinterpret_cast<const uint8_t*>(fieldPtr)[j]);
-                        break;
-                    case FieldType::UINT16:
-                        lua_pushnumber(luaState, reinterpret_cast<const uint16_t*>(fieldPtr)[j]);
-                        break;
-                    case FieldType::STRING: {
-                        const char* str = reinterpret_cast<const char* const*>(fieldPtr)[j];
-                        lua_pushstring(luaState, str ? const_cast<char*>(str) : const_cast<char*>(""));
-                        break;
-                    }
-                    default: break;
-                }
-                lua_settable(luaState, -3);
+            lua_pushstring(luaState, const_cast<char *>(fields[i].name));
+            if (refMap) {
+                GetTableRef(luaState, (*refMap)[fields[i].name]);
+            } else {
+                lua_newtable(luaState);
             }
-            lua_settable(luaState, -3);
-        }
-    }
-
-    // Version that uses reusable table references for each array field
-    template<typename T>
-    inline void PushArrayFieldsToLuaWithRefs(uintptr_t* luaState, const T* obj, const ArrayFieldDescriptor* fields,
-                                              size_t fieldCount, std::unordered_map<std::string, int>& refMap) {
-        for (size_t i = 0; i < fieldCount; ++i) {
-            const auto& field = fields[i];
-            lua_pushstring(luaState, const_cast<char*>(field.name));
-
-            // Get or create reusable table for this specific field name
-            GetTableRef(luaState, refMap[field.name]);
-
-            const char* fieldPtr = reinterpret_cast<const char*>(obj) + field.offset;
-
-            for (size_t j = 0; j < field.count; ++j) {
-                lua_pushnumber(luaState, j + 1); // Lua is 1-indexed
-
-                switch (field.type) {
-                    case FieldType::INT32:
-                        lua_pushnumber(luaState, reinterpret_cast<const int32_t*>(fieldPtr)[j]);
-                        break;
-                    case FieldType::UINT32:
-                        lua_pushnumber(luaState, reinterpret_cast<const uint32_t*>(fieldPtr)[j]);
-                        break;
-                    case FieldType::FLOAT:
-                        lua_pushnumber(luaState, reinterpret_cast<const float*>(fieldPtr)[j]);
-                        break;
-                    case FieldType::UINT64:
-                        lua_pushnumber(luaState, static_cast<double>(reinterpret_cast<const uint64_t*>(fieldPtr)[j]));
-                        break;
-                    case FieldType::UINT8:
-                        lua_pushnumber(luaState, reinterpret_cast<const uint8_t*>(fieldPtr)[j]);
-                        break;
-                    case FieldType::UINT16:
-                        lua_pushnumber(luaState, reinterpret_cast<const uint16_t*>(fieldPtr)[j]);
-                        break;
-                    case FieldType::STRING: {
-                        const char* str = reinterpret_cast<const char* const*>(fieldPtr)[j];
-                        lua_pushstring(luaState, str ? const_cast<char*>(str) : const_cast<char*>(""));
-                        break;
-                    }
-                    default: break;
-                }
-                lua_settable(luaState, -3);
-            }
+            FillArrayTable(luaState, reinterpret_cast<const char *>(obj) + fields[i].offset, fields[i]);
             lua_settable(luaState, -3);
         }
     }

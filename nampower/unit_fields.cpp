@@ -13,14 +13,14 @@ namespace Nampower {
 
     // UnitFields field descriptors
     const FieldDescriptor unitFieldsFields[] = {
-        {"charm", offsetof(game::UnitFields, charm), FieldType::UINT64},
-        {"summon", offsetof(game::UnitFields, summon), FieldType::UINT64},
-        {"charmedBy", offsetof(game::UnitFields, charmedBy), FieldType::UINT64},
-        {"summonedBy", offsetof(game::UnitFields, summonedBy), FieldType::UINT64},
-        {"createdBy", offsetof(game::UnitFields, createdBy), FieldType::UINT64},
-        {"target", offsetof(game::UnitFields, target), FieldType::UINT64},
-        {"persuaded", offsetof(game::UnitFields, persuaded), FieldType::UINT64},
-        {"channelObject", offsetof(game::UnitFields, channelObject), FieldType::UINT64},
+        {"charm", offsetof(game::UnitFields, charm), FieldType::GUID},
+        {"summon", offsetof(game::UnitFields, summon), FieldType::GUID},
+        {"charmedBy", offsetof(game::UnitFields, charmedBy), FieldType::GUID},
+        {"summonedBy", offsetof(game::UnitFields, summonedBy), FieldType::GUID},
+        {"createdBy", offsetof(game::UnitFields, createdBy), FieldType::GUID},
+        {"target", offsetof(game::UnitFields, target), FieldType::GUID},
+        {"persuaded", offsetof(game::UnitFields, persuaded), FieldType::GUID},
+        {"channelObject", offsetof(game::UnitFields, channelObject), FieldType::GUID},
         {"health", offsetof(game::UnitFields, health), FieldType::UINT32},
         {"power1", offsetof(game::UnitFields, power1), FieldType::UINT32},
         {"power2", offsetof(game::UnitFields, power2), FieldType::UINT32},

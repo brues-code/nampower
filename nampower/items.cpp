@@ -97,138 +97,49 @@ namespace Nampower {
         return getBagPtrFunc(containerPtr);
     }
 
-    PlayerItemSearchResult FindPlayerItem(uint32_t searchItemId, const char *searchItemName) {
-        PlayerItemSearchResult result{};
+    uintptr_t *GetPlayerInventory() {
+        auto const playerUnit = game::GetObjectPtr(game::ClntObjMgrGetActivePlayerGuid());
+        return playerUnit ? game::GetPlayerInventoryPtr(playerUnit) : nullptr;
+    }
 
-        auto const getBagItem = reinterpret_cast<CGBag_C_GetItemAtSlotT>(Offsets::CGBag_C_GetItemAtSlot);
+    uintptr_t *GetEquippedBag(int32_t bagIndex) {
+        // bag slots 1-10 are the client's containers 0-9
         auto const getContainerGuid = reinterpret_cast<GetContainerGuidT>(Offsets::GetContainerGuid);
-
-        auto playerGuid = game::ClntObjMgrGetActivePlayerGuid();
-        auto playerUnit = game::GetObjectPtr(playerGuid);
-        if (!playerUnit) {
-            return result;
+        auto const containerGuid = getContainerGuid(bagIndex - 1);
+        if (containerGuid == 0) {
+            return nullptr;
         }
 
-        auto inventory = game::GetPlayerInventoryPtr(playerUnit);
+        auto const containerPtr = game::ClntObjMgrObjectPtr(game::TYPEMASK_CONTAINER, containerGuid);
+        return containerPtr ? GetBagPtrFromContainer(containerPtr) : nullptr;
+    }
 
-        auto matchesItem = [&](game::CGItem_C *item) {
-            return item && DoesItemMatch(game::GetItemId(item), searchItemId, searchItemName);
+    bool BankIsOpen() {
+        return *reinterpret_cast<uint64_t *>(Offsets::BankGuid) != 0;
+    }
+
+    PlayerItemSearchResult FindPlayerItem(uint32_t searchItemId, const char *searchItemName) {
+        auto const matches = [&](game::CGItem_C *item) {
+            return DoesItemMatch(game::GetItemId(item), searchItemId, searchItemName);
         };
 
-        for (uint32_t slot = 0; slot <= 18; slot++) {
-            auto item = getBagItem(inventory, slot);
-            if (matchesItem(item)) {
-                result.item = item;
-                result.bagIndex = EQUIPPED_BAG_INDEX;
-                result.slot = slot;
-                return result;
-            }
+        auto result = FindItemInBags({EQUIPPED_BAG_INDEX, 0, 1, 2, 3, 4}, matches);
+        if (!result.found() && BankIsOpen()) {
+            result = FindItemInBags({BANK_BAG_INDEX, 5, 6, 7, 8, 9, 10}, matches);
         }
-
-        for (uint32_t slot = 23; slot <= 38; slot++) {
-            auto item = getBagItem(inventory, slot);
-            if (matchesItem(item)) {
-                result.item = item;
-                result.bagIndex = 0;
-                result.slot = slot;
-                return result;
-            }
+        if (!result.found()) {
+            result = FindItemInBags({KEYRING_BAG_INDEX}, matches);
         }
-
-        for (int32_t bagIndex = 1; bagIndex <= 4; bagIndex++) {
-            uint64_t containerGuid = getContainerGuid(bagIndex - 1);
-            if (containerGuid == 0) continue;
-
-            auto containerPtr = game::ClntObjMgrObjectPtr(game::TYPEMASK_CONTAINER, containerGuid);
-            if (!containerPtr) continue;
-
-            auto bagPtr = GetBagPtrFromContainer(containerPtr);
-            if (!bagPtr) continue;
-
-            auto bagSize = *bagPtr;
-            for (uint32_t slot = 0; slot < bagSize; slot++) {
-                auto item = getBagItem(bagPtr, slot);
-                if (matchesItem(item)) {
-                    result.item = item;
-                    result.bagIndex = bagIndex;
-                    result.slot = slot;
-                    return result;
-                }
-            }
-        }
-
-        uint64_t bankGuid = *reinterpret_cast<uint64_t *>(Offsets::BankGuid);
-        if (bankGuid > 0) {
-            for (uint32_t slot = 39; slot <= 62; slot++) {
-                auto item = getBagItem(inventory, slot);
-                if (matchesItem(item)) {
-                    result.item = item;
-                    result.bagIndex = BANK_BAG_INDEX;
-                    result.slot = slot;
-                    return result;
-                }
-            }
-
-            for (int32_t bagIndex = 5; bagIndex <= 10; bagIndex++) {
-                uint64_t containerGuid = getContainerGuid(bagIndex - 1); // bagIndex 5-10 maps to container 4-9
-                if (containerGuid == 0) continue;
-
-                auto containerPtr = game::ClntObjMgrObjectPtr(game::TYPEMASK_CONTAINER, containerGuid);
-                if (!containerPtr) continue;
-
-                auto bagPtr = GetBagPtrFromContainer(containerPtr);
-                if (!bagPtr) continue;
-
-                auto bagSize = *bagPtr;
-                for (uint32_t slot = 0; slot < bagSize; slot++) {
-                    auto item = getBagItem(bagPtr, slot);
-                    if (matchesItem(item)) {
-                        result.item = item;
-                        result.bagIndex = bagIndex;
-                        result.slot = slot;
-                        return result;
-                    }
-                }
-            }
-        }
-
-        for (uint32_t slot = 81; slot <= 96; slot++) {
-            auto item = getBagItem(inventory, slot);
-            if (matchesItem(item)) {
-                result.item = item;
-                result.bagIndex = KEYRING_BAG_INDEX;
-                result.slot = slot;
-                return result;
-            }
-        }
-
         return result;
     }
 
+    // the bags only: neither equipped items nor the bank
     PlayerItemSearchResult FindPlayerDisenchantItem(uint32_t qualityBitmask, bool includeSoulbound) {
-        PlayerItemSearchResult result{};
-
-        auto const getBagItem = reinterpret_cast<CGBag_C_GetItemAtSlotT>(Offsets::CGBag_C_GetItemAtSlot);
-        auto const getContainerGuid = reinterpret_cast<GetContainerGuidT>(Offsets::GetContainerGuid);
-
-        auto playerGuid = game::ClntObjMgrGetActivePlayerGuid();
-        auto playerUnit = game::GetObjectPtr(playerGuid);
-        if (!playerUnit) {
-            return result;
-        }
-
-        auto inventory = game::GetPlayerInventoryPtr(playerUnit);
-
         auto const itemIsQuestOrSoulbound = reinterpret_cast<CGItem_C_ItemIsQuestOrSoulboundT>(
             Offsets::CGItem_C_ItemIsQuestOrSoulbound);
 
-        auto matchesItem = [&](game::CGItem_C *item) {
-            if (!item) {
-                return false;
-            }
-
-            uint32_t itemId = game::GetItemId(item);
-            auto *itemStats = GetItemStats(itemId);
+        return FindItemInBags({0, 1, 2, 3, 4}, [&](game::CGItem_C *item) {
+            auto const *itemStats = GetItemStats(game::GetItemId(item));
             if (!itemStats) {
                 return false;
             }
@@ -243,66 +154,21 @@ namespace Nampower {
                 return false;
             }
 
-            // Check if item is weapon or armor
-            if (itemStats->m_class != game::ITEM_CLASS_WEAPON &&
-                itemStats->m_class != game::ITEM_CLASS_ARMOR) {
+            if (itemStats->m_class != game::ITEM_CLASS_WEAPON && itemStats->m_class != game::ITEM_CLASS_ARMOR) {
                 return false;
             }
 
-            // Check if item quality matches the bitmask
+            // qualityBitmask: 0x01 green, 0x02 blue, 0x04 purple
             uint32_t qualityBit = 0;
             if (itemStats->m_quality == game::ITEM_QUALITY_UNCOMMON) {
-                qualityBit = 0x01;  // Green
+                qualityBit = 0x01;
             } else if (itemStats->m_quality == game::ITEM_QUALITY_RARE) {
-                qualityBit = 0x02;  // Blue
+                qualityBit = 0x02;
             } else if (itemStats->m_quality == game::ITEM_QUALITY_EPIC) {
-                qualityBit = 0x04;  // Purple
+                qualityBit = 0x04;
             }
-
-            if ((qualityBitmask & qualityBit) == 0) {
-                return false;
-            }
-
-            return true;
-        };
-
-        // Skip equipped gear slots (0-18) - only search bags
-
-        for (uint32_t slot = 23; slot <= 38; slot++) {
-            auto item = getBagItem(inventory, slot);
-            if (matchesItem(item)) {
-                result.item = item;
-                result.bagIndex = 0;
-                result.slot = slot;
-                return result;
-            }
-        }
-
-        for (int32_t bagIndex = 1; bagIndex <= 4; bagIndex++) {
-            uint64_t containerGuid = getContainerGuid(bagIndex - 1);
-            if (containerGuid == 0) continue;
-
-            auto containerPtr = game::ClntObjMgrObjectPtr(game::TYPEMASK_CONTAINER, containerGuid);
-            if (!containerPtr) continue;
-
-            auto bagPtr = GetBagPtrFromContainer(containerPtr);
-            if (!bagPtr) continue;
-
-            auto bagSize = *bagPtr;
-            for (uint32_t slot = 0; slot < bagSize; slot++) {
-                auto item = getBagItem(bagPtr, slot);
-                if (matchesItem(item)) {
-                    result.item = item;
-                    result.bagIndex = bagIndex;
-                    result.slot = slot;
-                    return result;
-                }
-            }
-        }
-
-        // don't search bank
-
-        return result;
+            return (qualityBitmask & qualityBit) != 0;
+        });
     }
 
     // Callback function for DBCache
