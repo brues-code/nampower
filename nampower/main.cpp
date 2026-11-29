@@ -42,7 +42,6 @@
 #include "settings.hpp"
 #include "registration.hpp"
 
-#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <mutex>
@@ -96,16 +95,6 @@ namespace Nampower {
 
     // Flags for one-time initialization
     std::once_flag initHooksFlag;
-
-    uint32_t GetTime() {
-        return static_cast<uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
-                   std::chrono::high_resolution_clock::now().time_since_epoch()).count()) - gStartTime;
-    }
-
-    uint64_t GetWowTimeMs() {
-        auto const osGetAsyncTimeMs = reinterpret_cast<GetTimeMsT>(Offsets::OsGetAsyncTimeMs);
-        return osGetAsyncTimeMs();
-    }
 
     void LuaCall(const char *code) {
         auto function = (LuaCallT) Offsets::lua_call;
@@ -204,7 +193,7 @@ namespace Nampower {
             }
         }
 
-        return max(gCastData.castEndMs, gCastData.delayEndMs);
+        return LaterMs(gCastData.castEndMs, gCastData.delayEndMs);
     }
 
     void ResetChannelingFlags() {
@@ -295,14 +284,11 @@ namespace Nampower {
                 auto nextTickTimeMs = gCastData.channelStartMs;
 
                 // find the next tick time but don't choose the next tick until gBufferTimeMs has passed after a tick
-                while (nextTickTimeMs < currentTime - gBufferTimeMs) {
+                while (static_cast<int32_t>(nextTickTimeMs - (currentTime - gBufferTimeMs)) < 0) {
                     nextTickTimeMs += gCastData.channelTickTimeMs;
                 }
 
-                uint32_t remainingTickTime = 0;
-                if (nextTickTimeMs > currentTime) {
-                    remainingTickTime = nextTickTimeMs - currentTime;
-                }
+                uint32_t remainingTickTime = RemainingMs(nextTickTimeMs, currentTime);
 
                 if (remainingTickTime > 0) {
                     if (currentLatency > 0 && gUserSettings.channelLatencyReductionPercentage != 0) {
@@ -349,7 +335,7 @@ namespace Nampower {
             }
 
             // a non gcd spell retried for its cooldown joins the non gcd queue once the cooldown is up
-            if (gCastData.cooldownNonGcdSpellQueued && gCastData.cooldownNonGcdEndMs <= GetTime()) {
+            if (gCastData.cooldownNonGcdSpellQueued && Reached(gCastData.cooldownNonGcdEndMs, GetTime())) {
                 DEBUG_LOG("Non gcd spell cooldown up, queuing " << game::GetSpellName(gCooldownNonGcdCastParams.spellId));
                 gCastData.cooldownNonGcdSpellQueued = false;
                 gNonGcdCastQueue.push(gCooldownNonGcdCastParams, gUserSettings.replaceMatchingNonGcdCategory);
@@ -360,7 +346,7 @@ namespace Nampower {
             if (gCastData.nonGcdSpellQueued) {
                 auto currentTime = GetTime();
 
-                if (EffectiveCastEndMs() <= currentTime) {
+                if (Reached(EffectiveCastEndMs(), currentTime)) {
                     CastQueuedNonGcdSpell();
                     return;
                 }
@@ -376,11 +362,8 @@ namespace Nampower {
             if (gCastData.normalSpellQueued) {
                 auto currentTime = GetTime();
 
-                auto effectiveCastEndMs = EffectiveCastEndMs();
-                // get max of cooldown and gcd
-                auto delay = effectiveCastEndMs > gCastData.gcdEndMs ? effectiveCastEndMs : gCastData.gcdEndMs;
-
-                if (delay <= currentTime) {
+                // once both the cast and the gcd are over
+                if (Reached(LaterMs(EffectiveCastEndMs(), gCastData.gcdEndMs), currentTime)) {
                     // drop a spell queued more than MAX_TIME_SINCE_LAST_CAST_FOR_QUEUE ago; measuring from the
                     // queueing, not the cast, keeps a spell queued at the end of a long channel
                     if (currentTime - gLastNormalCastParams.castStartTimeMs < MAX_TIME_SINCE_LAST_CAST_FOR_QUEUE) {
@@ -401,7 +384,7 @@ namespace Nampower {
             if (gCastData.cooldownNormalSpellQueued) {
                 auto currentTime = GetTime();
 
-                if (gCastData.cooldownNormalEndMs <= currentTime) {
+                if (Reached(gCastData.cooldownNormalEndMs, currentTime)) {
                     DEBUG_LOG("Spell cooldown up, casting queued spell");
                     gCastData.cooldownNormalSpellQueued = false;
                     gCastData.normalSpellQueued = true;
@@ -420,7 +403,7 @@ namespace Nampower {
                 auto currentTime = GetTime();
 
                 // Try to disenchant when timer has elapsed
-                if (gNextDisenchantTimeMs <= currentTime) {
+                if (Reached(gNextDisenchantTimeMs, currentTime)) {
                     if (TryDisenchant()) {
                         return;
                     }
@@ -542,11 +525,8 @@ namespace Nampower {
         return rename(oldname, newname) == 0;
     }
 
-    // Starts the clock GetTime counts from and opens the debug log, rotating the previous logs
+    // Opens the debug log, rotating the previous logs
     void initLogging() {
-        gStartTime = static_cast<uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
-            std::chrono::high_resolution_clock::now().time_since_epoch()).count());
-
         CreateDirectoryA("Logs", NULL);
 
         // keep the last three sessions' logs: nampower_debug.log.1 is the previous one

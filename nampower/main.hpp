@@ -12,6 +12,7 @@
 #include "types.h"
 #include "castqueue.h"
 #include "cdatastore.hpp"
+#include "clock.hpp"
 
 namespace Nampower {
     constexpr uint32_t MAX_TIME_SINCE_LAST_CAST_FOR_QUEUE = 10000; // time limit in ms after which queued casts are ignored in errors
@@ -107,7 +108,6 @@ namespace Nampower {
 
     using GetSpellSlotAndTypeT = int32_t (__fastcall *)(const char *, uint32_t *);
     using GetSpellSlotFromLuaT = uint32_t (__fastcall *)(uintptr_t *luaState, uint32_t *slot, uint32_t *type);
-    using GetTimeMsT = uint64_t (__stdcall *)();
 
     using GetClientConnectionT = uintptr_t *(__stdcall *)();
     using GetNetStatsT = void (__thiscall *)(uintptr_t *connection, float *param_1, float *param_2, uint32_t *param_3);
@@ -164,7 +164,6 @@ namespace Nampower {
 
     void LuaCall(const char *code);
 
-    uint64_t GetWowTimeMs();
 
     uint32_t GetLatencyMs();
 

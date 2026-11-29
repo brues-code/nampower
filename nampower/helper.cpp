@@ -200,7 +200,7 @@ namespace Nampower {
         }
 
         // the client keeps the start as the low 32 bits of its millisecond clock
-        auto const elapsed = static_cast<uint32_t>(GetWowTimeMs()) - cooldown.startMs;
+        auto const elapsed = GetTime() - cooldown.startMs;
         return elapsed < cooldown.durationMs ? cooldown.durationMs - elapsed : 0;
     }
 

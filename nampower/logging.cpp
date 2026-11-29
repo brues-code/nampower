@@ -5,7 +5,6 @@
 
 namespace Nampower {
     std::ofstream debugLogFile;
-    uint32_t gStartTime;
 
     void WriteLogPrefix() {
         SYSTEMTIME now;

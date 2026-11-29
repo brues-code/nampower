@@ -310,7 +310,7 @@ namespace Nampower {
             if (castParams) {
                 lastCastId = castParams->castId;
                 // if we find non retried cast params and the original cast time is within the last 500ms, retry the cast
-                if (castParams->castStartTimeMs > currentTime - 500) {
+                if (currentTime - castParams->castStartTimeMs < 500) {
                     // allow 3 retries
                     if (castParams->numRetries < 3) {
                         castParams->numRetries++; // mark as retried
@@ -319,7 +319,7 @@ namespace Nampower {
                             castParams->castType == CastType::TARGETING_NON_GCD) {
                             // see if we have a recent successful cast of this spell
                             auto successfulCastParams = gCastHistory.findNewestSuccessfulSpellId(spellId);
-                            if (successfulCastParams && successfulCastParams->castStartTimeMs > currentTime - 1000) {
+                            if (successfulCastParams && currentTime - successfulCastParams->castStartTimeMs < 1000) {
                                 // we found a recent successful cast of this spell, ignore the failure that was the result
                                 // of spamming the cast
                                 DEBUG_LOG("Cast failed for #" << lastCastId << " " << game::GetSpellName(spellId) << " "
@@ -338,7 +338,7 @@ namespace Nampower {
                             gNonGcdCastQueue.push(*castParams, gUserSettings.replaceMatchingNonGcdCategory);
                         } else {
                             // if gcd is active, do nothing
-                            if (gCastData.gcdEndMs > currentTime) {
+                            if (!Reached(gCastData.gcdEndMs, currentTime)) {
                                 DEBUG_LOG("Cast failed for #" << lastCastId << " " << game::GetSpellName(spellId) << " "
                                     << " code " << int(spellResult)
                                     << ", gcd active not retrying");
@@ -423,7 +423,7 @@ namespace Nampower {
             auto const currentTime = GetTime();
 
             // if we are casting a spell, and it was delayed, update our own state so we do not allow a cast too soon
-            if (currentTime < gCastData.castEndMs) {
+            if (!Reached(gCastData.castEndMs, currentTime)) {
                 gCastData.castEndMs += delay;
 
                 auto lastCastParams = gCastHistory.peek();

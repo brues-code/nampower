@@ -47,7 +47,7 @@ namespace Nampower {
         detail.categoryId = category;
         detail.gcdCategoryId = startRecoveryCategory;
 
-        auto const now = static_cast<uint32_t>(GetWowTimeMs() & 0xFFFFFFFF); // get bottom 32 bits of time in ms
+        auto const now = GetTime();
 
         int entryCount = 0;
         for (auto entry = GetSpellHistoryHead();
@@ -56,28 +56,29 @@ namespace Nampower {
             // Individual spell cooldown
             if (entry->spellID == spellId && entry->itemID == itemId &&
                 (entry->recoveryTime != 0 || entry->onHold)) {
-                auto end = entry->onHold
-                               ? uint64_t(now) + entry->recoveryTime
-                               : uint64_t(entry->recoveryStart) + entry->recoveryTime;
+                auto const start = entry->onHold ? now : entry->recoveryStart;
+                auto const remaining = entry->onHold ? entry->recoveryTime
+                                                     : RemainingMs(start + entry->recoveryTime, now);
 
-                if (end > now) {
-                    detail.individualStartMs = entry->onHold ? now : entry->recoveryStart;
+                if (remaining > 0) {
+                    detail.individualStartMs = start;
                     detail.individualDurationMs = entry->recoveryTime;
-                    detail.individualRemainingMs = static_cast<uint32_t>(end - now);
+                    detail.individualRemainingMs = remaining;
                     detail.isOnIndividualCooldown = true;
                 }
             }
 
             // Category cooldown
             if (entry->categoryRecoveryTime != 0 && entry->category == category && category != 0) {
-                auto start = entry->onHold ? now : entry->categoryRecoveryStart;
-                auto end = uint64_t(start) + entry->categoryRecoveryTime;
+                auto const start = entry->onHold ? now : entry->categoryRecoveryStart;
+                auto const remaining = entry->onHold ? entry->categoryRecoveryTime
+                                                     : RemainingMs(start + entry->categoryRecoveryTime, now);
 
-                if (end > now) {
+                if (remaining > 0) {
                     detail.categoryId = entry->category;
                     detail.categoryStartMs = start;
                     detail.categoryDurationMs = entry->categoryRecoveryTime;
-                    detail.categoryRemainingMs = static_cast<uint32_t>(end - now);
+                    detail.categoryRemainingMs = remaining;
                     detail.isOnCategoryCooldown = true;
                 }
             }
@@ -85,16 +86,15 @@ namespace Nampower {
             // GCD category cooldown (startRecoveryCategory)
             if (entry->startRecoveryCategory == startRecoveryCategory && entry->startRecoveryTime != 0 &&
                 startRecoveryCategory != 0) {
-                auto start = entry->onHold ? now : entry->recoveryStart;
-                auto end = entry->onHold
-                               ? uint64_t(now) + entry->startRecoveryTime
-                               : uint64_t(entry->recoveryStart) + entry->startRecoveryTime;
+                auto const start = entry->onHold ? now : entry->recoveryStart;
+                auto const remaining = entry->onHold ? entry->startRecoveryTime
+                                                     : RemainingMs(start + entry->startRecoveryTime, now);
 
-                if (end > now) {
+                if (remaining > 0) {
                     detail.gcdCategoryId = entry->startRecoveryCategory;
                     detail.gcdCategoryStartMs = start;
                     detail.gcdCategoryDurationMs = entry->startRecoveryTime;
-                    detail.gcdCategoryRemainingMs = static_cast<uint32_t>(end - now);
+                    detail.gcdCategoryRemainingMs = remaining;
                     detail.isOnGcdCategoryCooldown = true;
                 }
             }

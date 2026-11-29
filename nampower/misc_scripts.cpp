@@ -65,11 +65,8 @@ namespace Nampower {
         if (!queuedScript.empty() && gScriptPriority == priority) {
             auto currentTime = GetTime();
 
-            auto effectiveCastEndMs = EffectiveCastEndMs();
-            // get max of cooldown and gcd
-            auto delay = effectiveCastEndMs > gCastData.gcdEndMs ? effectiveCastEndMs : gCastData.gcdEndMs;
-
-            if (delay <= currentTime) {
+            // once both the cast and the gcd are over
+            if (Reached(LaterMs(EffectiveCastEndMs(), gCastData.gcdEndMs), currentTime)) {
                 DEBUG_LOG("Running queued script priority " << gScriptPriority << ": " << queuedScript);
                 // the script may queue another one
                 auto const script = std::move(queuedScript);

@@ -10,14 +10,6 @@
 namespace Nampower {
     extern std::ofstream debugLogFile;
 
-    extern uint32_t gStartTime;
-    uint32_t GetTime();
-
-    // the time from nowMs to endMs, or 0 once endMs has passed
-    inline uint32_t RemainingMs(uint32_t endMs, uint32_t nowMs) {
-        return endMs > nowMs ? endMs - nowMs : 0;
-    }
-
     // Writes "[DEBUG]<local time>: " to the debug log.
     void WriteLogPrefix();
 

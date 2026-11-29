@@ -221,7 +221,7 @@ namespace Nampower {
 
         // Store expiration time indexed by aura slot
         if (auraSlot < MAX_AURA_SLOTS) {
-            auto now = static_cast<uint32_t>(GetWowTimeMs() & 0xFFFFFFFF);
+            auto now = GetTime();
             uint32_t expirationTime = durationMs > 0 ? now + durationMs : 0;
             gAuraExpirationTime[auraSlot] = expirationTime;
 

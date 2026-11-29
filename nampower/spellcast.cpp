@@ -341,7 +341,7 @@ namespace Nampower {
         }
 
         // quickcasting now would interrupt the current cast
-        if (gCastData.channeling || EffectiveCastEndMs() >= GetTime()) {
+        if (gCastData.channeling || RemainingMs(EffectiveCastEndMs(), GetTime()) > 0) {
             return true;
         }
 

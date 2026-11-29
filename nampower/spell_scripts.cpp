@@ -30,7 +30,7 @@ namespace Nampower {
         auto const castingSpellId = reinterpret_cast<uint32_t *>(Offsets::CastingSpellId);
         lua_pushnumber(luaState, *castingSpellId);
 
-        auto const isCasting = gCastData.castEndMs > GetTime();
+        auto const isCasting = RemainingMs(gCastData.castEndMs, GetTime()) > 0;
         auto const isChanneling = gCastData.channeling;
 
         auto const visualSpellId = reinterpret_cast<uint32_t *>(Offsets::VisualSpellId);
@@ -80,7 +80,7 @@ namespace Nampower {
             castParams = gCastHistory.findNewestSuccessfulSpellId(activeSpellId);
         } else if (gCastData.castSpellId != 0) {
             activeSpellId = gCastData.castSpellId;
-            castEndTime = (gCastData.castEndMs > gCastData.gcdEndMs) ? gCastData.castEndMs : gCastData.gcdEndMs;
+            castEndTime = LaterMs(gCastData.castEndMs, gCastData.gcdEndMs);
             castParams = gCastHistory.findNewestWaitingForServerSpellId(activeSpellId);
         }
 
@@ -97,12 +97,11 @@ namespace Nampower {
         GetTableRef(luaState, castInfoTableRef);
 
         uint32_t currentTime = GetTime();
-        uint64_t currentWowTime = GetWowTimeMs();
-        int64_t timeOffset = static_cast<int64_t>(currentWowTime) - static_cast<int64_t>(currentTime);
 
-        double castStartTimeWow = (castParams->castStartTimeMs + timeOffset) / 1000.0;
-        double castEndTimeWow = (castEndTime + timeOffset) / 1000.0;
-        double gcdEndTimeWow = (gCastData.gcdEndMs + timeOffset) / 1000.0;
+        // Lua's GetTime() is the same clock in seconds
+        double castStartTimeWow = castParams->castStartTimeMs / 1000.0;
+        double castEndTimeWow = castEndTime / 1000.0;
+        double gcdEndTimeWow = gCastData.gcdEndMs / 1000.0;
 
         PushTableValue(luaState, "castId", castParams->castId);
         PushTableValue(luaState, "spellId", castParams->spellId);
@@ -114,8 +113,7 @@ namespace Nampower {
         uint32_t timeRemaining = RemainingMs(castEndTime, currentTime);
         PushTableValue(luaState, "castRemainingMs", timeRemaining);
 
-        uint32_t duration = (castEndTime > castParams->castStartTimeMs) ?
-                            (castEndTime - castParams->castStartTimeMs) : 0;
+        uint32_t duration = RemainingMs(castEndTime, castParams->castStartTimeMs);
         PushTableValue(luaState, "castDurationMs", duration);
 
         PushTableValue(luaState, "gcdEndS", gcdEndTimeWow);

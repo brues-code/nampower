@@ -317,8 +317,7 @@ namespace Nampower {
         uint32_t spellId = unitFields->aura[auraSlot];
 
         uint32_t expirationTime = gAuraExpirationTime[auraSlot];
-        auto now = static_cast<uint32_t>(GetWowTimeMs() & 0xFFFFFFFF);
-        int remainingDurationMs = expirationTime > now ? static_cast<int>(expirationTime - now) : 0;
+        int remainingDurationMs = static_cast<int>(RemainingMs(expirationTime, GetTime()));
 
         lua_pushnumber(luaState, spellId);
         lua_pushnumber(luaState, remainingDurationMs);
