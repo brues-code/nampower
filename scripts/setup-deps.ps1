@@ -1,6 +1,6 @@
 # Builds nampower's third-party dependencies into <repo>/deps:
 #   deps/hadesmem-v142-Release-Win32  hadesmem v1.7.0, with asmjit/udis86 rebuilt with /MT
-#   deps/boost_1_80_0                 Boost 1.80 headers + static filesystem/program_options (stage/lib)
+#   deps/boost_1_80_0                 Boost 1.80 headers (boost/) + static filesystem/program_options (stage/lib)
 # Each dependency is skipped when its folder already exists; delete the folder to rebuild it.
 # Requires git, python and tar on PATH, and Visual Studio 2022 or newer with the C++ x86 tools.
 # CMakePresets.json points the build at these folders.
@@ -68,7 +68,8 @@ function Install-Hadesmem {
     $cflags = @(
         '/c', '/MT', '/O2', '/GS-', '/DNDEBUG', '/D_LIB', '/DWIN32',
         '/D_CRT_SECURE_NO_WARNINGS', '/wd4503', '/wd4345',
-        '/Zc:strictStrings', '/volatile:iso', '/Gw', '/Gy', '/nologo'
+        '/Zc:strictStrings', '/volatile:iso', '/Gw', '/Gy', '/nologo',
+        '/MP' # compile the files in parallel
     )
 
     Write-Host 'hadesmem: building asmjit (/MT)'
@@ -129,7 +130,12 @@ function Install-Boost {
     }
     Pop-Location
 
-    Move-Item $BoostDir $target
+    # keep only what the build uses: the headers and the built libs (the source tree is several hundred MB)
+    $install = Join-Path $work 'install'
+    New-Item -ItemType Directory "$install/stage" | Out-Null
+    Move-Item "$BoostDir/boost" "$install/boost"
+    Move-Item "$BoostDir/stage/lib" "$install/stage/lib"
+    Move-Item $install $target
     Pop-Location
     Remove-Item -Recurse -Force $work
     Write-Host "boost: installed to $target"
