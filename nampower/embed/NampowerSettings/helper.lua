@@ -1,5 +1,14 @@
-if not Nampower then
-	return
+-- registerEvent(event, handler) calls handler with the event's arguments; the debug hooks
+-- below use it
+local events = CreateFrame("Frame")
+local handlers = {}
+events:SetScript("OnEvent", function()
+	handlers[event](arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9)
+end)
+
+local function registerEvent(event, handler)
+	handlers[event] = handler
+	events:RegisterEvent(event)
 end
 
 local function GetSpellMod(num)
@@ -341,25 +350,25 @@ local function onAutoAttack(attackerGuid, targetGuid, totalDamage, hitInfo, vict
 end
 
 -- helpful event hooks for debugging
---Nampower:RegisterEvent("UNIT_CASTEVENT", function(casterGuid, targetGuid, event, spellID, castDuration)
+--registerEvent("UNIT_CASTEVENT", function(casterGuid, targetGuid, event, spellID, castDuration)
 --  if(casterGuid=="0x00000000001CD43C") then
 --    print("CASTEVENT: " .. tostring(casterGuid) .. " -> " .. tostring(targetGuid) .. " event: " .. tostring(event) .. " spellID: " .. tostring(spellID) .. " castDuration: " .. tostring(castDuration))
 --  end
 --end)
 
---Nampower:RegisterEvent("AURA_CAST_ON_OTHER", function(spellId, caster, target, effect, effectname)
+--registerEvent("AURA_CAST_ON_OTHER", function(spellId, caster, target, effect, effectname)
 --  local unitName = target and UnitName(target) or ""
 --  print("AURA_CAST_ON_OTHER: " .. tostring(spellId) .. " " .. tostring(GetSpellRecField(spellId, "name")) .. " by " .. tostring(UnitName(caster)) .. " on " .. unitName .. " effect: " .. tostring(effect) .. " effectname: " .. tostring(effectname))
 --end)
 --
---Nampower:RegisterEvent("AURA_CAST_ON_SELF", function(spellId, caster, target, effect, effectname)
+--registerEvent("AURA_CAST_ON_SELF", function(spellId, caster, target, effect, effectname)
 --    local unitName = target and UnitName(target) or ""
 --  print("AURA_CAST_ON_SELF: " .. tostring(spellId) .. " " .. tostring(GetSpellRecField(spellId, "name")) .. " by " .. tostring(UnitName(caster)) .. " on " .. unitName .. " effect: " .. tostring(effect) .. " effectname: " .. tostring(effectname))
 --end)
 --
 
---Nampower:RegisterEvent("AUTO_ATTACK_SELF", onAutoAttack)
---Nampower:RegisterEvent("AUTO_ATTACK_OTHER", onAutoAttack)
+--registerEvent("AUTO_ATTACK_SELF", onAutoAttack)
+--registerEvent("AUTO_ATTACK_OTHER", onAutoAttack)
 
 local spellTypeNames = {
 	[0] = "Normal",
@@ -436,16 +445,16 @@ local function onSpellChannelUpdate(spellId, targetGuid, remainingMs)
 	))
 end
 
---Nampower:RegisterEvent("SPELL_START_SELF", onSpellStart)
---Nampower:RegisterEvent("SPELL_START_OTHER", onSpellStart)
---Nampower:RegisterEvent("SPELL_GO_SELF", onSpellGo)
---Nampower:RegisterEvent("SPELL_GO_OTHER", onSpellGo)
---Nampower:RegisterEvent("SPELL_FAILED_SELF", onSpellFailedSelf)
---Nampower:RegisterEvent("SPELL_FAILED_OTHER", onSpellFailedOther)
---Nampower:RegisterEvent("SPELL_DELAYED_SELF", onSpellDelayed)
---Nampower:RegisterEvent("SPELL_DELAYED_OTHER", onSpellDelayed)
---Nampower:RegisterEvent("SPELL_CHANNEL_START", onSpellChannelStart)
---Nampower:RegisterEvent("SPELL_CHANNEL_UPDATE", onSpellChannelUpdate)
+--registerEvent("SPELL_START_SELF", onSpellStart)
+--registerEvent("SPELL_START_OTHER", onSpellStart)
+--registerEvent("SPELL_GO_SELF", onSpellGo)
+--registerEvent("SPELL_GO_OTHER", onSpellGo)
+--registerEvent("SPELL_FAILED_SELF", onSpellFailedSelf)
+--registerEvent("SPELL_FAILED_OTHER", onSpellFailedOther)
+--registerEvent("SPELL_DELAYED_SELF", onSpellDelayed)
+--registerEvent("SPELL_DELAYED_OTHER", onSpellDelayed)
+--registerEvent("SPELL_CHANNEL_START", onSpellChannelStart)
+--registerEvent("SPELL_CHANNEL_UPDATE", onSpellChannelUpdate)
 
 -- Spell Heal Events
 -- SPELL_HEAL_BY_SELF - Fires when the active player is the caster (you healed someone)
@@ -504,12 +513,12 @@ local function createSpellEnergizeHandler(eventName)
 	end
 end
 
---Nampower:RegisterEvent("SPELL_HEAL_BY_SELF", createSpellHealHandler("SPELL_HEAL_BY_SELF"))
---Nampower:RegisterEvent("SPELL_HEAL_BY_OTHER", createSpellHealHandler("SPELL_HEAL_BY_OTHER"))
---Nampower:RegisterEvent("SPELL_HEAL_ON_SELF", createSpellHealHandler("SPELL_HEAL_ON_SELF"))
---Nampower:RegisterEvent("SPELL_ENERGIZE_BY_SELF", createSpellEnergizeHandler("SPELL_ENERGIZE_BY_SELF"))
---Nampower:RegisterEvent("SPELL_ENERGIZE_BY_OTHER", createSpellEnergizeHandler("SPELL_ENERGIZE_BY_OTHER"))
---Nampower:RegisterEvent("SPELL_ENERGIZE_ON_SELF", createSpellEnergizeHandler("SPELL_ENERGIZE_ON_SELF"))
+--registerEvent("SPELL_HEAL_BY_SELF", createSpellHealHandler("SPELL_HEAL_BY_SELF"))
+--registerEvent("SPELL_HEAL_BY_OTHER", createSpellHealHandler("SPELL_HEAL_BY_OTHER"))
+--registerEvent("SPELL_HEAL_ON_SELF", createSpellHealHandler("SPELL_HEAL_ON_SELF"))
+--registerEvent("SPELL_ENERGIZE_BY_SELF", createSpellEnergizeHandler("SPELL_ENERGIZE_BY_SELF"))
+--registerEvent("SPELL_ENERGIZE_BY_OTHER", createSpellEnergizeHandler("SPELL_ENERGIZE_BY_OTHER"))
+--registerEvent("SPELL_ENERGIZE_ON_SELF", createSpellEnergizeHandler("SPELL_ENERGIZE_ON_SELF"))
 
 -- Aura Duration Update Events
 -- BUFF_UPDATE_DURATION_SELF - aura slot 0-31
@@ -525,8 +534,8 @@ local function createAuraDurationHandler(eventName)
 	end
 end
 --
---Nampower:RegisterEvent("DEBUFF_UPDATE_DURATION_SELF", createAuraDurationHandler("DEBUFF_UPDATE_DURATION_SELF"))
---Nampower:RegisterEvent("BUFF_UPDATE_DURATION_SELF", createAuraDurationHandler("BUFF_UPDATE_DURATION_SELF"))
+--registerEvent("DEBUFF_UPDATE_DURATION_SELF", createAuraDurationHandler("DEBUFF_UPDATE_DURATION_SELF"))
+--registerEvent("BUFF_UPDATE_DURATION_SELF", createAuraDurationHandler("BUFF_UPDATE_DURATION_SELF"))
 
 -- Aura Added/Removed Events
 -- BUFF_ADDED_SELF, BUFF_REMOVED_SELF, BUFF_ADDED_OTHER, BUFF_REMOVED_OTHER
@@ -543,14 +552,14 @@ local function createAuraChangeHandler(eventName)
 	end
 end
 
---Nampower:RegisterEvent("BUFF_ADDED_SELF", createAuraChangeHandler("BUFF_ADDED_SELF"))
---Nampower:RegisterEvent("BUFF_REMOVED_SELF", createAuraChangeHandler("BUFF_REMOVED_SELF"))
---Nampower:RegisterEvent("BUFF_ADDED_OTHER", createAuraChangeHandler("BUFF_ADDED_OTHER"))
---Nampower:RegisterEvent("BUFF_REMOVED_OTHER", createAuraChangeHandler("BUFF_REMOVED_OTHER"))
---Nampower:RegisterEvent("DEBUFF_ADDED_SELF", createAuraChangeHandler("DEBUFF_ADDED_SELF"))
---Nampower:RegisterEvent("DEBUFF_REMOVED_SELF", createAuraChangeHandler("DEBUFF_REMOVED_SELF"))
---Nampower:RegisterEvent("DEBUFF_ADDED_OTHER", createAuraChangeHandler("DEBUFF_ADDED_OTHER"))
---Nampower:RegisterEvent("DEBUFF_REMOVED_OTHER", createAuraChangeHandler("DEBUFF_REMOVED_OTHER"))
+--registerEvent("BUFF_ADDED_SELF", createAuraChangeHandler("BUFF_ADDED_SELF"))
+--registerEvent("BUFF_REMOVED_SELF", createAuraChangeHandler("BUFF_REMOVED_SELF"))
+--registerEvent("BUFF_ADDED_OTHER", createAuraChangeHandler("BUFF_ADDED_OTHER"))
+--registerEvent("BUFF_REMOVED_OTHER", createAuraChangeHandler("BUFF_REMOVED_OTHER"))
+--registerEvent("DEBUFF_ADDED_SELF", createAuraChangeHandler("DEBUFF_ADDED_SELF"))
+--registerEvent("DEBUFF_REMOVED_SELF", createAuraChangeHandler("DEBUFF_REMOVED_SELF"))
+--registerEvent("DEBUFF_ADDED_OTHER", createAuraChangeHandler("DEBUFF_ADDED_OTHER"))
+--registerEvent("DEBUFF_REMOVED_OTHER", createAuraChangeHandler("DEBUFF_REMOVED_OTHER"))
 
 -- Spell Damage Events (gated behind NP_EnableSpellDamageEvents CVar, default 0)
 -- SPELL_DAMAGE_EVENT_SELF - Fires when the active player deals spell damage
@@ -595,8 +604,8 @@ local function createSpellDamageHandler(eventName)
 	end
 end
 
---Nampower:RegisterEvent("SPELL_DAMAGE_EVENT_SELF", createSpellDamageHandler("SPELL_DAMAGE_EVENT_SELF"))
---Nampower:RegisterEvent("SPELL_DAMAGE_EVENT_OTHER", createSpellDamageHandler("SPELL_DAMAGE_EVENT_OTHER"))
+--registerEvent("SPELL_DAMAGE_EVENT_SELF", createSpellDamageHandler("SPELL_DAMAGE_EVENT_SELF"))
+--registerEvent("SPELL_DAMAGE_EVENT_OTHER", createSpellDamageHandler("SPELL_DAMAGE_EVENT_OTHER"))
 
 -- Spell Miss Events (gated behind NP_EnableSpellMissEvents CVar, default 0)
 -- SPELL_MISS_SELF - Fires when the active player's spell misses/resists/is immune/etc
@@ -647,8 +656,8 @@ local function createSpellMissHandler(eventName)
 	end
 end
 
---Nampower:RegisterEvent("SPELL_MISS_SELF", createSpellMissHandler("SPELL_MISS_SELF"))
---Nampower:RegisterEvent("SPELL_MISS_OTHER", createSpellMissHandler("SPELL_MISS_OTHER"))
+--registerEvent("SPELL_MISS_SELF", createSpellMissHandler("SPELL_MISS_SELF"))
+--registerEvent("SPELL_MISS_OTHER", createSpellMissHandler("SPELL_MISS_OTHER"))
 
 -- UNIT_INVENTORY_CHANGED - fires when a unit's inventory changes (standard named token variant)
 -- Parameters: unit (string) - unit token like "player", "target", "party1", etc.
@@ -674,8 +683,8 @@ local function onUnitInventoryChangedGuid(guid, isPlayer, isTarget, isMouseover,
   ))
 end
 
---Nampower:RegisterEvent("UNIT_MODEL_CHANGED", onUnitInventoryChanged)
---Nampower:RegisterEvent("UNIT_MODEL_CHANGED_GUID", onUnitInventoryChangedGuid)
+--registerEvent("UNIT_MODEL_CHANGED", onUnitInventoryChanged)
+--registerEvent("UNIT_MODEL_CHANGED_GUID", onUnitInventoryChangedGuid)
 
 -- UNIT_MANA - fires when a unit's mana changes (standard named token variant)
 -- Parameters: unit (string) - unit token like "player", "target", "party1", etc.
@@ -703,8 +712,8 @@ local function onUnitManaGuid(guid, isPlayer, isTarget, isMouseover, isPet, part
   end
 end
 
---Nampower:RegisterEvent("UNIT_MANA", onUnitMana)
---Nampower:RegisterEvent("UNIT_MANA_GUID", onUnitManaGuid)
+--registerEvent("UNIT_MANA", onUnitMana)
+--registerEvent("UNIT_MANA_GUID", onUnitManaGuid)
 
 -- UNIT_COMBAT - fires when a unit participates in combat (standard named token variant)
 -- Parameters:
@@ -745,8 +754,8 @@ local function onUnitCombatGuid(guid, action, damage, school, hitInfo, isInterac
   ))
 end
 
---Nampower:RegisterEvent("UNIT_COMBAT", onUnitCombat)
---Nampower:RegisterEvent("UNIT_COMBAT_GUID", onUnitCombatGuid)
+--registerEvent("UNIT_COMBAT", onUnitCombat)
+--registerEvent("UNIT_COMBAT_GUID", onUnitCombatGuid)
 
 -- SPELL_CAST_EVENT - fires when you (or certain pets) initiate a spell cast
 -- Triggered client-side before the cast is sent to the server.
@@ -790,7 +799,7 @@ local function onSpellCastEvent(success, spellId, castType, targetGuid, itemId)
 	))
 end
 
---Nampower:RegisterEvent("SPELL_CAST_EVENT", onSpellCastEvent)
+--registerEvent("SPELL_CAST_EVENT", onSpellCastEvent)
 
 -- UNIT_AURA_GUID - fires when a unit's aura state changes (GUID variant)
 -- All GUID events share the same parameter format:
@@ -814,7 +823,7 @@ local function onUnitGuid(guid, isPlayer, isTarget, isMouseover, isPet, partyInd
   ))
 end
 
---Nampower:RegisterEvent("UNIT_AURA_GUID", onUnitGuid)
+--registerEvent("UNIT_AURA_GUID", onUnitGuid)
 
 -- ENVIRONMENTAL_DMG_SELF / ENVIRONMENTAL_DMG_OTHER
 -- Parameters:
@@ -844,8 +853,8 @@ local function onEnvironmentalDmg(unitGuid, dmgType, damage, absorb, resist)
   ))
 end
 
---Nampower:RegisterEvent("ENVIRONMENTAL_DMG_SELF", onEnvironmentalDmg)
---Nampower:RegisterEvent("ENVIRONMENTAL_DMG_OTHER", onEnvironmentalDmg)
+--registerEvent("ENVIRONMENTAL_DMG_SELF", onEnvironmentalDmg)
+--registerEvent("ENVIRONMENTAL_DMG_OTHER", onEnvironmentalDmg)
 
 -- DAMAGE_SHIELD_SELF / DAMAGE_SHIELD_OTHER
 -- Parameters:
@@ -872,8 +881,8 @@ local function onDamageShield(unitGuid, targetGuid, damage, spellSchool)
   ))
 end
 
---Nampower:RegisterEvent("DAMAGE_SHIELD_SELF", onDamageShield)
---Nampower:RegisterEvent("DAMAGE_SHIELD_OTHER", onDamageShield)
+--registerEvent("DAMAGE_SHIELD_SELF", onDamageShield)
+--registerEvent("DAMAGE_SHIELD_OTHER", onDamageShield)
 
 -- SPELL_DISPEL_BY_SELF / SPELL_DISPEL_BY_OTHER
 -- Parameters:
@@ -889,8 +898,8 @@ local function onSpellDispel(casterGuid, targetGuid, spellId)
   ))
 end
 
---Nampower:RegisterEvent("SPELL_DISPEL_BY_SELF", onSpellDispel)
---Nampower:RegisterEvent("SPELL_DISPEL_BY_OTHER", onSpellDispel)
+--registerEvent("SPELL_DISPEL_BY_SELF", onSpellDispel)
+--registerEvent("SPELL_DISPEL_BY_OTHER", onSpellDispel)
 
 -- PrintSpellRange(rangeIndex)
 -- Prints the SpellRange DBC record for the given index using GetSpellRangeData.

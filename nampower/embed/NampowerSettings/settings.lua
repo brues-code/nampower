@@ -1,57 +1,45 @@
-local L = AceLibrary("AceLocale-2.2"):new("NampowerSettings")
+local L = Nampower.L
 
-Nampower = AceLibrary("AceAddon-2.0"):new("AceEvent-2.0", "AceDebug-2.0", "AceModuleCore-2.0", "AceConsole-2.0", "AceDB-2.0", "AceHook-2.1")
-Nampower:RegisterDB("NampowerSettingsDB")
-Nampower:RegisterDefaults("profile", {
+local DEFAULTS = {
 	per_character_settings = false,
 	show_queued_spell = false,
 	queued_spell_posx = 0,
 	queued_spell_posy = 0,
 	queued_spell_size = 16,
 	queued_spell_enable_mouse = true,
-})
-Nampower.frame = CreateFrame("Frame", "Nampower", UIParent)
-
-local DISPLAY_ONLY_SETTINGS = {
-	NP_EnableUnitEventsPet = true,
-	NP_EnableUnitEventsParty = true,
-	NP_EnableUnitEventsRaid = true,
-	NP_EnableUnitEventsMouseover = true,
-	NP_EnableUnitEventsGuid = true,
+	minimap_angle = 180,
 }
 
-local function isProfileManagedSetting(settingKey)
-	return string.find(settingKey, "NP_") == 1 and not DISPLAY_ONLY_SETTINGS[settingKey]
-end
+-- client CVars the per character settings carry besides the NP_ ones
+local CLIENT_CVARS = {
+	ChatBubbles = true,
+	ChatBubblesParty = true,
+}
 
-local function clearDisplayOnlyProfileSettings()
-	for settingKey in pairs(DISPLAY_ONLY_SETTINGS) do
-		Nampower.db.profile[settingKey] = nil
-	end
-end
+local events = CreateFrame("Frame")
 
 -- setup queued spell frame
-Nampower.queued_spell = CreateFrame("Frame", "Queued Spell", UIParent)
-Nampower.queued_spell:SetFrameStrata("HIGH")
-Nampower.queued_spell.texture = Nampower.queued_spell:CreateTexture(nil, "OVERLAY")
-Nampower.queued_spell.texture:SetAllPoints()
-Nampower.queued_spell.texture:SetTexCoord(.08, .92, .08, .92)
-Nampower.queued_spell.texture:SetTexture("Interface\\Icons\\Spell_Nature_HealingWaveLesser") -- set test texture
+local queuedSpell = CreateFrame("Frame", "Queued Spell", UIParent)
+queuedSpell:SetFrameStrata("HIGH")
+queuedSpell.texture = queuedSpell:CreateTexture(nil, "OVERLAY")
+queuedSpell.texture:SetAllPoints()
+queuedSpell.texture:SetTexCoord(.08, .92, .08, .92)
+queuedSpell.texture:SetTexture("Interface\Icons\Spell_Nature_HealingWaveLesser") -- set test texture
 
 -- setup dragging
-Nampower.queued_spell:RegisterForDrag("LeftButton")
-Nampower.queued_spell:SetMovable(true)
+queuedSpell:RegisterForDrag("LeftButton")
+queuedSpell:SetMovable(true)
 
-Nampower.queued_spell:SetScript("OnDragStart", function()
+queuedSpell:SetScript("OnDragStart", function()
 	this:StartMoving()
 end)
 
 local function saveQueuedSpellPosition()
-	Nampower.db.profile.queued_spell_posx = Nampower.queued_spell:GetLeft()
-	Nampower.db.profile.queued_spell_posy = Nampower.queued_spell:GetTop()
+	Nampower.db.queued_spell_posx = queuedSpell:GetLeft()
+	Nampower.db.queued_spell_posy = queuedSpell:GetTop()
 end
 
-Nampower.queued_spell:SetScript("OnDragStop", function()
+queuedSpell:SetScript("OnDragStop", function()
 	this:StopMovingOrSizing()
 	saveQueuedSpellPosition()
 end)
@@ -67,171 +55,73 @@ local function spellQueueEventNampower(eventCode, spellId)
   if eventCode == NORMAL_QUEUED or eventCode == NON_GCD_QUEUED then
     local texture = GetSpellIconTexture(GetSpellRecField(spellId, "spellIconID"))
     if texture then
-      Nampower.queued_spell.texture:SetTexture(texture)
-      Nampower.queued_spell:Show()
+      queuedSpell.texture:SetTexture(texture)
+      queuedSpell:Show()
     end
   elseif eventCode == NORMAL_QUEUE_POPPED or eventCode == NON_GCD_QUEUE_POPPED then
-    Nampower.queued_spell:Hide()
+    queuedSpell:Hide()
   end
 end
 
 local function spellQueueEventSuperwow(eventCode, spellId)
   if eventCode == NORMAL_QUEUED or eventCode == NON_GCD_QUEUED then
 		local _, _, texture = SpellInfo(spellId) -- superwow function
-		Nampower.queued_spell.texture:SetTexture(texture)
-		Nampower.queued_spell:Show()
+		queuedSpell.texture:SetTexture(texture)
+		queuedSpell:Show()
 	elseif eventCode == NORMAL_QUEUE_POPPED or eventCode == NON_GCD_QUEUE_POPPED then
-		Nampower.queued_spell:Hide()
+		queuedSpell:Hide()
 	end
 end
 
+local onSpellQueueEvent
+
 local function toggleEventListener()
-	if Nampower.db.profile.show_queued_spell then
-    if GetSpellRecField and GetSpellIconTexture then
-      Nampower:RegisterEvent("SPELL_QUEUE_EVENT", spellQueueEventNampower)
-    elseif SpellInfo then
-      Nampower:RegisterEvent("SPELL_QUEUE_EVENT", spellQueueEventSuperwow)
+	onSpellQueueEvent = nil
+	if Nampower.db.show_queued_spell then
+		if GetSpellRecField and GetSpellIconTexture then
+			onSpellQueueEvent = spellQueueEventNampower
+		elseif SpellInfo then
+			onSpellQueueEvent = spellQueueEventSuperwow
 		else
 			DEFAULT_CHAT_FRAME:AddMessage(L["Superwow required to display queued spells."])
-			if Nampower:IsEventRegistered("SPELL_QUEUE_EVENT") then
-				Nampower:UnregisterEvent("SPELL_QUEUE_EVENT")
-			end
 		end
+	end
+	if onSpellQueueEvent then
+		events:RegisterEvent("SPELL_QUEUE_EVENT")
 	else
-		if Nampower:IsEventRegistered("SPELL_QUEUE_EVENT") then
-			Nampower:UnregisterEvent("SPELL_QUEUE_EVENT")
+		events:UnregisterEvent("SPELL_QUEUE_EVENT")
+	end
+end
+
+-- calls func(key, option) for each setting the per character settings carry: the NP_ CVars and
+-- CLIENT_CVARS. Settings whose set does not write Nampower.db stay out of the saved settings.
+local function eachCharacterSetting(group, func)
+	for key, option in pairs(group.args) do
+		if option.type == "group" then
+			eachCharacterSetting(option, func)
+		elseif string.find(key, "^NP_") or CLIENT_CVARS[key] then
+			func(key, option)
 		end
 	end
 end
 
 -- used when turning on per character settings
-function Nampower:SavePerCharacterSettings()
-	for settingKey, settingData in pairs(Nampower.cmdtable.args) do
-		if isProfileManagedSetting(settingKey) then
-			settingData.set(settingData.get()) -- trigger the set function for each setting with the current value
-		end
-	end
-
-	for settingKey, settingData in pairs(Nampower.cmdtable.args.queue_windows.args) do
-		if isProfileManagedSetting(settingKey) then
-			settingData.set(settingData.get()) -- trigger the set function for each setting with the current value
-		end
-	end
-
-	for settingKey, settingData in pairs(Nampower.cmdtable.args.advanced_options.args) do
-		if isProfileManagedSetting(settingKey) then
-			settingData.set(settingData.get()) -- trigger the set function for each setting with the current value
-		end
-	end
-
-	if Nampower.cmdtable.args.advanced_options.args.unit_events then
-		for settingKey, settingData in pairs(Nampower.cmdtable.args.advanced_options.args.unit_events.args) do
-			if isProfileManagedSetting(settingKey) then
-				settingData.set(settingData.get()) -- trigger the set function for each setting with the current value
-			end
-		end
-	end
-
-	for settingKey, settingData in pairs(Nampower.cmdtable.args.qol_options.args) do
-		if isProfileManagedSetting(settingKey) then
-			settingData.set(settingData.get()) -- trigger the set function for each setting with the current value
-		end
-	end
-
-	if Nampower.cmdtable.args.chat_bubbles then
-		for settingKey, settingData in pairs(Nampower.cmdtable.args.chat_bubbles.args) do
-			if settingData.get and settingData.set then
-				settingData.set(settingData.get())
-			end
-		end
-	end
+local function savePerCharacterSettings()
+	eachCharacterSetting(Nampower.cmdtable, function(_, option)
+		option.set(option.get()) -- the set function saves the current value
+	end)
 end
 
-function Nampower:ApplySavedSettings()
-	for settingKey, settingData in pairs(Nampower.cmdtable.args) do
-		-- only apply settings that are prefixed with NP_
-		if isProfileManagedSetting(settingKey) then
-			if Nampower.db.profile[settingKey]~= nil then
-				settingData.set(Nampower.db.profile[settingKey])
-			end
+local function applySavedSettings()
+	eachCharacterSetting(Nampower.cmdtable, function(key, option)
+		if Nampower.db[key] ~= nil then
+			option.set(Nampower.db[key])
 		end
-	end
-
-	for settingKey, settingData in pairs(Nampower.cmdtable.args.queue_windows.args) do
-		-- only apply settings that are prefixed with NP_
-		if isProfileManagedSetting(settingKey) then
-			if Nampower.db.profile[settingKey]~= nil then
-				settingData.set(Nampower.db.profile[settingKey])
-			end
-		end
-	end
-
-	for settingKey, settingData in pairs(Nampower.cmdtable.args.advanced_options.args) do
-		-- only apply settings that are prefixed with NP_
-		if isProfileManagedSetting(settingKey) then
-			if Nampower.db.profile[settingKey]~= nil then
-				settingData.set(Nampower.db.profile[settingKey])
-			end
-		end
-	end
-
-	if Nampower.cmdtable.args.advanced_options.args.unit_events then
-		for settingKey, settingData in pairs(Nampower.cmdtable.args.advanced_options.args.unit_events.args) do
-			-- only apply settings that are prefixed with NP_
-			if isProfileManagedSetting(settingKey) then
-				if Nampower.db.profile[settingKey]~= nil then
-					settingData.set(Nampower.db.profile[settingKey])
-				end
-			end
-		end
-	end
-
-	for settingKey, settingData in pairs(Nampower.cmdtable.args.qol_options.args) do
-		-- only apply settings that are prefixed with NP_
-		if isProfileManagedSetting(settingKey) then
-			if Nampower.db.profile[settingKey]~= nil then
-				settingData.set(Nampower.db.profile[settingKey])
-			end
-		end
-	end
-
-	if Nampower.cmdtable.args.chat_bubbles then
-		for settingKey, settingData in pairs(Nampower.cmdtable.args.chat_bubbles.args) do
-			if Nampower.db.profile[settingKey]~= nil and settingData.set then
-				settingData.set(Nampower.db.profile[settingKey])
-			end
-		end
-	end
-end
-
-function Nampower:OnEnable()
-	clearDisplayOnlyProfileSettings()
-
-	Nampower.queued_spell:EnableMouse(Nampower.db.profile.queued_spell_enable_mouse)
-
-	-- set scale
-	local x = Nampower.db.profile.queued_spell_posx
-	local y = Nampower.db.profile.queued_spell_posy
-	local size = Nampower.db.profile.queued_spell_size
-
-	-- set saved position
-	Nampower.queued_spell:ClearAllPoints()
-	Nampower.queued_spell:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
-	Nampower.queued_spell:SetWidth(size)
-	Nampower.queued_spell:SetHeight(size)
-	Nampower.queued_spell:Hide()
-
-	-- if per character settings are enabled, apply them
-	if Nampower.db.profile.per_character_settings then
-		Nampower:ApplySavedSettings()
-	end
-
-	toggleEventListener()
+	end)
 end
 
 Nampower.cmdtable = {
 	type = "group",
-	handler = Nampower,
 	args = {
 		per_character_settings = {
 			type = "toggle",
@@ -239,13 +129,13 @@ Nampower.cmdtable = {
 			desc = L["Whether to use per character settings for all of the NP_ settings.  This will cause settings saved in your character's NampowerSettings.lua to override any global settings in Config.wtf."],
 			order = 1,
 			get = function()
-				return Nampower.db.profile.per_character_settings
+				return Nampower.db.per_character_settings
 			end,
 			set = function(v)
-				if v ~= Nampower.db.profile.per_character_settings then
-					Nampower.db.profile.per_character_settings = v
+				if v ~= Nampower.db.per_character_settings then
+					Nampower.db.per_character_settings = v
 					if v == true then
-						Nampower:SavePerCharacterSettings()
+						savePerCharacterSettings()
 					end
 				end
 			end,
@@ -259,7 +149,7 @@ Nampower.cmdtable = {
 				return GetCVar("NP_QueueCastTimeSpells") == "1"
 			end,
 			set = function(v)
-				Nampower.db.profile.NP_QueueCastTimeSpells = v
+				Nampower.db.NP_QueueCastTimeSpells = v
 				if v == true then
 					SetCVar("NP_QueueCastTimeSpells", "1")
 				else
@@ -276,7 +166,7 @@ Nampower.cmdtable = {
 				return GetCVar("NP_QueueInstantSpells") == "1"
 			end,
 			set = function(v)
-				Nampower.db.profile.NP_QueueInstantSpells = v
+				Nampower.db.NP_QueueInstantSpells = v
 				if v == true then
 					SetCVar("NP_QueueInstantSpells", "1")
 				else
@@ -293,7 +183,7 @@ Nampower.cmdtable = {
 				return GetCVar("NP_QueueOnSwingSpells") == "1"
 			end,
 			set = function(v)
-				Nampower.db.profile.NP_QueueOnSwingSpells = v
+				Nampower.db.NP_QueueOnSwingSpells = v
 				if v == true then
 					SetCVar("NP_QueueOnSwingSpells", "1")
 				else
@@ -310,7 +200,7 @@ Nampower.cmdtable = {
 				return GetCVar("NP_QueueChannelingSpells") == "1"
 			end,
 			set = function(v)
-				Nampower.db.profile.NP_QueueChannelingSpells = v
+				Nampower.db.NP_QueueChannelingSpells = v
 				if v == true then
 					SetCVar("NP_QueueChannelingSpells", "1")
 				else
@@ -327,7 +217,7 @@ Nampower.cmdtable = {
 				return GetCVar("NP_QueueTargetingSpells") == "1"
 			end,
 			set = function(v)
-				Nampower.db.profile.NP_QueueTargetingSpells = v
+				Nampower.db.NP_QueueTargetingSpells = v
 				if v == true then
 					SetCVar("NP_QueueTargetingSpells", "1")
 				else
@@ -344,7 +234,7 @@ Nampower.cmdtable = {
 				return GetCVar("NP_QueueSpellsOnCooldown") == "1"
 			end,
 			set = function(v)
-				Nampower.db.profile.NP_QueueSpellsOnCooldown = v
+				Nampower.db.NP_QueueSpellsOnCooldown = v
 				if v == true then
 					SetCVar("NP_QueueSpellsOnCooldown", "1")
 				else
@@ -375,7 +265,7 @@ Nampower.cmdtable = {
 						return GetCVar("NP_SpellQueueWindowMs")
 					end,
 					set = function(v)
-						Nampower.db.profile.NP_SpellQueueWindowMs = v
+						Nampower.db.NP_SpellQueueWindowMs = v
 						SetCVar("NP_SpellQueueWindowMs", v)
 					end,
 				},
@@ -391,7 +281,7 @@ Nampower.cmdtable = {
 						return GetCVar("NP_OnSwingBufferCooldownMs")
 					end,
 					set = function(v)
-						Nampower.db.profile.NP_OnSwingBufferCooldownMs = v
+						Nampower.db.NP_OnSwingBufferCooldownMs = v
 						SetCVar("NP_OnSwingBufferCooldownMs", v)
 					end,
 				},
@@ -407,7 +297,7 @@ Nampower.cmdtable = {
 						return GetCVar("NP_ChannelQueueWindowMs")
 					end,
 					set = function(v)
-						Nampower.db.profile.NP_ChannelQueueWindowMs = v
+						Nampower.db.NP_ChannelQueueWindowMs = v
 						SetCVar("NP_ChannelQueueWindowMs", v)
 					end,
 				},
@@ -423,7 +313,7 @@ Nampower.cmdtable = {
 						return GetCVar("NP_TargetingQueueWindowMs")
 					end,
 					set = function(v)
-						Nampower.db.profile.NP_TargetingQueueWindowMs = v
+						Nampower.db.NP_TargetingQueueWindowMs = v
 						SetCVar("NP_TargetingQueueWindowMs", v)
 					end,
 				},
@@ -439,7 +329,7 @@ Nampower.cmdtable = {
 						return GetCVar("NP_CooldownQueueWindowMs")
 					end,
 					set = function(v)
-						Nampower.db.profile.NP_CooldownQueueWindowMs = v
+						Nampower.db.NP_CooldownQueueWindowMs = v
 						SetCVar("NP_CooldownQueueWindowMs", v)
 					end,
 				}
@@ -465,7 +355,7 @@ Nampower.cmdtable = {
 						return GetCVar("NP_QuickcastTargetingSpells") == "1"
 					end,
 					set = function(v)
-						Nampower.db.profile.NP_QuickcastTargetingSpells = v
+						Nampower.db.NP_QuickcastTargetingSpells = v
 						if v == true then
 							SetCVar("NP_QuickcastTargetingSpells", "1")
 						else
@@ -482,7 +372,7 @@ Nampower.cmdtable = {
 						return GetCVar("NP_DoubleCastToEndChannelEarly") == "1"
 					end,
 					set = function(v)
-						Nampower.db.profile.NP_DoubleCastToEndChannelEarly = v
+						Nampower.db.NP_DoubleCastToEndChannelEarly = v
 						if v == true then
 							SetCVar("NP_DoubleCastToEndChannelEarly", "1")
 						else
@@ -533,7 +423,7 @@ Nampower.cmdtable = {
 						return GetCVar("NP_InterruptChannelsOutsideQueueWindow") == "1"
 					end,
 					set = function(v)
-						Nampower.db.profile.NP_InterruptChannelsOutsideQueueWindow = v
+						Nampower.db.NP_InterruptChannelsOutsideQueueWindow = v
 						if v == true then
 							SetCVar("NP_InterruptChannelsOutsideQueueWindow", "1")
 						else
@@ -550,7 +440,7 @@ Nampower.cmdtable = {
 						return GetCVar("NP_RetryServerRejectedSpells") == "1"
 					end,
 					set = function(v)
-						Nampower.db.profile.NP_RetryServerRejectedSpells = v
+						Nampower.db.NP_RetryServerRejectedSpells = v
 						if v == true then
 							SetCVar("NP_RetryServerRejectedSpells", "1")
 						else
@@ -567,7 +457,7 @@ Nampower.cmdtable = {
 						return GetCVar("NP_ReplaceMatchingNonGcdCategory") == "1"
 					end,
 					set = function(v)
-						Nampower.db.profile.NP_ReplaceMatchingNonGcdCategory = v
+						Nampower.db.NP_ReplaceMatchingNonGcdCategory = v
 						if v == true then
 							SetCVar("NP_ReplaceMatchingNonGcdCategory", "1")
 						else
@@ -584,7 +474,7 @@ Nampower.cmdtable = {
 						return GetCVar("NP_OptimizeBufferUsingPacketTimings") == "1"
 					end,
 					set = function(v)
-						Nampower.db.profile.NP_OptimizeBufferUsingPacketTimings = v
+						Nampower.db.NP_OptimizeBufferUsingPacketTimings = v
 						if v == true then
 							SetCVar("NP_OptimizeBufferUsingPacketTimings", "1")
 						else
@@ -604,7 +494,7 @@ Nampower.cmdtable = {
 						return GetCVar("NP_MinBufferTimeMs")
 					end,
 					set = function(v)
-						Nampower.db.profile.NP_MinBufferTimeMs = v
+						Nampower.db.NP_MinBufferTimeMs = v
 						SetCVar("NP_MinBufferTimeMs", v)
 					end,
 				},
@@ -620,7 +510,7 @@ Nampower.cmdtable = {
 						return GetCVar("NP_NonGcdBufferTimeMs")
 					end,
 					set = function(v)
-						Nampower.db.profile.NP_NonGcdBufferTimeMs = v
+						Nampower.db.NP_NonGcdBufferTimeMs = v
 						SetCVar("NP_NonGcdBufferTimeMs", v)
 					end,
 				},
@@ -636,7 +526,7 @@ Nampower.cmdtable = {
 						return GetCVar("NP_MaxBufferIncreaseMs")
 					end,
 					set = function(v)
-						Nampower.db.profile.NP_MaxBufferIncreaseMs = v
+						Nampower.db.NP_MaxBufferIncreaseMs = v
 						SetCVar("NP_MaxBufferIncreaseMs", v)
 					end,
 				},
@@ -652,7 +542,7 @@ Nampower.cmdtable = {
 						return GetCVar("NP_ChannelLatencyReductionPercentage")
 					end,
 					set = function(v)
-						Nampower.db.profile.NP_ChannelLatencyReductionPercentage = v
+						Nampower.db.NP_ChannelLatencyReductionPercentage = v
 						SetCVar("NP_ChannelLatencyReductionPercentage", v)
 					end,
 				},
@@ -675,10 +565,10 @@ Nampower.cmdtable = {
 					desc = L["Whether to display an icon of the queued spell"],
 					order = 5,
 					get = function()
-						return Nampower.db.profile.show_queued_spell
+						return Nampower.db.show_queued_spell
 					end,
 					set = function(v)
-						Nampower.db.profile.show_queued_spell = v
+						Nampower.db.show_queued_spell = v
 						toggleEventListener()
 					end,
 				},
@@ -691,12 +581,12 @@ Nampower.cmdtable = {
 					max = 48,
 					step = 1,
 					get = function()
-						return Nampower.db.profile.queued_spell_size
+						return Nampower.db.queued_spell_size
 					end,
 					set = function(v)
-						Nampower.db.profile.queued_spell_size = v
-						Nampower.queued_spell:SetWidth(v)
-						Nampower.queued_spell:SetHeight(v)
+						Nampower.db.queued_spell_size = v
+						queuedSpell:SetWidth(v)
+						queuedSpell:SetHeight(v)
 					end,
 				},
 				draggable = {
@@ -705,11 +595,11 @@ Nampower.cmdtable = {
 					desc = L["Whether to allow interaction with the queued spell icon so you can move it around"],
 					order = 15,
 					get = function()
-						return Nampower.db.profile.queued_spell_enable_mouse
+						return Nampower.db.queued_spell_enable_mouse
 					end,
 					set = function(v)
-						Nampower.db.profile.queued_spell_enable_mouse = v
-						Nampower.queued_spell:EnableMouse(v)
+						Nampower.db.queued_spell_enable_mouse = v
+						queuedSpell:EnableMouse(v)
 					end,
 				},
 				reset_position = {
@@ -718,9 +608,9 @@ Nampower.cmdtable = {
 					desc = L["Reset the position of the queued spell icon"],
 					order = 20,
 					func = function()
-						local scale = Nampower.queued_spell:GetEffectiveScale()
-						Nampower.queued_spell:ClearAllPoints()
-						Nampower.queued_spell:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 500 / scale, 500 / scale)
+						local scale = queuedSpell:GetEffectiveScale()
+						queuedSpell:ClearAllPoints()
+						queuedSpell:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 500 / scale, 500 / scale)
 						saveQueuedSpellPosition()
 					end,
 				},
@@ -730,10 +620,10 @@ Nampower.cmdtable = {
 					desc = L["Test the queued spell icon and position it to your liking"],
 					order = 25,
 					func = function()
-						if Nampower.queued_spell:IsVisible() then
-							Nampower.queued_spell:Hide()
+						if queuedSpell:IsVisible() then
+							queuedSpell:Hide()
 						else
-							Nampower.queued_spell:Show()
+							queuedSpell:Show()
 						end
 					end,
 				},
@@ -759,7 +649,7 @@ Nampower.cmdtable.args.NP_NameplateDistance = {
 		return GetCVar("NP_NameplateDistance")
 	end,
 	set = function(v)
-		Nampower.db.profile.NP_NameplateDistance = v
+		Nampower.db.NP_NameplateDistance = v
 		SetCVar("NP_NameplateDistance", v)
 	end,
 }
@@ -773,7 +663,7 @@ Nampower.cmdtable.args.qol_options.args.NP_PreventRightClickTargetChange = {
 		return GetCVar("NP_PreventRightClickTargetChange") == "1"
 	end,
 	set = function(v)
-		Nampower.db.profile.NP_PreventRightClickTargetChange = v
+		Nampower.db.NP_PreventRightClickTargetChange = v
 		if v == true then
 			SetCVar("NP_PreventRightClickTargetChange", "1")
 		else
@@ -791,7 +681,7 @@ Nampower.cmdtable.args.qol_options.args.NP_SpamProtectionEnabled = {
 		return GetCVar("NP_SpamProtectionEnabled") == "1"
 	end,
 	set = function(v)
-		Nampower.db.profile.NP_SpamProtectionEnabled = v
+		Nampower.db.NP_SpamProtectionEnabled = v
 		if v == true then
 			SetCVar("NP_SpamProtectionEnabled", "1")
 		else
@@ -809,7 +699,7 @@ Nampower.cmdtable.args.qol_options.args.NP_PreventRightClickPvPAttack = {
 		return GetCVar("NP_PreventRightClickPvPAttack") == "1"
 	end,
 	set = function(v)
-		Nampower.db.profile.NP_PreventRightClickPvPAttack = v
+		Nampower.db.NP_PreventRightClickPvPAttack = v
 		if v == true then
 			SetCVar("NP_PreventRightClickPvPAttack", "1")
 		else
@@ -827,7 +717,7 @@ Nampower.cmdtable.args.cast_options.args.NP_QuickcastOnDoubleCast = {
 		return GetCVar("NP_QuickcastOnDoubleCast") == "1"
 	end,
 	set = function(v)
-		Nampower.db.profile.NP_QuickcastOnDoubleCast = v
+		Nampower.db.NP_QuickcastOnDoubleCast = v
 		if v == true then
 			SetCVar("NP_QuickcastOnDoubleCast", "1")
 		else
@@ -845,7 +735,7 @@ Nampower.cmdtable.args.qol_options.args.NP_PreventMountingWhenBuffCapped = {
 		return GetCVar("NP_PreventMountingWhenBuffCapped") == "1"
 	end,
 	set = function(v)
-		Nampower.db.profile.NP_PreventMountingWhenBuffCapped = v
+		Nampower.db.NP_PreventMountingWhenBuffCapped = v
 		if v == true then
 			SetCVar("NP_PreventMountingWhenBuffCapped", "1")
 		else
@@ -949,7 +839,7 @@ Nampower.cmdtable.args.advanced_options.args.unit_events = {
 				return GetCVar("NP_EnableUnitEventsGuidFiltering") == "1"
 			end,
 			set = function(v)
-				Nampower.db.profile.NP_EnableUnitEventsGuidFiltering = v
+				Nampower.db.NP_EnableUnitEventsGuidFiltering = v
 				if v == true then
 					SetCVar("NP_EnableUnitEventsGuidFiltering", "1")
 				else
@@ -969,7 +859,7 @@ Nampower.cmdtable.args.qol_options.args.NP_PreserveGreaterDemonAutocast = {
 		return GetCVar("NP_PreserveGreaterDemonAutocast") == "1"
 	end,
 	set = function(v)
-		Nampower.db.profile.NP_PreserveGreaterDemonAutocast = v
+		Nampower.db.NP_PreserveGreaterDemonAutocast = v
 		if v == true then
 			SetCVar("NP_PreserveGreaterDemonAutocast", "1")
 		else
@@ -988,7 +878,7 @@ Nampower.cmdtable.args.qol_options.args.NP_EnableEnhancedTooltips = {
 		return GetCVar("NP_EnableEnhancedTooltips") == "1"
 	end,
 	set = function(v)
-		Nampower.db.profile.NP_EnableEnhancedTooltips = v
+		Nampower.db.NP_EnableEnhancedTooltips = v
 		if v == true then
 			SetCVar("NP_EnableEnhancedTooltips", "1")
 		else
@@ -1006,7 +896,7 @@ Nampower.cmdtable.args.chat_bubbles.args.ChatBubbles = {
 		return GetCVar("ChatBubbles") == "1"
 	end,
 	set = function(v)
-		Nampower.db.profile.ChatBubbles = v
+		Nampower.db.ChatBubbles = v
 		if v == true then
 			SetCVar("ChatBubbles", "1")
 		else
@@ -1024,7 +914,7 @@ Nampower.cmdtable.args.chat_bubbles.args.ChatBubblesParty = {
 		return GetCVar("ChatBubblesParty") == "1"
 	end,
 	set = function(v)
-		Nampower.db.profile.ChatBubblesParty = v
+		Nampower.db.ChatBubblesParty = v
 		if v == true then
 			SetCVar("ChatBubblesParty", "1")
 		else
@@ -1042,7 +932,7 @@ Nampower.cmdtable.args.chat_bubbles.args.NP_ChatBubblesWhisper = {
 		return GetCVar("NP_ChatBubblesWhisper") == "1"
 	end,
 	set = function(v)
-		Nampower.db.profile.NP_ChatBubblesWhisper = v
+		Nampower.db.NP_ChatBubblesWhisper = v
 		if v == true then
 			SetCVar("NP_ChatBubblesWhisper", "1")
 		else
@@ -1060,7 +950,7 @@ Nampower.cmdtable.args.chat_bubbles.args.NP_ChatBubblesRaid = {
 		return GetCVar("NP_ChatBubblesRaid") == "1"
 	end,
 	set = function(v)
-		Nampower.db.profile.NP_ChatBubblesRaid = v
+		Nampower.db.NP_ChatBubblesRaid = v
 		if v == true then
 			SetCVar("NP_ChatBubblesRaid", "1")
 		else
@@ -1078,7 +968,7 @@ Nampower.cmdtable.args.chat_bubbles.args.NP_ChatBubblesBattleground = {
 		return GetCVar("NP_ChatBubblesBattleground") == "1"
 	end,
 	set = function(v)
-		Nampower.db.profile.NP_ChatBubblesBattleground = v
+		Nampower.db.NP_ChatBubblesBattleground = v
 		if v == true then
 			SetCVar("NP_ChatBubblesBattleground", "1")
 		else
@@ -1100,28 +990,44 @@ Nampower.cmdtable.args.chat_bubbles.args.NP_ChatBubbleDistance = {
 		return math.floor(value + 0.5)
 	end,
 	set = function(v)
-		Nampower.db.profile.NP_ChatBubbleDistance = v
+		Nampower.db.NP_ChatBubbleDistance = v
 		SetCVar("NP_ChatBubbleDistance", v)
 	end,
 }
 
-local deuce = Nampower:NewModule("Nampower Options Menu")
-deuce.hasFuBar = IsAddOnLoaded("FuBar") and FuBar
-deuce.consoleCmd = not deuce.hasFuBar
-
-NampowerOptions = AceLibrary("AceAddon-2.0"):new("AceDB-2.0", "FuBarPlugin-2.0")
-NampowerOptions.name = "FuBar - Nampower"
-NampowerOptions.hasIcon = "Interface\\Icons\\inv_misc_book_04"
-NampowerOptions.defaultMinimapPosition = 180
-NampowerOptions.independentProfile = true
-NampowerOptions.hideWithoutStandby = false
-
-NampowerOptions:RegisterDB("NampowerSettingsDB")
-
-NampowerOptions.OnMenuRequest = Nampower.cmdtable
-local args = AceLibrary("FuBarPlugin-2.0"):GetAceOptionsDataTable(NampowerOptions)
-for k, v in pairs(args) do
-	if NampowerOptions.OnMenuRequest.args[k] == nil then
-		NampowerOptions.OnMenuRequest.args[k] = v
+local function onLoad()
+	NampowerSettingsDB = NampowerSettingsDB or {}
+	for key, value in pairs(DEFAULTS) do
+		if NampowerSettingsDB[key] == nil then
+			NampowerSettingsDB[key] = value
+		end
 	end
+	Nampower.db = NampowerSettingsDB
+
+	queuedSpell:EnableMouse(Nampower.db.queued_spell_enable_mouse)
+
+	-- set saved position and size
+	local size = Nampower.db.queued_spell_size
+	queuedSpell:ClearAllPoints()
+	queuedSpell:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", Nampower.db.queued_spell_posx, Nampower.db.queued_spell_posy)
+	queuedSpell:SetWidth(size)
+	queuedSpell:SetHeight(size)
+	queuedSpell:Hide()
+
+	-- if per character settings are enabled, apply them
+	if Nampower.db.per_character_settings then
+		applySavedSettings()
+	end
+
+	toggleEventListener()
 end
+
+events:RegisterEvent("ADDON_LOADED")
+events:SetScript("OnEvent", function()
+	if event == "SPELL_QUEUE_EVENT" then
+		onSpellQueueEvent(arg1, arg2)
+	elseif arg1 == "NampowerSettings" then
+		this:UnregisterEvent("ADDON_LOADED")
+		onLoad()
+	end
+end)
