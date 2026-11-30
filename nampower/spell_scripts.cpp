@@ -7,6 +7,7 @@
 #include "lua_refs.hpp"
 #include "offsets.hpp"
 #include "dbc_fields.hpp"
+#include "logging.hpp"
 #include "registration.hpp"
 #include <cstring>
 

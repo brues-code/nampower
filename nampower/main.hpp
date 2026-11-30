@@ -34,11 +34,6 @@ namespace Nampower {
     constexpr uint32_t PATCH_VERSION = NAMPOWER_VERSION_PATCH;
     constexpr bool DEVELOPMENT_BUILD = NAMPOWER_DEVELOPMENT_BUILD;
 
-    constexpr int32_t LUA_REGISTRYINDEX = -10000;
-
-    extern uint32_t gLastBufferIncreaseTimeMs;
-    extern uint32_t gLastBufferDecreaseTimeMs;
-
     extern uint32_t gBufferTimeMs;   // adjusts dynamically depending on errors
 
     extern uint32_t gDisenchantItemId;
@@ -48,8 +43,6 @@ namespace Nampower {
 
     extern bool gForceQueueCast;
     extern bool gNoQueueCast;
-
-    extern uint64_t gNextCastId;
 
     extern uint32_t gLastServerSpellDelayMs;
 
@@ -97,10 +90,4 @@ namespace Nampower {
 
     uint32_t EffectiveCastEndMs();
 
-    void SetSelectionTarget(uint64_t target);
-
-    const char *GetStringCvar(const char *cvar);
-
-    // sets a CVar as Lua SetCVar does: through its callback, marking the config for saving
-    void SetStringCvar(const char *cvar, const char *value);
 }

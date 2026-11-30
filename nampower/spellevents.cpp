@@ -36,7 +36,8 @@ namespace Nampower {
     PacketHandlerT SpellDelayedOriginal = nullptr;
     LuaScriptT Script_SpellTargetUnitOriginal = nullptr;
 
-    uint32_t lastCastResultTimeMs;
+    static uint32_t lastCastResultTimeMs;
+    static uint32_t gLastBufferIncreaseTimeMs;
     // The id of the item a cast came from: the item GUID of a spell start or go, unless it is the caster's own
     static uint32_t GetCastItemId(uint64_t itemGuid, uint64_t casterGuid) {
         if (itemGuid == 0 || itemGuid == casterGuid) {
@@ -85,48 +86,18 @@ namespace Nampower {
     uint32_t __fastcall Script_SpellTargetUnitHook(uintptr_t *luaState) {
         auto const spellTargetUnit = Script_SpellTargetUnitOriginal;
 
-        if (lua_isstring(luaState, 1)) {
-            auto const unitName = lua_tostring(luaState, 1);
+        if (auto const guid = GetUnitGuidFromLuaParam(luaState, 1)) {
+            DEBUG_LOG("Spell target unit " << lua_tostring(luaState, 1) << " guid " << guid);
+            // update all cast params so we don't have to figure out which one to use
+            gLastNormalCastParams.guid = guid;
+            gLastOnSwingCastParams.guid = guid;
 
-            auto const guid = GetUnitGuidFromString(unitName);
-            if (guid) {
-                DEBUG_LOG("Spell target unit " << unitName << " guid " << guid);
-                // update all cast params so we don't have to figure out which one to use
-                gLastNormalCastParams.guid = guid;
-                gLastOnSwingCastParams.guid = guid;
-
-                auto nonGcdCastParams = gNonGcdCastQueue.peek();
-                if (nonGcdCastParams) {
-                    nonGcdCastParams->guid = guid;
-                }
+            if (auto const nonGcdCastParams = gNonGcdCastQueue.peek()) {
+                nonGcdCastParams->guid = guid;
             }
         }
 
         return spellTargetUnit(luaState);
-    }
-
-
-    void TriggerSpellFailedSelfEvent(uint32_t spellId,
-                                     game::SpellCastResult spellResult,
-                                     bool failedByServer) {
-
-        FireCustomEvent(
-            CustomEvent::SPELL_FAILED_SELF,
-            spellId,
-            static_cast<uint32_t>(spellResult),
-            failedByServer ? 1 : 0);
-    }
-
-    void TriggerSpellFailedOtherEvent(uint64_t casterGuid,
-                                      uint32_t spellId) {
-
-        GuidString const casterGuidStr{casterGuid};
-
-        FireCustomEvent(
-            CustomEvent::SPELL_FAILED_OTHER,
-            casterGuidStr.c_str(),
-            spellId);
-
     }
 
 
@@ -219,7 +190,8 @@ namespace Nampower {
             return;
         }
 
-        TriggerSpellFailedSelfEvent(spellId, spellResult, failedByServer);
+        FireCustomEvent(CustomEvent::SPELL_FAILED_SELF, spellId, static_cast<uint32_t>(spellResult),
+                        failedByServer ? 1 : 0);
 
         ResetCastFlags();
         // the client clears the failed spell's global cooldown only for a failure from the server (0x6E1D7C)
@@ -334,8 +306,7 @@ namespace Nampower {
                                 << " result " << castParams->castResult);
                             gCastData.delayEndMs = currentTime + gBufferTimeMs; // retry after buffer delay
                             TriggerSpellQueuedEvent(QueueEvents::NON_GCD_QUEUED, spellId);
-                            gCastData.nonGcdSpellQueued = true;
-                            gNonGcdCastQueue.push(*castParams, gUserSettings.replaceMatchingNonGcdCategory);
+                            QueueNonGcd(*castParams);
                         } else {
                             // if gcd is active, do nothing
                             if (!Reached(gCastData.gcdEndMs, currentTime)) {
@@ -384,20 +355,6 @@ namespace Nampower {
         }
     }
 
-    void TriggerSpellDelayedEvent(uint64_t casterGuid,
-                                  uint32_t delayMs) {
-
-        GuidString const casterGuidStr{casterGuid};
-
-        auto const event = SelfOrOther(casterGuid, CustomEvent::SPELL_DELAYED_SELF, CustomEvent::SPELL_DELAYED_OTHER);
-
-        FireCustomEvent(
-            event,
-            casterGuidStr.c_str(),
-            delayMs);
-
-    }
-
     int __stdcall SpellDelayedHook(uint32_t *opCode, CDataStore *packet) {
         auto const spellDelayed = SpellDelayedOriginal;
 
@@ -411,7 +368,8 @@ namespace Nampower {
 
         packet->m_read = rpos;
 
-        TriggerSpellDelayedEvent(guid, delay);
+        FireCustomEvent(SelfOrOther(guid, CustomEvent::SPELL_DELAYED_SELF, CustomEvent::SPELL_DELAYED_OTHER),
+                        GuidString{guid}.c_str(), delay);
 
         auto const activePlayer = game::ClntObjMgrGetActivePlayerGuid();
 
@@ -460,45 +418,27 @@ namespace Nampower {
         // Reset the server delay in case we aren't able to calculate it
         gLastServerSpellDelayMs = 0;
 
-        // if the cast was successful and the spell cast result was successful, and we have a latency
-        // attempt to calculate the server delay
-        if (!failed && currentLatency > 0) {
-            // try to find the cast in the history
-            auto castParams = gCastHistory.findOldestWaitingForServerSpellId(spellId);
+        // a success is normally the oldest cast's, a failure the latest's
+        auto const castParams = failed ? gCastHistory.findNewestWaitingForServerSpellId(spellId)
+                                       : gCastHistory.findOldestWaitingForServerSpellId(spellId);
 
-            if (castParams) {
-                // running spellResponseTimeMs average
-                auto const lastCastTime = castParams->castStartTimeMs;
-                auto const spellResponseTimeMs = int32_t(currentTime - lastCastTime);
+        // with a latency, a success measures the server delay
+        if (!failed && castParams && currentLatency > 0) {
+            auto const spellResponseTimeMs = int32_t(currentTime - castParams->castStartTimeMs);
+            auto const serverDelay = spellResponseTimeMs - int32_t(currentLatency + castParams->castTimeMs);
 
-                auto const serverDelay = spellResponseTimeMs - int32_t(currentLatency + castParams->castTimeMs);
-
-                if (serverDelay > 0) {
-                    gLastServerSpellDelayMs = serverDelay + 15;
-                } else {
-                    DEBUG_LOG("Negative server delay using 1 ms " << serverDelay);
-                    gLastServerSpellDelayMs = 1;
-                }
+            if (serverDelay > 0) {
+                gLastServerSpellDelayMs = serverDelay + 15;
+            } else {
+                DEBUG_LOG("Negative server delay using 1 ms " << serverDelay);
+                gLastServerSpellDelayMs = 1;
             }
         }
 
         uint64_t matchingCastId = 0;
-
-        // update cast history
-        if (!failed) {
-            auto castParams = gCastHistory.findOldestWaitingForServerSpellId(spellId);
-            if (castParams) {
-                // successes normally for the oldest cast
-                castParams->castResult = CastResult::SERVER_SUCCESS;
-                matchingCastId = castParams->castId;
-            }
-        } else {
-            auto castParams = gCastHistory.findNewestWaitingForServerSpellId(spellId);
-            if (castParams) {
-                // failures normally caused by the latest cast
-                castParams->castResult = CastResult::SERVER_FAILURE;
-                matchingCastId = castParams->castId;
-            }
+        if (castParams) {
+            castParams->castResult = failed ? CastResult::SERVER_FAILURE : CastResult::SERVER_SUCCESS;
+            matchingCastId = castParams->castId;
         }
 
         DEBUG_LOG("Cast result for #" << matchingCastId << " "
@@ -527,7 +467,7 @@ namespace Nampower {
 
         packet->m_read = rpos;
 
-        TriggerSpellFailedOtherEvent(guid, spellId);
+        FireCustomEvent(CustomEvent::SPELL_FAILED_OTHER, GuidString{guid}.c_str(), spellId);
 
         return spellFailedOtherHandler(opCode, packet);
     }
@@ -665,22 +605,15 @@ namespace Nampower {
 
     }
 
-    void TriggerSpellStartEvent(uint32_t itemId,
-                                uint32_t spellId,
-                                uint64_t casterGuid,
-                                uint64_t targetGuid,
-                                uint64_t corpseOwnerGuid,
-                                uint16_t castFlags,
-                                uint32_t castTime) {
-
-        auto const event = SelfOrOther(casterGuid, CustomEvent::SPELL_START_SELF, CustomEvent::SPELL_START_OTHER);
-        if (!CustomEventHasListeners(event)) {
-            return;
-        }
+    // Fires a spell start event, whose listeners the caller has checked, with the targets at the packet's cursor
+    void TriggerSpellStartEvent(CustomEvent event, CDataStore *packet, uint64_t itemGuid, uint32_t spellId,
+                                uint64_t casterGuid, uint16_t castFlags, uint32_t castTime) {
+        auto const targets = ReadSpellTargetGuids(packet);
+        auto const itemId = GetCastItemId(itemGuid, casterGuid);
 
         GuidString const casterGuidStr{casterGuid};
-        GuidString const targetGuidStr{targetGuid};
-        GuidString const corpseOwnerGuidStr{corpseOwnerGuid};
+        GuidString const targetGuidStr{targets.unit};
+        GuidString const corpseOwnerGuidStr{targets.corpseOwner};
 
         uint32_t duration = 0;
         SpellType spellType = SPELL_TYPE_NORMAL;
@@ -707,26 +640,19 @@ namespace Nampower {
             castTime,
             duration,
             spellType,
-            corpseOwnerGuid ? corpseOwnerGuidStr.c_str() : nullptr);
+            targets.corpseOwner ? corpseOwnerGuidStr.c_str() : nullptr);
     }
 
-    void TriggerSpellGoEvent(uint32_t itemId,
-                             uint32_t spellId,
-                             uint64_t casterGuid,
-                             uint64_t targetGuid,
-                             uint64_t corpseOwnerGuid,
-                             uint16_t castFlags,
-                             uint8_t numTargetsHit,
+    // Fires a spell go event, whose listeners the caller has checked, with the targets at the packet's cursor
+    void TriggerSpellGoEvent(CustomEvent event, CDataStore *packet, uint64_t itemGuid, uint32_t spellId,
+                             uint64_t casterGuid, uint16_t castFlags, uint8_t numTargetsHit,
                              uint8_t numTargetsMissed) {
+        auto const targets = ReadSpellTargetGuids(packet);
+        auto const itemId = GetCastItemId(itemGuid, casterGuid);
 
         GuidString const casterGuidStr{casterGuid};
-        GuidString const targetGuidStr{targetGuid};
-        GuidString const corpseOwnerGuidStr{corpseOwnerGuid};
-
-        auto const event = SelfOrOther(casterGuid, CustomEvent::SPELL_GO_SELF, CustomEvent::SPELL_GO_OTHER);
-        if (!CustomEventHasListeners(event)) {
-            return;
-        }
+        GuidString const targetGuidStr{targets.unit};
+        GuidString const corpseOwnerGuidStr{targets.corpseOwner};
 
         FireCustomEvent(
             event,
@@ -737,7 +663,7 @@ namespace Nampower {
             castFlags,
             numTargetsHit,
             numTargetsMissed,
-            corpseOwnerGuid ? corpseOwnerGuidStr.c_str() : nullptr);
+            targets.corpseOwner ? corpseOwnerGuidStr.c_str() : nullptr);
     }
 
     void TriggerSpellMissEvent(uint64_t casterGuid,
@@ -794,12 +720,11 @@ namespace Nampower {
             TriggerSpellMissEvent(casterGuidValue, missedTargetGuid, spellId, missCondition);
         }
 
-        auto const targets = ReadSpellTargetGuids(packet);
-
-        auto const itemId = itemGUID ? GetCastItemId(*itemGUID, casterGuidValue) : 0;
-
-        TriggerSpellGoEvent(itemId, spellId, casterGuidValue, targets.unit, targets.corpseOwner, castFlags,
-                            numTargetsHit, numTargetsMissed);
+        auto const goEvent = SelfOrOther(casterGuidValue, CustomEvent::SPELL_GO_SELF, CustomEvent::SPELL_GO_OTHER);
+        if (CustomEventHasListeners(goEvent)) {
+            TriggerSpellGoEvent(goEvent, packet, itemGUID ? *itemGUID : 0, spellId, casterGuidValue, castFlags,
+                                numTargetsHit, numTargetsMissed);
+        }
 
         // reset read pointer
         packet->m_read = rpos;
@@ -812,7 +737,7 @@ namespace Nampower {
         auto const castByActivePlayer = activePlayerGuid == casterGuidValue;
         auto const spell = game::GetSpellInfo(spellId);
 
-        if (!spell || spell->Id <= 0) {
+        if (!spell) {
             DEBUG_LOG("Unable to determine spell information in SpellGo for " << spellId);
             return;
         }
@@ -869,11 +794,11 @@ namespace Nampower {
             packet->Get(castTime);
             auto const serverCastTime = castTime; // castTime may be replaced by the gcd below
 
-            auto const targets = ReadSpellTargetGuids(packet);
-
-            auto const itemId = GetCastItemId(itemGuid, casterGuid);
-
-            TriggerSpellStartEvent(itemId, spellId, casterGuid, targets.unit, targets.corpseOwner, castFlags, castTime);
+            auto const startEvent = SelfOrOther(casterGuid, CustomEvent::SPELL_START_SELF,
+                                                CustomEvent::SPELL_START_OTHER);
+            if (CustomEventHasListeners(startEvent)) {
+                TriggerSpellStartEvent(startEvent, packet, itemGuid, spellId, casterGuid, castFlags, castTime);
+            }
 
             if (casterGuid == game::ClntObjMgrGetActivePlayerGuid()) {
                 auto const spellInfo = game::GetSpellInfo(spellId);
@@ -882,16 +807,13 @@ namespace Nampower {
                 auto castParams = gCastHistory.findSpellId(spellId);
 
                 // check if cast time differed from what we expected, ignore haste rounding errors
-                if (castParams && castParams->spellId == spellId) {
+                if (castParams) {
                     if (!isAutoRepeat && castParams->castTimeMs < castTime) {
                         // server cast time increased
                         auto castTimeDifference = castTime - castParams->castTimeMs;
 
                         if (castTimeDifference > 5) {
-                            gCastData.castEndMs = castParams->castStartTimeMs + castTime;
-                            if (castTime > 0) {
-                                gCastData.castEndMs += gBufferTimeMs;
-                            }
+                            gCastData.castEndMs = castParams->castStartTimeMs + castTime + gBufferTimeMs;
 
                             castParams->castTimeMs = castTime;
                             DEBUG_LOG("Server cast time for " << game::GetSpellName(spellId) << " increased by "

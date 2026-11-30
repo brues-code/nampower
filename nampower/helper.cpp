@@ -5,6 +5,7 @@
 #include "helper.hpp"
 #include "offsets.hpp"
 #include "main.hpp"
+#include "logging.hpp"
 #include "registration.hpp"
 #include <cstdlib>
 #include <algorithm>

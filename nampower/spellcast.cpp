@@ -33,45 +33,33 @@ namespace Nampower {
     Spell_C_HandleTerrainClickT Spell_C_HandleTerrainClickOriginal = nullptr;
     CGWorldFrame_OnLayerTrackTerrainT CGWorldFrame_OnLayerTrackTerrainOriginal = nullptr;
 
+    uint64_t gNextCastId = 1;
+    uint32_t gLastBufferDecreaseTimeMs;
+
     bool __fastcall Spell_C_CastSpellHook(uintptr_t *casterUnit, uint32_t spellId, game::CGItem_C *item,
                                           std::uint64_t guid);
 
-    void SetReleaseAction(uint32_t input) {
-        uint32_t activeControl = *reinterpret_cast<uint32_t *>(Offsets::CGInputControlGetActive);
-
-        typedef void (__thiscall *SetReleaseActionT)(uint32_t, uint32_t);
-        auto SetReleaseAction = reinterpret_cast<SetReleaseActionT>(Offsets::CGInputControlSetReleaseAction);
-        SetReleaseAction(activeControl, input);
-    }
-
-    void SetControlBit(uint32_t input) {
-        uint32_t activeControl = *reinterpret_cast<uint32_t *>(Offsets::CGInputControlGetActive);
-        auto const lastHardwareActionMs = *reinterpret_cast<uint32_t *>(Offsets::LastHardwareAction);
-
-        // CInputControl::SetCommands(commands, press, time, extra)
-        typedef uint32_t (__thiscall *SetControlBitT)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
-        auto SetControlBit = reinterpret_cast<SetControlBitT>(Offsets::CGInputControlSetControlBit);
-        SetControlBit(activeControl, 2, input, lastHardwareActionMs, 0);
-    }
-
-    void CameraOrSelectOrMoveStart() {
-        SetReleaseAction(1);
-        SetControlBit(1);
-    }
-
-    void CameraOrSelectOrMoveStop() {
-        SetControlBit(0);
-    }
-
+    // Shows the targeting circle of a queued targeting spell, which is cast when the queue pops
     void EnableSpellTargeting(const game::SpellRec *spell) {
         // the 16-bit word of target kinds the pending spell needs
         *reinterpret_cast<uint16_t *>(Offsets::SpellNeedsTargets) = static_cast<uint16_t>(spell->Targets);
 
-        auto const CursorSetCursorMode = reinterpret_cast<void (__fastcall *)(uint32_t)>(Offsets::CursorSetCursorMode);
-        CursorSetCursorMode(2); // CAST_CURSOR
-        auto const CursorModelSetSequence = reinterpret_cast<void (__fastcall *)(uint32_t)>(
-            Offsets::CursorModelSetSequence);
-        CursorModelSetSequence(2); // CAST_CURSOR
+        using SetCursorModeT = void (__fastcall *)(uint32_t mode);
+        constexpr uint32_t kCastCursor = 2;
+        reinterpret_cast<SetCursorModeT>(Offsets::SetBaseCursorMode)(kCastCursor);
+        reinterpret_cast<SetCursorModeT>(Offsets::SetCursorMode)(kCastCursor);
+
+        gCastData.targetingSpellQueued = true;
+        gCastData.targetingSpellId = spell->Id;
+    }
+
+    // tells the server the player's selection (CMSG_SET_SELECTION), also when it has not changed
+    void SetSelectionTarget(uint64_t target) {
+        constexpr uint32_t CMSG_SET_SELECTION = 317;
+        CDataStore dataStore;
+        dataStore.Put(CMSG_SET_SELECTION);
+        dataStore.Put(target);
+        dataStore.Send();
     }
 
     uint32_t __fastcall Spell_C_HandleTerrainClickHook(game::CTerrainClickEvent *event) {
@@ -109,8 +97,16 @@ namespace Nampower {
         // store the current target
         auto const targetGuid = game::GetCurrentTargetGuid();
 
-        CameraOrSelectOrMoveStart();
-        CameraOrSelectOrMoveStop();
+        // a press and release of CameraOrSelectOrMove: the release action, then command 2 down and up
+        auto const inputControl = *reinterpret_cast<void **>(Offsets::InputControl);
+        auto const lastHardwareActionMs = *reinterpret_cast<uint32_t *>(Offsets::LastHardwareAction);
+        using SetReleaseActionT = void (__thiscall *)(void *control, uint32_t action);
+        using SetCommandsT = uint32_t (__thiscall *)(void *control, uint32_t commands, uint32_t press, uint32_t time,
+                                                     uint32_t extra);
+        auto const setCommands = reinterpret_cast<SetCommandsT>(Offsets::CInputControl_SetCommands);
+        reinterpret_cast<SetReleaseActionT>(Offsets::CInputControl_SetReleaseAction)(inputControl, 1);
+        setCommands(inputControl, 2, 1, lastHardwareActionMs, 0);
+        setCommands(inputControl, 2, 0, lastHardwareActionMs, 0);
 
         // check if target changed
         if (targetGuid != game::GetCurrentTargetGuid()) {
@@ -168,8 +164,7 @@ namespace Nampower {
 
         if (gCastData.channeling) {
             auto const duration = game::GetSpellDuration(spell, false);
-            gCastData.channelDuration = duration > 0 ? static_cast<uint32_t>(duration) : 0;
-            gCastData.channelEndMs = currentTime + gCastData.channelDuration;
+            gCastData.channelEndMs = currentTime + (duration > 0 ? static_cast<uint32_t>(duration) : 0);
         }
 
         auto const spellOnGcd = SpellIsOnGcd(spell);
@@ -256,7 +251,6 @@ namespace Nampower {
             DEBUG_LOG("Triggering queued cast of " << game::GetSpellName(params.spellId));
             gCastData.castingQueuedSpell = true;
             gCastData.targetingSpellQueued = false; // make sure this is off so SendCast is allowed
-            gCastData.targetingSpellId = 0;
             gCastData.numRetries = params.numRetries;
             ReplayCast(params);
         } else {
@@ -265,14 +259,25 @@ namespace Nampower {
         TriggerSpellQueuedEvent(poppedEvent, params.spellId);
         gCastData.castingQueuedSpell = false;
         gCastData.targetingSpellQueued = false;
-        gCastData.targetingSpellId = 0;
         gCastData.numRetries = 0;
     }
 
+    void QueueNonGcd(const CastSpellParams &params) {
+        if (gUserSettings.replaceMatchingNonGcdCategory && params.castType == CastType::NON_GCD &&
+            params.gcdCategory != 0) {
+            if (auto const queued = gNonGcdCastQueue.findGcdCategory(params.gcdCategory)) {
+                DEBUG_LOG("Replacing queued nonGcd spell " << game::GetSpellName(queued->spellId) << " with "
+                    << game::GetSpellName(params.spellId) << " for gcdCategory " << params.gcdCategory);
+                *queued = params;
+                return;
+            }
+        }
+        gNonGcdCastQueue.push(params);
+    }
+
     void CastQueuedNonGcdSpell() {
-        if (gCastData.nonGcdSpellQueued) {
+        if (!gNonGcdCastQueue.isEmpty()) {
             CastPoppedSpell(gNonGcdCastQueue.pop(), NON_GCD_QUEUE_POPPED);
-            gCastData.nonGcdSpellQueued = !gNonGcdCastQueue.isEmpty();
         }
     }
 
@@ -552,8 +557,6 @@ namespace Nampower {
 
             if (targeting) {
                 EnableSpellTargeting(spell);
-                gCastData.targetingSpellQueued = true;
-                gCastData.targetingSpellId = spellId;
             }
             DEBUG_LOG("Queuing " << desc << " for after cast/gcd: " << remainingCD << "ms " << spellName);
             TriggerSpellQueuedEvent(NORMAL_QUEUED, spellId);
@@ -571,14 +574,11 @@ namespace Nampower {
 
             if (targeting) {
                 EnableSpellTargeting(spell);
-                gCastData.targetingSpellQueued = true;
-                gCastData.targetingSpellId = spellId;
             }
             DEBUG_LOG("Queuing " << desc << " non GCD for after cast/gcd: " << remainingEffectiveCastTime << "ms "
                 << spellName << " gcd category " << spell->StartRecoveryCategory);
-            gNonGcdCastQueue.push(makeCastParams(NON_GCD, guid, 0, 0), gUserSettings.replaceMatchingNonGcdCategory);
+            QueueNonGcd(makeCastParams(NON_GCD, guid, 0, 0));
             TriggerSpellQueuedEvent(NON_GCD_QUEUED, spellId);
-            gCastData.nonGcdSpellQueued = true;
             return false;
         };
 
@@ -714,11 +714,6 @@ namespace Nampower {
 
                 // try again now that cast bar is gone
                 ret = castSpell(casterUnit, spellId, item, guid);
-
-                auto const cursorMode = *reinterpret_cast<int *>(Offsets::CursorMode);
-                if (!ret && !(spell->Attributes & game::SPELL_ATTR_RANGED) && cursorMode != 2) {
-                    DEBUG_LOG("Retry cast after cancel still failed");
-                }
             } else {
                 DEBUG_LOG("Initial cast failed but not canceling spell cast.  inTargetingMode ="
                     << inTargetingMode << " pendingOnSwingCast =" << gCastData.pendingOnSwingCast

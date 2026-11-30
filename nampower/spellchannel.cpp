@@ -14,7 +14,7 @@ namespace Nampower {
     PacketHandlerT SpellChannelStartHandlerOriginal = nullptr;
     PacketHandlerT SpellChannelUpdateHandlerOriginal = nullptr;
 
-    void TriggerSpellChannelStartEvent(uint32_t spellId, int32_t duration) {
+    static void TriggerSpellChannelStartEvent(uint32_t spellId, int32_t duration) {
 
         // the channel target GUID is set later
         auto const unitTargetGuid = game::UnitGetTargetGuid(game::GetActivePlayerUnit());
@@ -29,7 +29,7 @@ namespace Nampower {
 
     }
 
-    void TriggerSpellChannelUpdateEvent(uint32_t spellId, uint32_t channelRemainingTime) {
+    static void TriggerSpellChannelUpdateEvent(uint32_t spellId, uint32_t channelRemainingTime) {
 
         auto const *playerFields = game::GetActivePlayerUnitFields();
         GuidString const targetGuidStr{playerFields ? playerFields->channelObject : 0};
@@ -70,7 +70,6 @@ namespace Nampower {
                 gCastData.channelStartMs = currentTimeMs;
                 gCastData.channelEndMs = currentTimeMs + channelMs;
                 gCastData.channelSpellId = spellId;
-                gCastData.channelDuration = channelMs;
 
                 // the duration the client expects with the player's duration modifiers, so the ratio to the
                 // server's duration is the haste alone
@@ -104,8 +103,6 @@ namespace Nampower {
                                                                << ", defaulting to duration");
                     gCastData.channelTickTimeMs = channelMs;
                 }
-
-                gLastCastData.channelStartTimeMs = currentTimeMs;
             } else {
                 DEBUG_LOG("Ignoring/resetting channeling for " << game::GetSpellName(spellId));
                 ResetChannelingFlags();
@@ -135,8 +132,7 @@ namespace Nampower {
 
         if (channelRemainingTime <= 0) {
             DEBUG_LOG("Channel done: " << game::GetSpellName(gCastData.channelSpellId)
-                                       << " elapsed " << (GetTime() - gLastCastData.channelStartTimeMs)
-                                       << " original duration " << gCastData.channelDuration);
+                                       << " elapsed " << (GetTime() - gCastData.channelStartMs));
             ResetChannelingFlags();
         } else {
             DEBUG_LOG("Channel update: " << game::GetSpellName(gCastData.channelSpellId) << " remaining "

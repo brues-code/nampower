@@ -111,7 +111,6 @@ struct LastCastData {
     uint32_t castTimeMs;  // spell's cast time in ms
 
     uint32_t startTimeMs;  // event time in ms
-    uint32_t channelStartTimeMs; // event time in ms
     uint32_t onSwingStartTimeMs; // event time in ms
 
     bool wasOnGcd;
@@ -135,7 +134,6 @@ struct CastData {
     bool cooldownNonGcdSpellQueued;
 
     bool normalSpellQueued;
-    bool nonGcdSpellQueued;
     bool targetingSpellQueued;
 
     uint32_t targetingSpellId;
@@ -151,7 +149,6 @@ struct CastData {
     uint32_t channelEndMs;
     uint32_t channelTickTimeMs;
     uint32_t channelSpellId;
-    uint32_t channelDuration;
 };
 
 struct EVENT_DATA_KEY {

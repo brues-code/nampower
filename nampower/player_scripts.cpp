@@ -7,6 +7,7 @@
 #include "helper.hpp"
 #include "items.hpp"
 #include "offsets.hpp"
+#include "logging.hpp"
 #include "registration.hpp"
 #include <string>
 

@@ -43,7 +43,6 @@ enum class Offsets : std::uint32_t {
     SendUnitSignal = 0x00515e50,
     Language = 0xC0E080,
     SpellDb = 0xC0D780,
-    CursorMode = 0xBE2C4C,
     CastingSpellId = 0xCECA88,
     AutoRepeatingSpellId = 0xCEAC30,
     SpellNeedsTargets = 0X00CECAC0,
@@ -196,10 +195,11 @@ enum class Offsets : std::uint32_t {
     lua_gettop = 0x006F3070,
     luaL_ref = 0x006F5310,
 
-    CGInputControlGetActive = 0XBE1148,
+    // the CInputControl singleton
+    InputControl = 0x00BE1148,
     LastHardwareAction = 0X00CF0BC8,
-    CGInputControlSetReleaseAction = 0x514810,
-    CGInputControlSetControlBit = 0x515090,
+    CInputControl_SetReleaseAction = 0x514810,
+    CInputControl_SetCommands = 0x515090,
 
     RangeCheckSelected = 0x6E4440,
 
@@ -249,8 +249,8 @@ enum class Offsets : std::uint32_t {
 
     InvalidFunctionPtrCheck = 0x0042A320,
 
-    CursorSetCursorMode = 0x00523d20,
-    CursorModelSetSequence = 0x00523c20,
+    SetBaseCursorMode = 0x00523d20,
+    SetCursorMode = 0x00523c20,
 
     CSimpleTop_OnKeyDown = 0x00765f10,
     CSimpleTop_OnKeyUp = 0x00765fd0,

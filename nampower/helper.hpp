@@ -52,6 +52,7 @@ namespace Nampower {
     extern lua_rawgetiT lua_rawgeti;
 
     // Lua 5.0 constants
+    constexpr int LUA_REGISTRYINDEX = -10000;
     constexpr int LUA_REFNIL = -2;
     constexpr int LUA_TNIL = 0;
     constexpr int LUA_TSTRING = 4;

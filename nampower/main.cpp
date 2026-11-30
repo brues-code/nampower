@@ -43,7 +43,6 @@
 #include "registration.hpp"
 
 #include <cstdint>
-#include <cstdio>
 #include <mutex>
 #include <string>
 #include <windows.h>
@@ -59,9 +58,6 @@ namespace Nampower {
     using FrameScript_CreateEventsT = void (__fastcall *)(int param_1, uint32_t maxEventId);
     using FramescriptSetEventCountT = void (__fastcall *)(void *thisPtr, void *dummy_edx, uint32_t count);
     using WowSysMessageOutputInitializeT = void (__fastcall *)(void);
-    // CVar::Set (0x63DF50); returns 1
-    using CVarSetT = uint32_t (__thiscall *)(game::CVar *cvar, const char *text, uint8_t apply, uint8_t setReset,
-                                            uint8_t setDefault, uint8_t force);
     using InvalidFunctionPtrCheckT = void (__fastcall *)(uint32_t param_1);
 
     OnSpriteRightClickT OnSpriteRightClickOriginal = nullptr;
@@ -74,8 +70,6 @@ namespace Nampower {
     FramescriptSetEventCountT Framescript_SetEventCountOriginal = nullptr;
     WowSysMessageOutputInitializeT SysMsgInitializeOriginal = nullptr;
 
-    uint32_t gLastBufferIncreaseTimeMs;
-    uint32_t gLastBufferDecreaseTimeMs;
 
     uint32_t gBufferTimeMs; // adjusts dynamically depending on errors
 
@@ -87,9 +81,7 @@ namespace Nampower {
     bool gForceQueueCast;
     bool gNoQueueCast;
 
-    bool lastCastUsedServerDelay;
-
-    uint64_t gNextCastId = 1;
+    static bool lastCastUsedServerDelay;
 
     uint32_t gLastServerSpellDelayMs;
 
@@ -109,14 +101,6 @@ namespace Nampower {
 
     // Flags for one-time initialization
     std::once_flag initHooksFlag;
-
-    void SetSelectionTarget(uint64_t target) {
-        CDataStore dataStore;
-        uint32_t opcode = 317; // CMSG_SET_SELECTION
-        dataStore.Put(opcode);
-        dataStore.Put(target);
-        dataStore.Send();
-    }
 
     // when the game first launches there won't be a cached latency value for 10-20 seconds and this will return 0
     uint32_t GetLatencyMs() {
@@ -182,7 +166,7 @@ namespace Nampower {
     }
 
     bool IsNonSwingSpellQueued() {
-        return gCastData.nonGcdSpellQueued || gCastData.normalSpellQueued;
+        return !gNonGcdCastQueue.isEmpty() || gCastData.normalSpellQueued;
     }
 
     uint32_t EffectiveCastEndMs() {
@@ -232,12 +216,8 @@ namespace Nampower {
             gCastData.cooldownNormalSpellQueued = false;
         }
 
-        if (gCastData.nonGcdSpellQueued) {
-            while (!gNonGcdCastQueue.isEmpty()) {
-                auto castParams = gNonGcdCastQueue.pop();
-                TriggerSpellQueuedEvent(NON_GCD_QUEUE_POPPED, castParams.spellId);
-            }
-            gCastData.nonGcdSpellQueued = false;
+        while (!gNonGcdCastQueue.isEmpty()) {
+            TriggerSpellQueuedEvent(NON_GCD_QUEUE_POPPED, gNonGcdCastQueue.pop().spellId);
         }
 
         if (gCastData.cooldownNonGcdSpellQueued) {
@@ -245,7 +225,6 @@ namespace Nampower {
             gCastData.cooldownNonGcdSpellQueued = false;
         }
         gCastData.targetingSpellQueued = false;
-        gCastData.targetingSpellId = 0;
     }
 
     void ResetDisenchantState() {
@@ -255,69 +234,39 @@ namespace Nampower {
         gNextDisenchantTimeMs = 0;
     }
 
+    // Ends a channel early for a queued spell: when the channel's remaining time is within a share of the
+    // latency, or with cancelChannelNextTick at its next tick, ended a share of the latency or else gBufferTimeMs
+    // early
     void checkForStopChanneling() {
-        if (gUserSettings.queueChannelingSpells && IsNonSwingSpellQueued()) {
-            // for channels just end channeling
-            auto const currentTime = GetTime();
-            auto const elapsed = currentTime - gLastCastData.channelStartTimeMs;
+        if (!gUserSettings.queueChannelingSpells || !IsNonSwingSpellQueued()) {
+            return;
+        }
 
-            auto remainingChannelTime = RemainingMs(gCastData.channelEndMs, currentTime);
+        auto const currentTime = GetTime();
+        auto const currentLatency = GetLatencyMs();
+        auto const reduceByLatency = currentLatency > 0 && gUserSettings.channelLatencyReductionPercentage != 0;
+        auto const latencyReduction =
+            reduceByLatency ? currentLatency * gUserSettings.channelLatencyReductionPercentage / 100 : 0;
 
-            auto const currentLatency = GetLatencyMs();
-            uint32_t latencyReduction = 0;
-            if (currentLatency > 0 && gUserSettings.channelLatencyReductionPercentage != 0) {
-                latencyReduction = ((uint32_t) currentLatency * gUserSettings.channelLatencyReductionPercentage) / 100;
+        if (RemainingMs(gCastData.channelEndMs, currentTime) <= latencyReduction) {
+            DEBUG_LOG("Ending channel [" << currentTime - gCastData.channelStartMs << " elapsed, latency reduction "
+                << latencyReduction << "] triggering queued spells");
+            ResetChannelingFlags();
+        } else if (gCastData.cancelChannelNextTick &&
+                   gCastData.channelStartMs > 0 &&
+                   currentTime - gCastData.channelStartMs < 60000) {
+            auto nextTickTimeMs = gCastData.channelStartMs;
 
-                if (remainingChannelTime > latencyReduction) {
-                    remainingChannelTime -= latencyReduction;
-                } else {
-                    remainingChannelTime = 0;
-                }
+            // find the next tick time but don't choose the next tick until gBufferTimeMs has passed after a tick
+            while (static_cast<int32_t>(nextTickTimeMs - (currentTime - gBufferTimeMs)) < 0) {
+                nextTickTimeMs += gCastData.channelTickTimeMs;
             }
 
-
-            if (remainingChannelTime <= 0) {
-                DEBUG_LOG("Ending channel [" << elapsed << " elapsed > "
-                    << gCastData.channelDuration << " original duration "
-                    << " latency reduction " << latencyReduction << "]"
-                    << " triggering queued spells");
-
+            if (RemainingMs(nextTickTimeMs, currentTime) <= (reduceByLatency ? latencyReduction : gBufferTimeMs)) {
+                DEBUG_LOG("Ending channel due to cancelChannelNextTick. "
+                    << "Remaining tick time: " << nextTickTimeMs - currentTime
+                    << " latency reduction: " << latencyReduction);
                 ResetChannelingFlags();
-            } else if (gCastData.cancelChannelNextTick &&
-                       gCastData.channelStartMs > 0 &&
-                       currentTime - gCastData.channelStartMs < 60000) {
-                auto nextTickTimeMs = gCastData.channelStartMs;
-
-                // find the next tick time but don't choose the next tick until gBufferTimeMs has passed after a tick
-                while (static_cast<int32_t>(nextTickTimeMs - (currentTime - gBufferTimeMs)) < 0) {
-                    nextTickTimeMs += gCastData.channelTickTimeMs;
-                }
-
-                uint32_t remainingTickTime = RemainingMs(nextTickTimeMs, currentTime);
-
-                if (remainingTickTime > 0) {
-                    if (currentLatency > 0 && gUserSettings.channelLatencyReductionPercentage != 0) {
-                        if (remainingTickTime > latencyReduction) {
-                            remainingTickTime -= latencyReduction;
-                        } else {
-                            remainingTickTime = 0;
-                        }
-                    } else {
-                        // default to reducing by gBufferTimeMs
-                        if (remainingTickTime > gBufferTimeMs) {
-                            remainingTickTime -= gBufferTimeMs;
-                        } else {
-                            remainingTickTime = 0;
-                        }
-                    }
-                }
-
-                if (remainingTickTime <= 0) {
-                    DEBUG_LOG("Ending channel due to cancelChannelNextTick. "
-                        << "Remaining tick time: " << nextTickTimeMs - currentTime
-                        << " latency reduction: " << latencyReduction);
-                    ResetChannelingFlags();
-                }
             }
         }
     }
@@ -343,12 +292,11 @@ namespace Nampower {
             if (gCastData.cooldownNonGcdSpellQueued && Reached(gCastData.cooldownNonGcdEndMs, GetTime())) {
                 DEBUG_LOG("Non gcd spell cooldown up, queuing " << game::GetSpellName(gCooldownNonGcdCastParams.spellId));
                 gCastData.cooldownNonGcdSpellQueued = false;
-                gNonGcdCastQueue.push(gCooldownNonGcdCastParams, gUserSettings.replaceMatchingNonGcdCategory);
-                gCastData.nonGcdSpellQueued = true;
+                QueueNonGcd(gCooldownNonGcdCastParams);
             }
 
             // check for non gcd spell
-            if (gCastData.nonGcdSpellQueued) {
+            if (!gNonGcdCastQueue.isEmpty()) {
                 auto currentTime = GetTime();
 
                 if (Reached(EffectiveCastEndMs(), currentTime)) {
@@ -380,7 +328,6 @@ namespace Nampower {
                         TriggerSpellQueuedEvent(NORMAL_QUEUE_POPPED, gLastNormalCastParams.spellId);
                         gCastData.normalSpellQueued = false;
                         gCastData.targetingSpellQueued = false;
-                        gCastData.targetingSpellId = 0;
                     }
                 }
             }
@@ -478,77 +425,19 @@ namespace Nampower {
         // remove original call to allow registering lua functions at any address range
     }
 
-    const char *GetStringCvar(const char *cvar) {
-        auto const cvarLookup = reinterpret_cast<CVarLookupT>(Offsets::CVarLookup);
-        auto *cvarPtr = cvarLookup(cvar);
-        if (!cvarPtr) {
-            return nullptr;
-        }
-
-        return cvarPtr->m_stringValue;
-    }
-
-    void SetStringCvar(const char *cvar, const char *value) {
-        auto const cvarLookup = reinterpret_cast<CVarLookupT>(Offsets::CVarLookup);
-        if (auto *cvarPtr = cvarLookup(cvar)) {
-            reinterpret_cast<CVarSetT>(Offsets::CVar_Set)(cvarPtr, value, 1, 0, 0, 1);
-        }
-    }
-
-    bool isFileInUse(const char *filename) {
-        HANDLE file = CreateFileA(filename, GENERIC_READ | GENERIC_WRITE,
-                                  0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-        if (file == INVALID_HANDLE_VALUE) {
-            DWORD error = GetLastError();
-            if (error == ERROR_SHARING_VIOLATION || error == ERROR_LOCK_VIOLATION) {
-                return true;
-            }
-            return false;
-        }
-        CloseHandle(file);
-        return false;
-    }
-
-    bool safeRemove(const char *filename) {
-        // If file doesn't exist, consider it successfully removed
-        if (GetFileAttributesA(filename) == INVALID_FILE_ATTRIBUTES) {
-            return true;
-        }
-
-        // Clear read-only attribute if set
-        SetFileAttributesA(filename, FILE_ATTRIBUTE_NORMAL);
-
-        // Try to delete with retries
-        for (int i = 0; i < 3; i++) {
-            if (DeleteFileA(filename)) {
-                return true;
-            }
-            Sleep(10);
-        }
-
-        return false;
-    }
-
-    bool safeRename(const char *oldname, const char *newname) {
-        if (isFileInUse(oldname) || isFileInUse(newname)) {
-            return false;
-        }
-        return rename(oldname, newname) == 0;
-    }
-
     // Opens the debug log, rotating the previous logs
     void initLogging() {
         CreateDirectoryA("Logs", NULL);
 
-        // keep the last three sessions' logs: nampower_debug.log.1 is the previous one
+        // keep the last three sessions' logs: nampower_debug.log.1 is the previous one. A log another client
+        // still has open does not move.
         auto const logName = [](int age) {
             std::string name = "Logs\\nampower_debug.log";
             return age == 0 ? name : name + "." + std::to_string(age);
         };
         constexpr int kKeptLogs = 3;
-        safeRemove(logName(kKeptLogs).c_str());
         for (int age = kKeptLogs - 1; age >= 0; --age) {
-            safeRename(logName(age).c_str(), logName(age + 1).c_str());
+            MoveFileExA(logName(age).c_str(), logName(age + 1).c_str(), MOVEFILE_REPLACE_EXISTING);
         }
 
         debugLogFile.open(logName(0));

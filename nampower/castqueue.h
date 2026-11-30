@@ -1,130 +1,87 @@
 #pragma once
 
 #include "types.h"
-#include "logging.hpp"
-#include <vector>
+
+#include <algorithm>
+#include <cstddef>
+#include <deque>
 
 namespace Nampower {
+    // A bounded list of casts. The cast history pushes each cast at the front, so its front is the newest; the
+    // non GCD queue pushes at the back and pops the front, first in first out. A push past maxSize drops the entry
+    // at the other end. A pointer an entry gives stays valid until that entry is popped or dropped.
     class CastQueue {
-    private:
-        int maxSize;
-        std::vector<CastSpellParams> queue;
-        int front;
-        int rear;
-        int size;
+        size_t maxSize;
+        std::deque<CastSpellParams> entries;
+
+        template<typename Match>
+        CastSpellParams *findFromFront(Match match) {
+            auto const it = std::find_if(entries.begin(), entries.end(), match);
+            return it != entries.end() ? &*it : nullptr;
+        }
+
+        template<typename Match>
+        CastSpellParams *findFromBack(Match match) {
+            auto const it = std::find_if(entries.rbegin(), entries.rend(), match);
+            return it != entries.rend() ? &*it : nullptr;
+        }
+
+        static auto spellWithResult(uint32_t spellId, CastResult result) {
+            return [=](const CastSpellParams &p) { return p.spellId == spellId && p.castResult == result; };
+        }
 
     public:
-        explicit CastQueue(int maxSize)
-                : maxSize(maxSize), queue(maxSize), front(0), rear(-1), size(0) {}
-
-        bool isFull() const {
-            return size == maxSize;
-        }
+        explicit CastQueue(size_t maxSize) : maxSize(maxSize) {}
 
         bool isEmpty() const {
-            return size == 0;
+            return entries.empty();
         }
 
-        // Puts params at the front; when full, it takes the place of the entry at the back, the oldest
         void pushFront(const CastSpellParams &params) {
-            front = (front - 1 + maxSize) % maxSize;
-            queue[front] = params;
-            if (isFull()) {
-                rear = (rear - 1 + maxSize) % maxSize;
-            } else {
-                if (size == 0) {
-                    rear = front;
-                }
-                size++;
+            entries.push_front(params);
+            if (entries.size() > maxSize) {
+                entries.pop_back();
             }
         }
 
-        void push(const CastSpellParams &params, bool replaceMatchingNonGcdCategory) {
-            if (replaceMatchingNonGcdCategory && params.castType == CastType::NON_GCD && params.gcdCategory != 0) {
-                auto nonGcdParams = findGcdCategory(params.gcdCategory);
-                if (nonGcdParams) {
-                    DEBUG_LOG("Replacing queued nonGcd spell " << game::GetSpellName(nonGcdParams->spellId) << " with "
-                                                               << game::GetSpellName(params.spellId)
-                                                               << " for gcdCategory " << params.gcdCategory);
-                    *nonGcdParams = params;
-                    return;
-                }
+        void push(const CastSpellParams &params) {
+            entries.push_back(params);
+            if (entries.size() > maxSize) {
+                entries.pop_front();
             }
-            if (isFull()) {
-                front = (front + 1) % maxSize;
-            } else {
-                size++;
-            }
-            rear = (rear + 1) % maxSize;
-            queue[rear] = params;
         }
 
         CastSpellParams pop() {
-            if (isEmpty()) {
+            if (entries.empty()) {
                 return CastSpellParams{};
             }
-            CastSpellParams result = queue[front];
-            front = (front + 1) % maxSize;
-            size--;
+            auto const result = entries.front();
+            entries.pop_front();
             return result;
         }
 
         CastSpellParams *peek() {
-            if (isEmpty()) {
-                return nullptr;
-            }
-            return &queue[front];
+            return entries.empty() ? nullptr : &entries.front();
         }
 
         CastSpellParams *findSpellId(uint32_t spellId) {
-            for (int i = 0; i < size; i++) {
-                int index = (front + i) % maxSize;
-                if (queue[index].spellId == spellId) {
-                    return &queue[index];
-                }
-            }
-            return nullptr;
-        }
-
-        CastSpellParams *findOldestWaitingForServerSpellId(uint32_t spellId) {
-            for (int i = size - 1; i >= 0; i--) {
-                int index = (front + i) % maxSize;
-                if (queue[index].spellId == spellId && queue[index].castResult == CastResult::WAITING_FOR_SERVER) {
-                    return &queue[index];
-                }
-            }
-            return nullptr;
-        }
-
-        CastSpellParams *findNewestWaitingForServerSpellId(uint32_t spellId) {
-            for (int i = 0; i < size; i++) {
-                int index = (front + i) % maxSize;
-                if (queue[index].spellId == spellId && queue[index].castResult == CastResult::WAITING_FOR_SERVER) {
-                    return &queue[index];
-                }
-            }
-            return nullptr;
-        }
-
-        CastSpellParams *findNewestSuccessfulSpellId(uint32_t spellId) {
-            for (int i = 0; i < size; i++) {
-                int index = (front + i) % maxSize;
-                if (queue[index].spellId == spellId && queue[index].castResult == CastResult::SERVER_SUCCESS) {
-                    return &queue[index];
-                }
-            }
-            return nullptr;
+            return findFromFront([=](const CastSpellParams &p) { return p.spellId == spellId; });
         }
 
         CastSpellParams *findGcdCategory(uint32_t gcdCategory) {
-            for (int i = 0; i < size; i++) {
-                int index = (front + i) % maxSize;
-                if (queue[index].gcdCategory == gcdCategory) {
-                    return &queue[index];
-                }
-            }
-            return nullptr;
+            return findFromFront([=](const CastSpellParams &p) { return p.gcdCategory == gcdCategory; });
         }
 
+        CastSpellParams *findOldestWaitingForServerSpellId(uint32_t spellId) {
+            return findFromBack(spellWithResult(spellId, CastResult::WAITING_FOR_SERVER));
+        }
+
+        CastSpellParams *findNewestWaitingForServerSpellId(uint32_t spellId) {
+            return findFromFront(spellWithResult(spellId, CastResult::WAITING_FOR_SERVER));
+        }
+
+        CastSpellParams *findNewestSuccessfulSpellId(uint32_t spellId) {
+            return findFromFront(spellWithResult(spellId, CastResult::SERVER_SUCCESS));
+        }
     };
 }

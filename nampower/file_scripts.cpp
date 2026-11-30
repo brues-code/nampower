@@ -2,6 +2,7 @@
 
 #include "helper.hpp"
 #include "offsets.hpp"
+#include "logging.hpp"
 #include "registration.hpp"
 
 #include <cstring>
