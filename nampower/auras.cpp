@@ -5,7 +5,6 @@
 #include "custom_events.hpp"
 #include "auras.hpp"
 #include "offsets.hpp"
-#include "logging.hpp"
 #include "game.hpp"
 #include "helper.hpp"
 #include "registration.hpp"

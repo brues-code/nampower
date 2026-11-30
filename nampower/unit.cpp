@@ -7,7 +7,6 @@
 #include "offsets.hpp"
 #include "game.hpp"
 #include "helper.hpp"
-#include "logging.hpp"
 #include "registration.hpp"
 
 namespace Nampower {

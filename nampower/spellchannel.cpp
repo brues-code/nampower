@@ -4,7 +4,6 @@
 
 #include "custom_events.hpp"
 #include "main.hpp"
-#include "spellcast.hpp"
 #include "logging.hpp"
 #include "offsets.hpp"
 #include "helper.hpp"

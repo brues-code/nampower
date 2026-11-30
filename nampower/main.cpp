@@ -35,7 +35,6 @@
 #include "misc_scripts.hpp"
 #include "chat.hpp"
 #include "player_scripts.hpp"
-#include "helper.hpp"
 #include "items.hpp"
 #include "lua_refs.hpp"
 #include "custom_events.hpp"

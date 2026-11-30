@@ -3,12 +3,9 @@
 //
 
 #include "custom_events.hpp"
-#include "game.hpp"
-#include "main.hpp"
 #include "cdatastore.hpp"
 #include "helper.hpp"
 #include "offsets.hpp"
-#include "logging.hpp"
 #include "registration.hpp"
 
 #include <cstddef>

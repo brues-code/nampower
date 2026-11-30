@@ -4,7 +4,6 @@
 
 #pragma once
 
-#include <minwindef.h>
 #include <cstdint>
 
 struct UserSettings {

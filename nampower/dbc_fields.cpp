@@ -3,7 +3,6 @@
 //
 
 #include "dbc_fields.hpp"
-#include "offsets.hpp"
 
 #include <cstring>
 

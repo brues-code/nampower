@@ -31,7 +31,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <string>
 
 namespace game {
 #pragma pack(push, 1)

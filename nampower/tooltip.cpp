@@ -1,7 +1,6 @@
 #include "main.hpp"
 
 #include "cooldown.hpp"
-#include "items.hpp"
 #include "offsets.hpp"
 #include "registration.hpp"
 
