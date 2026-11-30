@@ -280,7 +280,28 @@ Nampower.options = group(nil, nil, {
 	}),
 })
 
+-- The Ace versions of the addon before 5.0 kept the same keys in an AceDB-2.0 profile: "Default", unless the
+-- player picked the character's ("char") or the realm's ("realm") profile. The saved variables hold only this
+-- character, so there is one profile of each kind.
+local function aceProfile(saved)
+	local _, name = next(saved.currentProfile or {})
+	name = name or "Default"
+	if name == "char" or name == "realm" then
+		for key, profile in pairs(saved.profiles) do
+			if string.find(key, "^" .. name .. "/") then
+				return profile
+			end
+		end
+		return nil
+	end
+	return saved.profiles[name]
+end
+
 local function onLoad()
+	if NampowerSettingsDB and NampowerSettingsDB.profiles then
+		NampowerSettingsDB = aceProfile(NampowerSettingsDB) or {}
+		NampowerSettingsDB.detachedTooltip = nil -- the Tablet library's state
+	end
 	NampowerSettingsDB = NampowerSettingsDB or {}
 	for key, value in pairs(DEFAULTS) do
 		if NampowerSettingsDB[key] == nil then
