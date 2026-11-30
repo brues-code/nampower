@@ -148,9 +148,16 @@ namespace Nampower {
         SetItemDataFields(luaState, ReadItemData(item));
     }
 
-    // slot counts from 0 within the bag and is below MAX_BAG_SLOTS
+    // the cached item of a slot (from 0 within the bag) of bagIndex, or of the equipped slots for EQUIPPED_BAG_INDEX
+    CachedItemData &CachedSlotData(int32_t bagIndex, uint32_t slot) {
+        return bagIndex == EQUIPPED_BAG_INDEX ? equippedItemDataCache[slot]
+                                              : bagItemDataCache[BagCacheIndex(bagIndex)][slot];
+    }
+
+    // Clears the entry of an emptied slot in the bag's table on top of the stack, so the next item in the slot is
+    // pushed even when it matches the last one. slot counts from 0 within the bag and is below MAX_BAG_SLOTS.
     void ClearBagSlot(uintptr_t *luaState, int32_t bagIndex, uint32_t slot) {
-        auto &cachedData = bagItemDataCache[BagCacheIndex(bagIndex)][slot];
+        auto &cachedData = CachedSlotData(bagIndex, slot);
         if (cachedData.itemId != 0) {
             cachedData = CachedItemData();
 
@@ -170,13 +177,14 @@ namespace Nampower {
 
         auto const currentData = ReadItemData(item);
 
-        auto const equipped = bagIndex == EQUIPPED_BAG_INDEX;
-        auto &cachedData = equipped ? equippedItemDataCache[slot] : bagItemDataCache[BagCacheIndex(bagIndex)][slot];
+        auto &cachedData = CachedSlotData(bagIndex, slot);
 
         // the table already holds this item as it is
-        if (!(currentData != cachedData)) {
+        if (currentData == cachedData) {
             return;
         }
+
+        auto const equipped = bagIndex == EQUIPPED_BAG_INDEX;
 
         lua_pushnumber(luaState, static_cast<double>(slot + 1)); // lua is 1 indexed
         GetTableRef(luaState, equipped ? equippedItemTableRefs[slot] : itemEntryTableRefs[BagCacheIndex(bagIndex)][slot]);
@@ -299,10 +307,7 @@ namespace Nampower {
 
             auto const itemStats = item ? GetItemStats(itemId) : nullptr;
             auto const isTrinket = itemStats && itemStats->m_inventoryType == game::INVTYPE_TRINKET;
-
-            // Build current trinket data for comparison
-            CachedTrinketData currentData;
-            currentData.itemId = isTrinket ? itemId : 0;
+            auto const currentData = isTrinket ? itemId : 0;
 
             auto const hasChanged = copyTable || currentData != cachedData;
 
@@ -406,11 +411,7 @@ namespace Nampower {
                 if (item) {
                     PushBagCGItemToTable(luaState, EQUIPPED_BAG_INDEX, slot, item);
                 } else {
-                    // so the next item in the slot is pushed even when it matches the last one
-                    equippedItemDataCache[slot] = CachedItemData();
-                    lua_pushnumber(luaState, static_cast<double>(slot + 1));
-                    lua_pushnil(luaState);
-                    lua_settable(luaState, -3);
+                    ClearBagSlot(luaState, EQUIPPED_BAG_INDEX, slot);
                 }
                 return false;
             });

@@ -42,7 +42,6 @@ namespace Nampower {
         // val keeps its value.
         void Get(uint8_t &val);
         void Get(uint16_t &val);
-        void Get(int16_t &val);
         void Get(uint32_t &val);
         void Get(int32_t &val);
         void Get(uint64_t &val);
@@ -51,11 +50,8 @@ namespace Nampower {
         // a GUID written as a mask byte and its nonzero bytes
         void GetPackedGuid(uint64_t &val);
 
-        void Put(uint8_t val);
-        void Put(uint16_t val);
         void Put(uint32_t val);
         void Put(uint64_t val);
-        void Put(float val);
     };
 
 }

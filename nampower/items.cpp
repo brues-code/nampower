@@ -19,11 +19,8 @@ namespace Nampower {
     // Item data caches for change detection
     std::array<std::array<CachedItemData, MAX_BAG_SLOTS>, MAX_BAGS> bagItemDataCache{};
     std::array<CachedItemData, MAX_EQUIPPED_SLOTS> equippedItemDataCache{};
-    std::array<std::array<CachedTrinketData, MAX_BAG_SLOTS>, MAX_BAGS> bagTrinketDataCache{};
-    std::array<CachedTrinketData, MAX_EQUIPPED_SLOTS> equippedTrinketDataCache{};
-
-    // Global dictionary to store itemId -> ItemStats_C mappings
-    static std::unordered_map<uint32_t, game::ItemStats_C *> itemStatsCache;
+    std::array<std::array<uint32_t, MAX_BAG_SLOTS>, MAX_BAGS> bagTrinketDataCache{};
+    std::array<uint32_t, MAX_EQUIPPED_SLOTS> equippedTrinketDataCache{};
 
     // Local cache for item name lookups
     static std::unordered_map<std::string, uint32_t> itemNameToIdCache;
@@ -38,9 +35,9 @@ namespace Nampower {
         }
         equippedItemDataCache.fill(CachedItemData());
         for (auto& bagCache : bagTrinketDataCache) {
-            bagCache.fill(CachedTrinketData());
+            bagCache.fill(0);
         }
-        equippedTrinketDataCache.fill(CachedTrinketData());
+        equippedTrinketDataCache.fill(0);
     }
 
     static std::string ToLowerCase(const char *str) {
@@ -101,10 +98,8 @@ namespace Nampower {
     }
 
     static uintptr_t *GetBagPtrFromContainer(uintptr_t *containerPtr) {
-        auto vftable = game::GetObjectVFTable(containerPtr);
-        using GetBagPtrT = uintptr_t * (__thiscall *)(uintptr_t *);
-        auto getBagPtrFunc = reinterpret_cast<GetBagPtrT>(vftable[4]);
-        return getBagPtrFunc(containerPtr);
+        using GetBagPtrT = uintptr_t *(__thiscall *)(uintptr_t *);
+        return (*reinterpret_cast<GetBagPtrT **>(containerPtr))[4](containerPtr);
     }
 
     uintptr_t *GetPlayerInventory() {
@@ -304,32 +299,16 @@ namespace Nampower {
         return path;
     }
 
-    // Callback function for DBCache
-    void __fastcall ItemStatsCallback(uint32_t itemId, const uint64_t *ownerGuid, void *userData, bool resultFlag) {
-        if (resultFlag) {
-            uint64_t guid = 0;
-            auto itemStats = getRow(itemCache, itemId, &guid, &ItemStatsCallback, nullptr, false);
-            if (itemStats) {
-                itemStatsCache[itemId] = reinterpret_cast<game::ItemStats_C *>(itemStats);
-            }
-        }
+    // the client calls it when the server answers a query GetItemStats made; the record is then in its cache
+    void __fastcall ItemStatsCallback(uint32_t, const uint64_t *, void *, bool) {
     }
 
-    // The item's stats from the cache, else from the client's item cache. An item the client has not cached
-    // yet is asked of the server, and ItemStatsCallback caches it when it arrives.
+    // The item's stats from the client's item cache, which keeps every record it loads for the session. An item
+    // the client has not cached yet is asked of the server and reads as nullptr until the answer arrives.
     game::ItemStats_C *GetItemStats(uint32_t itemId) {
-        auto const it = itemStatsCache.find(itemId);
-        if (it != itemStatsCache.end()) {
-            return it->second;
-        }
-
         // the owner a miss puts in the item query; the client's own callers send 0 (CGItem_C::Use 0x5D8D47)
         uint64_t guid = 0;
-        auto const itemStats = reinterpret_cast<game::ItemStats_C *>(
+        return reinterpret_cast<game::ItemStats_C *>(
             getRow(itemCache, itemId, &guid, &ItemStatsCallback, nullptr, true));
-        if (itemStats) {
-            itemStatsCache[itemId] = itemStats;
-        }
-        return itemStats;
     }
 }

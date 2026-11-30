@@ -41,7 +41,6 @@ enum class Offsets : std::uint32_t {
     SelectedCharacterGuid = 0x00C27D80,
     CGlueMgr_DefaultServerLogin = 0x0046AFB0,
     SendUnitSignal = 0x00515e50,
-    GetCastingTimeIndex = 0x2D,
     Language = 0xC0E080,
     SpellDb = 0xC0D780,
     CursorMode = 0xBE2C4C,
@@ -88,7 +87,8 @@ enum class Offsets : std::uint32_t {
     UnitCombatLogDamageShield = 0x0062ca20,
 
     MouseoverGuid = 0x00B4E2C8,
-    NpcGuidLow = 0x00B4E2D0,
+    // the GUID of the unit the interaction windows belong to
+    InteractionTargetGuid = 0x00B4E2D0,
 
     CGGameUI_GetPartyMember = 0X004E81A0,
     CGGameUI_GetPartyMemberPet = 0X004E81D0,
@@ -135,13 +135,9 @@ enum class Offsets : std::uint32_t {
     ClientServices_Send = 0X005AB630,
     CDataStoreVtable = 0x007FF9E4,
     CDataStore_InternalDestroy = 0x00417BD0,
-    CDataStore_PutInt8 = 0x00418070,
-    CDataStore_PutUInt16 = 0x00418130,
     CDataStore_PutUInt32 = 0x00418190,
     CDataStore_PutGuid = 0x00418370,
-    CDataStore_PutFloat = 0x004183D0,
     CDataStore_GetUInt8 = 0x00418CB0,
-    CDataStore_GetInt16 = 0x00418D30,
     CDataStore_GetUInt16 = 0x00418DB0,
     CDataStore_GetUInt32 = 0x00418EB0,
     CDataStore_GetGuid = 0x004190B0,
@@ -221,7 +217,7 @@ enum class Offsets : std::uint32_t {
     CGChatBubbleFrame_GetNewChatBubble = 0x004b1870,
     CGChatBubbleFrame_Initialize = 0x004b1600,
     OnChatMessagePatchCallSite = 0x0049DB9F,
-    CurrentFramePointer = 0x00b4b2bc,
+    WorldFrame = 0x00b4b2bc,
     CGUnit_C_GetEquippedItemAtSlot = 0x005f0d60,
     CGBag_C_GetItemAtSlot = 0x006228a0,
     GetContainerGuid = 0x004f93e0,
@@ -259,12 +255,13 @@ enum class Offsets : std::uint32_t {
     CSimpleTop_OnKeyDown = 0x00765f10,
     CSimpleTop_OnKeyUp = 0x00765fd0,
 
-    CSimpleFrame_GetName = 0x007a1390,
+    Region_GetName = 0x007a1390,
 
 
     CGRaidInfo_m_raidtargets = 0xB71368,
-    CGTalentInfo_m_talentTabs = 0x00BDCD24,
-    CGTalentInfo_m_talents = 0x00BDCD28,
+    // the player's talent tab count and the array of its tab records (s_talentTabCount, s_talentTabs)
+    TalentTabCount = 0x00BDCD24,
+    TalentTabs = 0x00BDCD28,
     // the script type ids FrameScript hands out, and the one of Region (s_regionTypeId), given on first use
     FrameScript_LastTypeId = 0x00CEEF6C,
     Region_TypeId = 0x00CF0C3C,

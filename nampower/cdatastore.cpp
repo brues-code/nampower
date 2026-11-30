@@ -37,7 +37,6 @@ namespace Nampower {
 
     void CDataStore::Get(uint8_t &val) { Read(this, Offsets::CDataStore_GetUInt8, val); }
     void CDataStore::Get(uint16_t &val) { Read(this, Offsets::CDataStore_GetUInt16, val); }
-    void CDataStore::Get(int16_t &val) { Read(this, Offsets::CDataStore_GetInt16, val); }
     void CDataStore::Get(uint32_t &val) { Read(this, Offsets::CDataStore_GetUInt32, val); }
     void CDataStore::Get(int32_t &val) { Read(this, Offsets::CDataStore_GetUInt32, val); }
     void CDataStore::Get(uint64_t &val) { Read(this, Offsets::CDataStore_GetGuid, val); }
@@ -54,9 +53,6 @@ namespace Nampower {
         reinterpret_cast<GetPackGuidT>(Offsets::CDataStore_GetPackGuid)(this, &val);
     }
 
-    void CDataStore::Put(uint8_t val) { Write(this, Offsets::CDataStore_PutInt8, val); }
-    void CDataStore::Put(uint16_t val) { Write(this, Offsets::CDataStore_PutUInt16, val); }
     void CDataStore::Put(uint32_t val) { Write(this, Offsets::CDataStore_PutUInt32, val); }
     void CDataStore::Put(uint64_t val) { Write(this, Offsets::CDataStore_PutGuid, val); }
-    void CDataStore::Put(float val) { Write(this, Offsets::CDataStore_PutFloat, val); }
 }

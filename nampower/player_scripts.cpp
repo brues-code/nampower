@@ -65,83 +65,33 @@ namespace Nampower {
             return 0;
         }
 
-        auto const playerGuid = game::ClntObjMgrGetActivePlayerGuid();
-        auto *playerUnit = game::ClntObjMgrObjectPtr(game::TYPEMASK_PLAYER, playerGuid);
-        if (!playerUnit) {
+        if (!game::GetActivePlayerUnit()) {
             luaL_error(luaState, "LearnTalentRank: active player not available");
             return 0;
         }
 
-        auto talentPage0Index = talentPage - 1;
-        auto talentIndex0 = talentIndex - 1;
-        int32_t talentTabCount = 0;
-        if (!SafeRead(reinterpret_cast<void *>(Offsets::CGTalentInfo_m_talentTabs), talentTabCount)) {
-            luaL_error(luaState, "LearnTalentRank: unable to read talent tab count");
-            return 0;
-        }
-
-        if (talentPage0Index < 0 || talentPage0Index >= talentTabCount || talentIndex0 < 0) {
+        // The player's talent tabs, which EnterWorldUI builds (BuildTalentTabs 0x4f2c00): an array of pointers to
+        // 16-byte records, each with its talent count at +8 and its first Talent.dbc row (0x54 bytes, the talent
+        // id first) at +0xC
+        struct TalentTab {
+            uint32_t id;
+            uint32_t pointsSpent;
+            uint32_t talentCount;
+            const uint8_t *talents;
+        };
+        auto const tabCount = *reinterpret_cast<const uint32_t *>(Offsets::TalentTabCount);
+        auto const tabs = *reinterpret_cast<TalentTab *const *const *>(Offsets::TalentTabs);
+        auto const tab = static_cast<uint32_t>(talentPage) <= tabCount ? tabs[talentPage - 1] : nullptr;
+        if (!tab || static_cast<uint32_t>(talentIndex) > tab->talentCount) {
             luaL_error(luaState, "LearnTalentRank: talent page/index out of bounds");
             return 0;
         }
+        auto const talentId = *reinterpret_cast<const uint32_t *>(tab->talents + (talentIndex - 1) * 0x54);
 
-        uintptr_t talentsBase = 0;
-        if (!SafeRead(reinterpret_cast<void *>(Offsets::CGTalentInfo_m_talents), talentsBase)) {
-            luaL_error(luaState, "LearnTalentRank: unable to read talents base pointer");
-            return 0;
-        }
-
-        if (talentsBase == 0) {
-            luaL_error(luaState, "LearnTalentRank: talents base pointer is null");
-            return 0;
-        }
-
-        auto talentTabSlotAddr = talentsBase + static_cast<uintptr_t>(talentPage0Index) * sizeof(uint32_t);
-        uintptr_t talentTabPtr = 0;
-        if (!SafeRead(reinterpret_cast<void *>(talentTabSlotAddr), talentTabPtr)) {
-            luaL_error(luaState, "LearnTalentRank: unable to read talent tab pointer");
-            return 0;
-        }
-
-        if (talentTabPtr == 0) {
-            luaL_error(luaState, "LearnTalentRank: talent tab pointer is null");
-            return 0;
-        }
-
-        uint32_t talentCountInTab = 0;
-        uintptr_t talentListBase = 0;
-        if (!SafeRead(reinterpret_cast<void *>(talentTabPtr + 0x8), talentCountInTab) ||
-            !SafeRead(reinterpret_cast<void *>(talentTabPtr + 0xC), talentListBase)) {
-            luaL_error(luaState, "LearnTalentRank: unable to read talent tab metadata");
-            return 0;
-        }
-
-        if (talentCountInTab == 0 || talentCountInTab >= 512 || talentListBase == 0) {
-            luaL_error(luaState, "LearnTalentRank: invalid talent tab metadata");
-            return 0;
-        }
-
-        if (talentIndex0 >= static_cast<int32_t>(talentCountInTab)) {
-            luaL_error(luaState, "LearnTalentRank: talent index not present in selected tab");
-            return 0;
-        }
-
-        auto talentEntryPtr = talentListBase + static_cast<uintptr_t>(talentIndex0) * 0x54;
-        int32_t talentId = 0;
-        if (!SafeRead(reinterpret_cast<void *>(talentEntryPtr), talentId)) {
-            luaL_error(luaState, "LearnTalentRank: unable to read talent entry");
-            return 0;
-        }
-        if (talentId <= 0 || talentId >= 200000) {
-            luaL_error(luaState, "LearnTalentRank: resolved invalid talentId");
-            return 0;
-        }
-
-        auto requestedRank0Index = requestedRank - 1;
         CDataStore dataStore;
         dataStore.Put(CMSG_LEARN_TALENT);
-        dataStore.Put(static_cast<uint32_t>(talentId));
-        dataStore.Put(static_cast<uint32_t>(requestedRank0Index));
+        dataStore.Put(talentId);
+        dataStore.Put(static_cast<uint32_t>(requestedRank - 1));
         dataStore.Send();
 
         lua_pushnumber(luaState, 1);

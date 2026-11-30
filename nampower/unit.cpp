@@ -124,7 +124,7 @@ namespace Nampower {
                 }
             }
 
-            auto const npcGuid = *reinterpret_cast<uint64_t *>(Offsets::NpcGuidLow);
+            auto const npcGuid = *reinterpret_cast<uint64_t *>(Offsets::InteractionTargetGuid);
             names.npc = npcGuid != 0 && guid == npcGuid;
 
             auto const mouseoverGuid = *reinterpret_cast<uint64_t *>(Offsets::MouseoverGuid);

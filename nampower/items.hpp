@@ -63,24 +63,18 @@ namespace Nampower {
 
     // Cached item data for change detection
     struct CachedItemData {
-        uint32_t itemId;
-        uint32_t stackCount;
-        uint32_t duration;
-        int32_t spellChargesRemaining;
-        uint32_t flags;
-        uint32_t randomPropertiesId;
-        uint32_t permanentEnchantId;
-        uint32_t tempEnchantId;
-        uint32_t tempEnchantmentTimeLeftMs;
-        uint32_t tempEnchantmentCharges;
-        uint32_t durability;
-        uint32_t maxDurability;
-
-        CachedItemData() : itemId(0), stackCount(0), duration(0), spellChargesRemaining(0), flags(0),
-                           randomPropertiesId(0),
-                           permanentEnchantId(0), tempEnchantId(0),
-                           tempEnchantmentTimeLeftMs(0), tempEnchantmentCharges(0),
-                           durability(0), maxDurability(0) {}
+        uint32_t itemId = 0;
+        uint32_t stackCount = 0;
+        uint32_t duration = 0;
+        int32_t spellChargesRemaining = 0;
+        uint32_t flags = 0;
+        uint32_t randomPropertiesId = 0;
+        uint32_t permanentEnchantId = 0;
+        uint32_t tempEnchantId = 0;
+        uint32_t tempEnchantmentTimeLeftMs = 0;
+        uint32_t tempEnchantmentCharges = 0;
+        uint32_t durability = 0;
+        uint32_t maxDurability = 0;
 
         bool operator==(const CachedItemData& other) const {
             return itemId == other.itemId &&
@@ -96,32 +90,13 @@ namespace Nampower {
                    durability == other.durability &&
                    maxDurability == other.maxDurability;
         }
-
-        bool operator!=(const CachedItemData& other) const {
-            return !(*this == other);
-        }
     };
 
-    // Cached trinket data for change detection (2D matrix by [bagIndex][slot])
-    struct CachedTrinketData {
-        uint32_t itemId;
-
-        CachedTrinketData() : itemId(0) {}
-
-        bool operator==(const CachedTrinketData& other) const {
-            return itemId == other.itemId;
-        }
-
-        bool operator!=(const CachedTrinketData& other) const {
-            return !(*this == other);
-        }
-    };
-
-    // Cache arrays (defined in items.cpp)
+    // Cache arrays (defined in items.cpp); the trinket caches hold the trinket's item id, 0 for none
     extern std::array<std::array<CachedItemData, MAX_BAG_SLOTS>, MAX_BAGS> bagItemDataCache;
     extern std::array<CachedItemData, MAX_EQUIPPED_SLOTS> equippedItemDataCache;
-    extern std::array<std::array<CachedTrinketData, MAX_BAG_SLOTS>, MAX_BAGS> bagTrinketDataCache;
-    extern std::array<CachedTrinketData, MAX_EQUIPPED_SLOTS> equippedTrinketDataCache;
+    extern std::array<std::array<uint32_t, MAX_BAG_SLOTS>, MAX_BAGS> bagTrinketDataCache;
+    extern std::array<uint32_t, MAX_EQUIPPED_SLOTS> equippedTrinketDataCache;
 
 
     // The player's inventory, which holds the equipped items, backpack, bank and keyring slots, or nullptr

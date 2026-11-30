@@ -10,9 +10,10 @@
 #include "offsets.hpp"
 #include "registration.hpp"
 
-#include <map>
+#include <algorithm>
+#include <array>
 #include <cstdlib>
-#include <sstream>
+#include <cstring>
 #include <string>
 
 namespace Nampower {
@@ -23,6 +24,9 @@ namespace Nampower {
     using PressPetActionT = void (__fastcall *)(uint32_t *action, uint64_t *target);
     // sets the reaction byte of the pet mode word and signals PET_BAR_UPDATE
     using SetPetReactionT = void (__fastcall *)(uint32_t reaction);
+    // CVar::Set (0x63DF50); returns 1
+    using CVarSetT = uint32_t (__thiscall *)(game::CVar *cvar, const char *text, uint8_t apply, uint8_t setReset,
+                                            uint8_t setDefault, uint8_t force);
 
     CGPetInfo_SetPetT CGPetInfo_SetPetOriginal = nullptr;
     TogglePetSlotAutocastT TogglePetSlotAutocastOriginal = nullptr;
@@ -49,21 +53,8 @@ namespace Nampower {
 
     uint32_t GetActivePetDisplayId() {
         auto const activePetGuid = GetActivePetGuid();
-        if (activePetGuid == 0) {
-            return 0;
-        }
-
-        auto *petUnit = game::GetObjectPtr(activePetGuid);
-        if (!petUnit) {
-            return 0;
-        }
-
-        auto *unitFields = game::GetUnitFields(petUnit);
-        if (!unitFields) {
-            return 0;
-        }
-
-        return unitFields->displayId;
+        auto const unitFields = activePetGuid ? game::GetUnitFields(game::GetObjectPtr(activePetGuid)) : nullptr;
+        return unitFields ? unitFields->displayId : 0;
     }
 
     const char *GetAutocastCvarNameForDisplayId(uint32_t displayId) {
@@ -79,61 +70,33 @@ namespace Nampower {
         return nullptr;
     }
 
-    std::string SerializeAutocastData(const std::map<uint32_t, uint32_t> &autocastData) {
-        std::ostringstream out;
-        bool first = true;
-        for (auto const &entry: autocastData) {
-            if (!first) {
-                out << ",";
-            }
-            out << entry.first << ":" << entry.second;
-            first = false;
-        }
-        return out.str();
+    // A greater demon's saved data, by key: a bar slot's autocast state (1 on, 0 off) under its slot, the reaction
+    // under kReactionKey, -1 for nothing saved. Its CVar holds it as "key:value" pairs joined with commas.
+    using AutocastData = std::array<int32_t, kReactionKey + 1>;
+
+    game::CVar *LookupCvar(const char *name) {
+        return reinterpret_cast<CVarLookupT>(Offsets::CVarLookup)(name);
     }
 
-    void ParseAutocastData(const std::string &serialized, std::map<uint32_t, uint32_t> &autocastData) {
-        autocastData.clear();
-        if (serialized.empty()) {
-            return;
-        }
-
-        size_t start = 0;
-        while (start < serialized.size()) {
-            size_t end = serialized.find(',', start);
-            if (end == std::string::npos) {
-                end = serialized.size();
+    AutocastData ReadAutocastData(const char *cvarName) {
+        AutocastData data;
+        data.fill(-1);
+        auto const cvar = LookupCvar(cvarName);
+        for (const char *p = cvar ? cvar->m_stringValue : nullptr; p && *p; p = std::strchr(p, ',')) {
+            if (*p == ',') {
+                ++p;
             }
-
-            std::string token = serialized.substr(start, end - start);
-            size_t colonPos = token.find(':');
-            if (colonPos != std::string::npos && colonPos > 0 && colonPos + 1 < token.size()) {
-                std::string slotStr = token.substr(0, colonPos);
-                std::string actionStr = token.substr(colonPos + 1);
-
-                char *slotEnd = nullptr;
-                char *actionEnd = nullptr;
-                unsigned long slotValue = std::strtoul(slotStr.c_str(), &slotEnd, 10);
-                unsigned long actionValue = std::strtoul(actionStr.c_str(), &actionEnd, 10);
-
-                if (slotEnd && *slotEnd == '\0' &&
-                    actionEnd && *actionEnd == '\0' &&
-                    slotValue <= 0xFFFFFFFFul &&
-                    actionValue <= 0xFFFFFFFFul) {
-                    autocastData[static_cast<uint32_t>(slotValue)] = static_cast<uint32_t>(actionValue);
+            char *end;
+            auto const key = std::strtoul(p, &end, 10);
+            if (end != p && *end == ':') {
+                p = end + 1;
+                auto const value = std::strtoul(p, &end, 10);
+                if (end != p && (*end == ',' || *end == '\0') && key < data.size()) {
+                    data[key] = static_cast<int32_t>(value);
                 }
             }
-
-            start = end + 1;
         }
-    }
-
-    // the data saved in a greater demon's CVar
-    std::map<uint32_t, uint32_t> ReadAutocastData(const char *cvarName) {
-        const char *cvarDataPtr = GetStringCvar(cvarName);
-        std::map<uint32_t, uint32_t> autocastData;
-        ParseAutocastData(cvarDataPtr ? cvarDataPtr : "", autocastData);
-        return autocastData;
+        return data;
     }
 
     // Saves value under key in the active greater demon's data: a bar slot's autocast state (1 on, 0 off) or
@@ -144,11 +107,19 @@ namespace Nampower {
             return;
         }
 
-        auto autocastData = ReadAutocastData(cvarName);
-        autocastData[key] = value;
+        auto data = ReadAutocastData(cvarName);
+        data[key] = static_cast<int32_t>(value);
 
-        std::string serialized = SerializeAutocastData(autocastData);
-        SetStringCvar(cvarName, serialized.c_str());
+        std::string serialized;
+        for (size_t i = 0; i < data.size(); ++i) {
+            if (data[i] >= 0) {
+                serialized += (serialized.empty() ? "" : ",") + std::to_string(i) + ":" + std::to_string(data[i]);
+            }
+        }
+        // as Lua SetCVar sets it: through its callback, marking the config for saving
+        if (auto const cvar = LookupCvar(cvarName)) {
+            reinterpret_cast<CVarSetT>(Offsets::CVar_Set)(cvar, serialized.c_str(), 1, 0, 0, 1);
+        }
 
         DEBUG_LOG("Saved " << cvarName << "=" << serialized << " (key=" << key << ", value=" << value << ")");
     }
@@ -193,22 +164,19 @@ namespace Nampower {
             return;
         }
 
-        auto const autocastData = ReadAutocastData(cvarName);
-        if (autocastData.empty()) {
-            return;
-        }
-
+        auto const data = ReadAutocastData(cvarName);
         auto const petGuid = GetActivePetGuid();
-        if (petGuid == 0) {
+        if (petGuid == 0 || std::all_of(data.begin(), data.end(), [](int32_t value) { return value < 0; })) {
             return;
         }
 
-        for (auto const &entry: autocastData) {
-            if (entry.first < kPetBarSlots) {
-                RestoreSlotAutocast(petGuid, entry.first, entry.second != 0);
-            } else if (entry.first == kReactionKey) {
-                RestoreReaction(petGuid, entry.second);
+        for (uint32_t slot = 0; slot < kPetBarSlots; ++slot) {
+            if (data[slot] >= 0) {
+                RestoreSlotAutocast(petGuid, slot, data[slot] != 0);
             }
+        }
+        if (data[kReactionKey] >= 0) {
+            RestoreReaction(petGuid, static_cast<uint32_t>(data[kReactionKey]));
         }
 
         auto const signalEvent = reinterpret_cast<SignalEventT>(Offsets::SignalEvent);

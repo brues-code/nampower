@@ -21,7 +21,7 @@ namespace Nampower {
 
     GetGUIDFromNameT GetGUIDFromNameOriginal = nullptr;
     LuaScriptT Script_SetRaidTargetOriginal = nullptr;
-    LuaScriptT CSimpleFrame_GetNameOriginal = nullptr;
+    LuaScriptT Region_GetNameOriginal = nullptr;
 
     // Reusable table references to reduce memory allocations
     static int unitDataTableRef = LUA_REFNIL;
@@ -361,7 +361,7 @@ namespace Nampower {
         return 0;
     }
 
-    uint32_t __fastcall CSimpleFrame_GetNameHook(uintptr_t *luaState) {
+    uint32_t __fastcall Region_GetNameHook(uintptr_t *luaState) {
         // the script type id of Region, which the client hands out on first use
         auto const lastTypeId = reinterpret_cast<uint32_t *>(Offsets::FrameScript_LastTypeId);
         auto const regionTypeId = reinterpret_cast<uint32_t *>(Offsets::Region_TypeId);
@@ -432,7 +432,7 @@ namespace Nampower {
     const HookRegistration kHooks[] = {
         {Offsets::GetGUIDFromName, &GetGUIDFromNameHook, &GetGUIDFromNameOriginal},
         {Offsets::Script_SetRaidTarget, &Script_SetRaidTargetHook, &Script_SetRaidTargetOriginal},
-        {Offsets::CSimpleFrame_GetName, &CSimpleFrame_GetNameHook, &CSimpleFrame_GetNameOriginal},
+        {Offsets::Region_GetName, &Region_GetNameHook, &Region_GetNameOriginal},
     };
 
     const LuaFunctionRegistration kLuaFunctions[] = {

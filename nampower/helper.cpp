@@ -273,19 +273,6 @@ namespace Nampower {
         return true;
     }
 
-    bool SafeReadMemory(const void *address, void *out, size_t size) {
-        if (!out || size == 0) {
-            return false;
-        }
-
-        if (!IsReadableMemory(address, size)) {
-            return false;
-        }
-
-        std::memcpy(out, address, size);
-        return true;
-    }
-
     uint64_t GetUnitGuidFromString(const char *unitToken) {
         if (!unitToken) {
             return 0;

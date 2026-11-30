@@ -157,7 +157,7 @@ namespace Nampower {
         auto const removeBubble = reinterpret_cast<CGUnit_RemoveChatBubbleT>(Offsets::CGUnit_RemoveChatBubble);
         removeBubble(unitPtr, nullptr);
 
-        auto *currentFrame = *reinterpret_cast<void **>(Offsets::CurrentFramePointer);
+        auto *currentFrame = *reinterpret_cast<void **>(Offsets::WorldFrame);
         if (!currentFrame) return;
 
         auto const getNewBubble = reinterpret_cast<CGChatBubbleFrame_GetNewChatBubbleT>(Offsets::CGChatBubbleFrame_GetNewChatBubble);

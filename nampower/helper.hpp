@@ -112,12 +112,6 @@ namespace Nampower {
 
     void PushGuidString(uintptr_t *luaState, uint64_t guid);
     bool IsReadableMemory(const void *ptr, size_t size);
-    bool SafeReadMemory(const void *address, void *out, size_t size);
-
-    template <typename T>
-    inline bool SafeRead(const void *address, T &out) {
-        return SafeReadMemory(address, &out, sizeof(T));
-    }
 
     // The unit a string argument names, a unit token or a GUID string; 0 for any other argument. A GUID as a Lua
     // number would lose its low bits, so numbers are not GUIDs.
