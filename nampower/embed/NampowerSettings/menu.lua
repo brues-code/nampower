@@ -1,4 +1,4 @@
--- The settings menu, built on the client's own dropdown (UIDropDownMenu) from Nampower.cmdtable.
+-- The settings menu, built on the client's own dropdown (UIDropDownMenu) from Nampower.options.
 -- Groups open the next menu level. A range opens a level that holds a slider and a number box
 -- in place of buttons, so the stock dropdown opens, places, closes and times it out like any
 -- other submenu.
@@ -9,21 +9,6 @@ local SLIDER_LEVEL_WIDTH = 230
 
 local menu = CreateFrame("Frame", MENU_NAME, UIParent)
 menu.displayMode = "MENU"
-
-local function sortedChildren(group)
-	local children = {}
-	for key, option in pairs(group.args) do
-		table.insert(children, { key = key, option = option })
-	end
-	table.sort(children, function(a, b)
-		local orderA, orderB = a.option.order or 100, b.option.order or 100
-		if orderA ~= orderB then
-			return orderA < orderB
-		end
-		return a.key < b.key
-	end)
-	return children
-end
 
 -- slider level ------------------------------------------------------------------------------
 
@@ -173,13 +158,13 @@ local function addButton(option, level)
 end
 
 menu.initialize = function(level)
-	local option = level == 1 and Nampower.cmdtable or UIDROPDOWNMENU_MENU_VALUE
+	local option = level == 1 and Nampower.options or UIDROPDOWNMENU_MENU_VALUE
 	if option.type == "range" then
 		addSliderLevel(option, level)
 		return
 	end
-	for _, child in ipairs(sortedChildren(option)) do
-		addButton(child.option, level)
+	for _, child in ipairs(option.args) do
+		addButton(child, level)
 	end
 end
 
