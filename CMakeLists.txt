@@ -1,7 +1,5 @@
-cmake_minimum_required(VERSION 3.15)
-
-# CMake 3.15: the MSVC runtime is selected via CMAKE_MSVC_RUNTIME_LIBRARY, which the presets set
-cmake_policy(SET CMP0091 NEW)
+# 3.25 for the presets file (version 6, with its workflow presets)
+cmake_minimum_required(VERSION 3.25)
 
 set(CMAKE_CXX_STANDARD 14)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -19,7 +17,6 @@ if (NOT EXISTS "${CMAKE_SOURCE_DIR}/external/minhook/include/MinHook.h")
 endif()
 
 add_definitions(-DUNICODE -D_UNICODE -D_SCL_SECURE_NO_WARNINGS -D_CRT_SECURE_NO_WARNINGS)
-include_directories("${CMAKE_CURRENT_SOURCE_DIR}")
 
 # MinHook from the external/minhook submodule, built from its sources here so its own install rules
 # stay out of the release

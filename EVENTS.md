@@ -70,26 +70,27 @@ Possible Event codes:
  NON_GCD_QUEUE_POPPED = 5
 ```
 
-Example from NampowerSettings:
+Example, as NampowerSettings shows the queued spell's icon (`queuedSpell` is a frame with a texture):
 ```
-local ON_SWING_QUEUED = 0
-local ON_SWING_QUEUE_POPPED = 1
 local NORMAL_QUEUED = 2
 local NORMAL_QUEUE_POPPED = 3
 local NON_GCD_QUEUED = 4
 local NON_GCD_QUEUE_POPPED = 5
 
-local function spellQueueEvent(eventCode, spellId)
+local events = CreateFrame("Frame")
+events:RegisterEvent("SPELL_QUEUE_EVENT")
+events:SetScript("OnEvent", function()
+	local eventCode, spellId = arg1, arg2
 	if eventCode == NORMAL_QUEUED or eventCode == NON_GCD_QUEUED then
-		local _, _, texture = SpellInfo(spellId) -- superwow function
-		Nampower.queued_spell.texture:SetTexture(texture)
-		Nampower.queued_spell:Show()
+		local texture = GetSpellIconTexture(GetSpellRecField(spellId, "spellIconID"))
+		if texture then
+			queuedSpell.texture:SetTexture(texture)
+			queuedSpell:Show()
+		end
 	elseif eventCode == NORMAL_QUEUE_POPPED or eventCode == NON_GCD_QUEUE_POPPED then
-		Nampower.queued_spell:Hide()
+		queuedSpell:Hide()
 	end
-end
-
-NampowerSettings:RegisterEvent("SPELL_QUEUE_EVENT", spellQueueEvent)
+end)
 ```
 
 ### SPELL_CAST_EVENT

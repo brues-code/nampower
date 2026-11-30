@@ -3,12 +3,12 @@
 //
 // How:
 //
-//   1. The build packs the addon's files (embed/NampowerSettings) into one gzipped RCDATA
-//      resource and generates a manifest of their paths (cmake/embed_addon.cmake).
+//   1. The build embeds each of the addon's files (embed/NampowerSettings) as an RCDATA resource and
+//      generates a manifest of their paths (cmake/embed_addon.cmake).
 //
 //   2. A hook on the client's file reader serves every path under Interface\AddOns\NampowerSettings\ from
-//      the pack, in a Storm buffer that the caller frees as it frees any file it reads. A path the pack does
-//      not have reads as missing, so a file of an old copy on disk never loads. The file-exists check
+//      the resources, in a Storm buffer that the caller frees as it frees any file it reads. A path the DLL
+//      does not have reads as missing, so a file of an old copy on disk never loads. The file-exists check
 //      answers the same way.
 //
 //   3. A pre-hook on the addon scan parses the addon's toc before the scan runs. The registry is empty
@@ -26,10 +26,8 @@
 #include "offsets.hpp"
 #include "registration.hpp"
 
-#include <cstdint>
 #include <cstdio>
 #include <cstring>
-#include <vector>
 
 #include <windows.h>
 
@@ -39,8 +37,6 @@ extern "C" IMAGE_DOS_HEADER __ImageBase;
 namespace Nampower {
     namespace {
         using namespace EmbeddedAddon;
-
-        constexpr auto kFileCount = sizeof(kFiles) / sizeof(kFiles[0]);
 
         // the client's file reader: 1 on success, with the content in a Storm buffer with extraBytes zeroed
         // bytes after it, which the caller frees with SMemFree
@@ -99,108 +95,24 @@ namespace Nampower {
         }
 
         struct Bytes {
-            const uint8_t *data;
+            const void *data;
             size_t size;
         };
 
-        // Inflates the gzip stream into out, which the stream's trailer sizes: its last 4 bytes hold the
-        // inflated size.
-        bool Inflate(const uint8_t *source, size_t sourceSize, std::vector<uint8_t> &out) {
-            if (sourceSize < 18) {
-                return false;
-            }
-            uint32_t inflatedSize;
-            std::memcpy(&inflatedSize, source + sourceSize - 4, sizeof(inflatedSize));
-            out.resize(inflatedSize);
-
-            // the client's zlib 1.2.2 z_stream; the functions are __fastcall
-            struct ZStream {
-                const uint8_t *nextIn;
-                uint32_t availIn;
-                uint32_t totalIn;
-                uint8_t *nextOut;
-                uint32_t availOut;
-                uint32_t totalOut;
-                uint8_t rest[0x38 - 0x18];
-            };
-            static_assert(sizeof(ZStream) == 0x38, "the client's z_stream");
-            using InflateInit2T = int (__fastcall *)(ZStream *stream, int windowBits, const char *version,
-                                                     int streamSize);
-            using InflateT = int (__fastcall *)(ZStream *stream, int flush);
-            using InflateEndT = int (__fastcall *)(ZStream *stream);
-            constexpr int kGzipWindowBits = 15 + 16;
-            constexpr int kFinish = 4;
-            constexpr int kStreamEnd = 1;
-
-            ZStream stream{};
-            auto const init = reinterpret_cast<InflateInit2T>(Offsets::zlib_inflateInit2);
-            if (init(&stream, kGzipWindowBits, reinterpret_cast<const char *>(Offsets::zlib_version),
-                     sizeof(stream)) != 0) {
-                return false;
-            }
-            stream.nextIn = source;
-            stream.availIn = static_cast<uint32_t>(sourceSize);
-            stream.nextOut = out.data();
-            stream.availOut = inflatedSize;
-            auto const result = reinterpret_cast<InflateT>(Offsets::zlib_inflate)(&stream, kFinish);
-            reinterpret_cast<InflateEndT>(Offsets::zlib_inflateEnd)(&stream);
-            return result == kStreamEnd && stream.totalOut == inflatedSize;
-        }
-
-        // Splits the inflated pack into its files. The pack opens with an index, each file's size as a
-        // decimal line and then an empty line, followed by the files' bytes in index order
-        // (cmake/pack_files.cmake). False unless the sizes cover the bytes exactly.
-        bool Split(const std::vector<uint8_t> &pack, std::vector<Bytes> &files) {
-            auto p = pack.data();
-            auto const end = p + pack.size();
-            while (p < end && *p != '\n') {
-                size_t size = 0;
-                while (p < end && *p >= '0' && *p <= '9') {
-                    size = size * 10 + (*p++ - '0');
-                }
-                if (p == end || *p++ != '\n') {
-                    return false;
-                }
-                files.push_back({nullptr, size});
-            }
-            if (p == end) {
-                return false;
-            }
-            ++p; // the empty line
-            for (auto &file: files) {
-                if (file.size > static_cast<size_t>(end - p)) {
-                    return false;
-                }
-                file.data = p;
-                p += file.size;
-            }
-            return p == end && files.size() == kFileCount;
-        }
-
-        // The embedded file at path relative to Interface\AddOns\; {nullptr, 0} when the pack has none. The
-        // first call inflates the pack, which stays for the life of the DLL.
+        // The embedded file at path relative to Interface\AddOns\; {nullptr, 0} when the DLL has none.
         Bytes FindFile(const char *relativePath) {
-            static std::vector<uint8_t> pack;
-            static std::vector<Bytes> files;
-            static bool loaded = false;
-
-            if (!loaded) {
-                loaded = true;
+            for (int i = 0; i < static_cast<int>(sizeof(kFiles) / sizeof(kFiles[0])); ++i) {
+                if (!SamePath(relativePath, kFiles[i])) {
+                    continue;
+                }
                 auto const self = reinterpret_cast<HMODULE>(&__ImageBase);
-                auto const info = FindResourceW(self, MAKEINTRESOURCEW(kResourceId), MAKEINTRESOURCEW(10)); // RT_RCDATA
+                auto const info = FindResourceW(self, MAKEINTRESOURCEW(kResourceId + i), RT_RCDATA);
                 auto const handle = info ? LoadResource(self, info) : nullptr;
-                if (!handle ||
-                    !Inflate(static_cast<const uint8_t *>(LockResource(handle)), SizeofResource(self, info), pack) ||
-                    !Split(pack, files)) {
-                    DEBUG_LOG("The embedded " << kName << " does not unpack");
-                    files.clear();
+                if (!handle) {
+                    DEBUG_LOG("The embedded " << kFiles[i] << " is missing");
+                    return {nullptr, 0};
                 }
-            }
-
-            for (size_t i = 0; i < files.size(); ++i) {
-                if (SamePath(relativePath, kFiles[i])) {
-                    return files[i];
-                }
+                return {LockResource(handle), SizeofResource(self, info)};
             }
             return {nullptr, 0};
         }
@@ -219,7 +131,7 @@ namespace Nampower {
             }
 
             auto const alloc = reinterpret_cast<SMemAllocT>(Offsets::SMemAlloc);
-            auto const buffer = static_cast<uint8_t *>(alloc(file.size + extraBytes, __FILE__, __LINE__, 0));
+            auto const buffer = static_cast<char *>(alloc(file.size + extraBytes, __FILE__, __LINE__, 0));
             if (buffer == nullptr) {
                 return 0;
             }
@@ -259,7 +171,6 @@ namespace Nampower {
             auto const scanAddOns = ScanAddOnsOriginal;
             scanAddOns();
         }
-
 
         const HookRegistration kHooks[] = {
             {Offsets::FileRead, &FileReadHook, &FileReadOriginal},

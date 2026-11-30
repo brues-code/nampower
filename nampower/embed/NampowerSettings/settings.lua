@@ -13,7 +13,7 @@ local DEFAULTS = {
 local events = CreateFrame("Frame")
 
 -- setup queued spell frame
-local queuedSpell = CreateFrame("Frame", "Queued Spell", UIParent)
+local queuedSpell = CreateFrame("Frame", nil, UIParent)
 queuedSpell:SetFrameStrata("HIGH")
 queuedSpell.texture = queuedSpell:CreateTexture(nil, "OVERLAY")
 queuedSpell.texture:SetAllPoints()
@@ -43,7 +43,7 @@ local NORMAL_QUEUE_POPPED = 3
 local NON_GCD_QUEUED = 4
 local NON_GCD_QUEUE_POPPED = 5
 
-local function spellQueueEventNampower(eventCode, spellId)
+local function onSpellQueueEvent(eventCode, spellId)
 	if eventCode == NORMAL_QUEUED or eventCode == NON_GCD_QUEUED then
 		local texture = GetSpellIconTexture(GetSpellRecField(spellId, "spellIconID"))
 		if texture then
@@ -55,30 +55,8 @@ local function spellQueueEventNampower(eventCode, spellId)
 	end
 end
 
-local function spellQueueEventSuperwow(eventCode, spellId)
-	if eventCode == NORMAL_QUEUED or eventCode == NON_GCD_QUEUED then
-		local _, _, texture = SpellInfo(spellId) -- superwow function
-		queuedSpell.texture:SetTexture(texture)
-		queuedSpell:Show()
-	elseif eventCode == NORMAL_QUEUE_POPPED or eventCode == NON_GCD_QUEUE_POPPED then
-		queuedSpell:Hide()
-	end
-end
-
-local onSpellQueueEvent
-
 local function toggleEventListener()
-	onSpellQueueEvent = nil
 	if Nampower.db.show_queued_spell then
-		if GetSpellRecField and GetSpellIconTexture then
-			onSpellQueueEvent = spellQueueEventNampower
-		elseif SpellInfo then
-			onSpellQueueEvent = spellQueueEventSuperwow
-		else
-			DEFAULT_CHAT_FRAME:AddMessage(L["Superwow required to display queued spells."])
-		end
-	end
-	if onSpellQueueEvent then
 		events:RegisterEvent("SPELL_QUEUE_EVENT")
 	else
 		events:UnregisterEvent("SPELL_QUEUE_EVENT")

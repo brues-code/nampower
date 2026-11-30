@@ -1,3 +1,11 @@
+-- Debug and test helpers for Nampower development. Copy or link this folder into
+-- Interface\AddOns to load it; nampower.dll does not ship it.
+--
+-- The 1.12.1 client has no print; fall back to the chat frame when no other addon defines one.
+local print = print or function(msg)
+	DEFAULT_CHAT_FRAME:AddMessage(tostring(msg))
+end
+
 -- registerEvent(event, handler) calls handler with the event's arguments; the debug hooks
 -- below use it
 local events = CreateFrame("Frame")

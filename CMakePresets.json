@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 6,
   "configurePresets": [
     {
       "name": "release",
@@ -8,7 +8,6 @@
       "binaryDir": "${sourceDir}/build",
       "installDir": "${sourceDir}/artifact",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release",
         "CMAKE_MSVC_RUNTIME_LIBRARY": "MultiThreaded"
       }
     },
@@ -31,6 +30,22 @@
       "name": "dev",
       "configurePreset": "dev",
       "configuration": "Release"
+    }
+  ],
+  "workflowPresets": [
+    {
+      "name": "release",
+      "steps": [
+        {"type": "configure", "name": "release"},
+        {"type": "build", "name": "release"}
+      ]
+    },
+    {
+      "name": "dev",
+      "steps": [
+        {"type": "configure", "name": "dev"},
+        {"type": "build", "name": "dev"}
+      ]
     }
   ]
 }

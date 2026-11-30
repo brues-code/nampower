@@ -4,8 +4,6 @@ Nampower = {}
 
 local TRANSLATIONS = {
 	zhCN = {
-		["Superwow required to display queued spells."] = "需 Superwow 插件显示队列中法术。",
-
 		["Enable Per Character Settings"] = "启用角色独立设置",
 		["Whether to use per character settings for all of the NP_ settings.  This will cause settings saved in your character's NampowerSettings.lua to override any global settings in Config.wtf."] = "是否为所有 NP_ 设置启用角色独立配置。启用后，角色 NampowerSettings.lua 中的设置将覆盖 Config.wtf 中的全局设置。",
 

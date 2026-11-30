@@ -45,7 +45,7 @@ The companion addon NampowerSettings makes it easy to check/change the settings 
 
 It can save the settings per character.  With that option on, it saves your current settings into `WTF/Account/YOUR_ACCOUNT/YOUR_REALM/YOUR_CHARACTER/SavedVariables/NampowerSettings.lua`, and every time the game loads, the settings in that file overwrite both the nampower defaults and the CVars saved in Config.wtf.  A change you make while it is on saves to that character's file as well as to Config.wtf.
 
-If you have SuperWoW, it can also show an icon for the most recently queued spell (off by default), which you can resize and place anywhere.
+It can also show an icon for the most recently queued spell (off by default), which you can resize and place anywhere.
 
 ### Manual Configuration
 The following CVars control the behavior of the spell queuing system:

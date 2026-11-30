@@ -1,0 +1,5 @@
+## Interface: 11200
+## Title: Nampower Debug
+## Notes: Debug and test helpers for Nampower development. Not shipped in nampower.dll.
+
+NampowerDebug.lua

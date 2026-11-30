@@ -300,8 +300,4 @@ enum class Offsets : std::uint32_t {
     ScanAddOns = 0x0051C760,
     ParseAddOnToc = 0x0051C9B0,
     SMemAlloc = 0x006462E0,
-    zlib_inflateInit2 = 0x00730D60,
-    zlib_inflate = 0x00730EA0,
-    zlib_inflateEnd = 0x00732320,
-    zlib_version = 0x008745F0,
 };
