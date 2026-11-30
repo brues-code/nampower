@@ -130,8 +130,7 @@ namespace Nampower {
         auto *cvar = cvarLookup(bubbleEnabledCvar);
         if (!cvar || cvar->m_intValue == 0) return;
 
-        uint64_t playerGuid = game::ClntObjMgrGetActivePlayerGuid();
-        auto *playerObj = game::GetObjectPtr(playerGuid);
+        auto *playerObj = game::GetActivePlayerUnit();
         if (!playerObj) return;
 
         auto unitPos = game::UnitGetPosition(unitPtr);

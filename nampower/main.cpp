@@ -96,21 +96,12 @@ namespace Nampower {
     // Flags for one-time initialization
     std::once_flag initHooksFlag;
 
-    void LuaCall(const char *code) {
-        auto function = (LuaCallT) Offsets::lua_call;
-        function(code, "Unused");
-    }
-
     void SetSelectionTarget(uint64_t target) {
         CDataStore dataStore;
         uint32_t opcode = 317; // CMSG_SET_SELECTION
         dataStore.Put(opcode);
         dataStore.Put(target);
-
-        dataStore.Finalize();
-
-        auto const clientServicesSend = reinterpret_cast<ClientServices_SendT>(Offsets::ClientServices_Send);
-        clientServicesSend(&dataStore);
+        dataStore.Send();
     }
 
     // when the game first launches there won't be a cached latency value for 10-20 seconds and this will return 0
@@ -425,8 +416,7 @@ namespace Nampower {
 
             // only prevent right click if guid is a unit/player
             if (unitOrPlayer) {
-                auto GetUnitFromName = reinterpret_cast<GetUnitFromNameT>(Offsets::GetUnitFromName);
-                auto const unit = GetUnitFromName("player");
+                auto const unit = game::GetActivePlayerUnit();
 
                 // combat check from Script_UnitAffectingCombat
                 // only prevent right click if in combat
@@ -440,7 +430,7 @@ namespace Nampower {
             // check if clicking player
             auto playerUnit = game::ClntObjMgrObjectPtr(game::TYPEMASK_PLAYER, objectGUID);
 
-            if (playerUnit && game::UnitIsPvpFlagged(playerUnit)) {
+            if (game::UnitIsPvpUi(playerUnit)) {
                 // check if they have pvp enabled
                 return 1;
             }
@@ -482,6 +472,13 @@ namespace Nampower {
         }
 
         return cvarPtr->m_stringValue;
+    }
+
+    void SetStringCvar(const char *cvar, const char *value) {
+        auto const cvarLookup = reinterpret_cast<CVarLookupT>(Offsets::CVarLookup);
+        if (auto *cvarPtr = cvarLookup(cvar)) {
+            reinterpret_cast<CVarSetT>(Offsets::CVar_Set)(cvarPtr, value, 1, 0, 0, 1);
+        }
     }
 
     bool isFileInUse(const char *filename) {

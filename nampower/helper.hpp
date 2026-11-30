@@ -43,6 +43,10 @@ namespace Nampower {
 
     uint32_t GetSpellIdFromSpellName(const char *spellName);
 
+    // The spell a Lua argument names: an id, or the name of a spell in the player's spellbook. Raises a Lua error
+    // naming functionName and returns 0 for a zero id, a name the spellbook lacks or another argument.
+    uint32_t GetSpellIdFromLuaParam(uintptr_t *luaState, int paramIndex, const char *functionName);
+
     // the spell in a slot of the player (bookType 0) or pet (1) spellbook, or 0
     uint32_t SpellIdAtSlot(uint32_t slot, uint32_t bookType);
 
@@ -104,27 +108,28 @@ namespace Nampower {
     void SetChatBubbleDistance(float distance);
 
     // Lua table helper functions
-    inline void PushTableValue(uintptr_t *luaState, const char *key, uint32_t value) {
-        lua_pushstring(luaState, key);
-        lua_pushnumber(luaState, value);
-        lua_settable(luaState, -3);
-    }
-
-    inline void PushTableValue(uintptr_t *luaState, const char *key, uint64_t value) {
-        lua_pushstring(luaState, key);
-        lua_pushnumber(luaState, static_cast<double>(value));
-        lua_settable(luaState, -3);
-    }
-
+    // sets key of the table on top of the stack to a number
     inline void PushTableValue(uintptr_t *luaState, const char *key, double value) {
         lua_pushstring(luaState, key);
         lua_pushnumber(luaState, value);
         lua_settable(luaState, -3);
     }
 
+    inline void PushTableValue(uintptr_t *luaState, const char *key, uint32_t value) {
+        PushTableValue(luaState, key, static_cast<double>(value));
+    }
+
     inline void PushTableValue(uintptr_t *luaState, const char *key, int32_t value) {
+        PushTableValue(luaState, key, static_cast<double>(value));
+    }
+
+    inline void PushTableValue(uintptr_t *luaState, const char *key, uint64_t value) {
+        PushTableValue(luaState, key, static_cast<double>(value));
+    }
+
+    inline void PushTableNil(uintptr_t *luaState, const char *key) {
         lua_pushstring(luaState, key);
-        lua_pushnumber(luaState, value);
+        lua_pushnil(luaState);
         lua_settable(luaState, -3);
     }
 

@@ -317,6 +317,32 @@ namespace Nampower {
         return 0;
     }
 
+    uint32_t GetSpellIdFromLuaParam(uintptr_t *luaState, int paramIndex, const char *functionName) {
+        char message[256];
+        if (lua_isnumber(luaState, paramIndex)) {
+            auto const spellId = static_cast<uint32_t>(lua_tonumber(luaState, paramIndex));
+            if (spellId == 0) {
+                lua_error(luaState, "Unable to parse spell id");
+            }
+            return spellId;
+        }
+
+        if (lua_isstring(luaState, paramIndex)) {
+            auto const spellId = GetSpellIdFromSpellName(lua_tostring(luaState, paramIndex));
+            if (spellId == 0) {
+                snprintf(message, sizeof(message),
+                         "Unable to determine spell id from spell name, possibly because it isn't in your spell book.  "
+                         "Try %s(SPELL_ID) instead", functionName);
+                lua_error(luaState, message);
+            }
+            return spellId;
+        }
+
+        snprintf(message, sizeof(message), "Usage: %s(spellName)", functionName);
+        lua_error(luaState, message);
+        return 0;
+    }
+
     uint64_t GetUnitGuidFromLuaParam(uintptr_t *luaState, int paramIndex) {
         if (lua_isnumber(luaState, paramIndex)) {
             // Parameter is a GUID number

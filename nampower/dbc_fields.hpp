@@ -22,7 +22,8 @@ namespace Nampower {
         UINT8,
         UINT16,
         INT16,
-        INLINE_STRING  // inline char array (not a pointer)
+        INLINE_STRING,  // inline char array (not a pointer)
+        LOCALIZED_STRING // a record's per-locale string pointers, read at the client's locale
     };
 
     // Field descriptor for simple fields
@@ -62,9 +63,6 @@ namespace Nampower {
 
     // Pushes element index of the field at fieldPtr to Lua
     void PushFieldValue(uintptr_t *luaState, const char *fieldPtr, FieldType type, size_t index = 0);
-
-    // Sets keys 1 to field.count of the table on top of the stack to the array's elements
-    void FillArrayTable(uintptr_t *luaState, const char *fieldPtr, const ArrayFieldDescriptor &field);
 
     // Sets each field of the table on top of the stack to obj's value, and each array field to a table of its
     // elements: a new table, or with arrayRefs the field's reusable one

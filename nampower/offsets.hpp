@@ -40,7 +40,6 @@ enum class Offsets : std::uint32_t {
     // interface loads: the GUID the client logs in with
     SelectedCharacterGuid = 0x00C27D80,
     CGlueMgr_DefaultServerLogin = 0x0046AFB0,
-    GetUnitFromName = 0x00515940,
     SendUnitSignal = 0x00515e50,
     GetCastingTimeIndex = 0x2D,
     Language = 0xC0E080,
@@ -88,8 +87,7 @@ enum class Offsets : std::uint32_t {
     CGUnit_C_HandleEnvironmentDamage = 0x00624f30,
     UnitCombatLogDamageShield = 0x0062ca20,
 
-    MouseoverGuidLow = 0x00B4E2C8,
-    MouseoverGuidHigh = 0x00B4E2CC,
+    MouseoverGuid = 0x00B4E2C8,
     NpcGuidLow = 0x00B4E2D0,
 
     CGGameUI_GetPartyMember = 0X004E81A0,
@@ -127,6 +125,7 @@ enum class Offsets : std::uint32_t {
     Spell_C_GetSpellModifierValues = 0x006e6b30,
 
     CVarLookup = 0x0063DEC0,
+    CVar_Set = 0x0063DF50,
     RegisterCVar = 0X0063DB90,
     SLogFlush = 0x0065A970,
     CombatLogFileHandle = 0x00B50544,
@@ -149,6 +148,7 @@ enum class Offsets : std::uint32_t {
     CDataStore_GetFloat = 0x00419130,
     CDataStore_GetPackGuid = 0x00642ED0,
     ReadSpellCastTargets = 0x007E4ED0,
+    WalkInventory = 0x00622420,
     CountInventoryItemsByEntry = 0x00622130,
 
     Player_LoadScriptFunctions = 0x00490250,
@@ -183,7 +183,13 @@ enum class Offsets : std::uint32_t {
     lua_pushlstring = 0x006F3840,
     lua_strlen = 0x006F36E0,
     lua_pushnil = 0X006F37F0,
-    lua_call = 0x00704CD0,
+    FrameScript_ExecuteString = 0x00704CD0,
+    AddChatLine = 0x0049A870,
+    CGGameUI_AddErrorMessage = 0x004945B0,
+    CGUnit_C_HasAttackTarget = 0x0060ECB0,
+    CGUnit_C_KnowsSpell = 0x0060C740,
+    CGUnit_C_IsPVPUI = 0x00605FF0,
+    ItemObjectLink = 0x0052AE00,
     lua_error = 0X006F4940,
     lua_settop = 0X006F3080,
     lua_newtable = 0x006F3C90,
@@ -239,13 +245,10 @@ enum class Offsets : std::uint32_t {
     ClientDBStringLookup = 0x0053F810,
     CGItem_C_IsBound = 0x005DA2C0,
 
-    SpellRangeDBMaxId = 0x00c0d7a0,
-    SpellRangeDBArray = 0x00c0d79c,
-
-    SpellIconDBMaxId = 0x00c0d7f0,
-    SpellIconDBArray = 0x00c0d7ec,
-    SpellCategoryDBArray = 0x00c0d864,
-    SpellCategoryDBMaxId = 0x00c0d868,
+    // the client's WowClientDB stores of these DBC files
+    SpellRangeDB = 0x00C0D794,
+    SpellIconDB = 0x00C0D7E4,
+    SpellCategoryDB = 0x00C0D85C,
 
     DBCache_ItemCacheDBGetRow = 0x0055BA30,
 

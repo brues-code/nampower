@@ -95,12 +95,7 @@ namespace game {
     }
 
     const SpellRec *GetSpellInfo(uint32_t spellId) {
-        auto const spellDb = reinterpret_cast<WowClientDB<SpellRec> *>(Offsets::SpellDb);
-
-        if (spellId > spellDb->m_maxId || spellId <= 0)
-            return nullptr;
-
-        return spellDb->m_recordsById[spellId];
+        return spellId != 0 ? GetDbRecord<SpellRec>(Offsets::SpellDb, spellId) : nullptr;
     }
 
     uint32_t GetItemId(CGItem_C *item) {
@@ -123,9 +118,7 @@ namespace game {
         if (!spell || spell->AttributesEx3 & SPELL_ATTR_EX3_NO_CASTING_BAR_TEXT)
             return "";
 
-        auto const language = *reinterpret_cast<std::uint32_t *>(Offsets::Language);
-
-        return spell->Name[language];
+        return spell->Name[GetLanguage()];
     }
 
     std::uint64_t ClntObjMgrGetActivePlayerGuid() {
@@ -154,14 +147,16 @@ namespace game {
         return playerUnit ? *reinterpret_cast<uint8_t **>(reinterpret_cast<uint8_t *>(playerUnit) + 0xE68) : nullptr;
     }
 
-    UnitFields *GetActivePlayerUnitFields() {
-        auto const playerGuid = ClntObjMgrGetActivePlayerGuid();
-        auto *playerUnit = GetObjectPtr(playerGuid);
-        if (!playerUnit) {
-            return nullptr;
-        }
+    uint32_t GetLanguage() {
+        return *reinterpret_cast<uint32_t *>(Offsets::Language);
+    }
 
-        return GetUnitFields(playerUnit);
+    uintptr_t *GetActivePlayerUnit() {
+        return GetObjectPtr(ClntObjMgrGetActivePlayerGuid());
+    }
+
+    UnitFields *GetActivePlayerUnitFields() {
+        return GetUnitFields(GetActivePlayerUnit());
     }
 
     std::uint64_t GetCurrentTargetGuid() {
@@ -244,20 +239,9 @@ namespace game {
         return UnitGetPetGuid(unit);
     }
 
-    bool UnitIsPvpFlagged(uintptr_t *unit) {
-        if (!unit) {
-            return false;
-        }
-
-        auto *unitFields = GetUnitFields(unit);
-
-        if (unitFields == nullptr) {
-            // we don't have attribute info.
-            return false;
-        }
-
-        auto flags = unitFields->flags;
-        return (flags & UNIT_FLAG_PVP);
+    bool UnitIsPvpUi(uintptr_t *unit) {
+        using IsPVPUIT = bool (__thiscall *)(uintptr_t *unit);
+        return unit && reinterpret_cast<IsPVPUIT>(Offsets::CGUnit_C_IsPVPUI)(unit);
     }
 
     bool UnitIsInCombat(uintptr_t *unit) {

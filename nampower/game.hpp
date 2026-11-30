@@ -831,21 +831,11 @@ namespace game {
         SPELL_ATTR_EX3_NOT_ON_AOE_IMMUNE = 0x80000000 // 31
     };
 
-    // Custom flags assigned in the db
-
-    enum ItemSpelltriggerType
-    {
-        ITEM_SPELLTRIGGER_ON_USE          = 0,                  // use after equip cooldown
-        ITEM_SPELLTRIGGER_ON_EQUIP        = 1,
-        ITEM_SPELLTRIGGER_CHANCE_ON_HIT   = 2,
-        ITEM_SPELLTRIGGER_SOULSTONE       = 4,
-        /*
-         * ItemSpelltriggerType 5 might have changed on 2.4.3/3.0.3: Such auras
-         * will be applied on item pickup and removed on item loss - maybe on the
-         * other hand the item is destroyed if the aura is removed ("removed on
-         * death" of spell 57348 makes me think so)
-         */
-        ITEM_SPELLTRIGGER_ON_NO_DELAY_USE = 5,                  // no equip cooldown
+    // the trigger of an item spell (ItemStats_C::m_spellTrigger)
+    enum ItemSpellTrigger {
+        ITEM_SPELLTRIGGER_ON_USE = 0,
+        ITEM_SPELLTRIGGER_ON_EQUIP = 1,
+        ITEM_SPELLTRIGGER_CHANCE_ON_HIT = 2,
     };
 
     enum SpellTarget {
@@ -1759,6 +1749,13 @@ namespace game {
 
     const SpellRec *GetSpellInfo(uint32_t spellId);
 
+    // The record of id in one of the client's DBC stores, or nullptr for an id out of range or without a record
+    template<typename T, typename Address>
+    const T *GetDbRecord(Address dbAddress, uint32_t id) {
+        auto const db = reinterpret_cast<const WowClientDB<T> *>(dbAddress);
+        return id <= db->m_maxId ? db->m_recordsById[id] : nullptr;
+    }
+
     uint32_t GetItemId(CGItem_C *item);
 
     uintptr_t *GetObjectVFTable(uintptr_t *unit);
@@ -1772,6 +1769,12 @@ namespace game {
     // The local player's GUID also before the player object loads (addon load on the first login), from the
     // character being entered; the player object itself may still be missing.
     std::uint64_t GetPlayerGuid();
+
+    // the active player's object, or nullptr before it loads
+    uintptr_t *GetActivePlayerUnit();
+
+    // the index of the client's locale in a record's localized strings
+    uint32_t GetLanguage();
 
     UnitFields *GetActivePlayerUnitFields();
 
@@ -1807,7 +1810,9 @@ namespace game {
 
     uint64_t UnitGetPetGuidForGuid(uint64_t guid);
 
-    bool UnitIsPvpFlagged(uintptr_t *unit);
+    // Whether the interface shows the unit as PvP flagged (CGUnit_C::IsPVPUI, as UnitIsPVP): by its charmer's or
+    // creator's flag when it has one, never with UNIT_FLAG 0x100, else by its own
+    bool UnitIsPvpUi(uintptr_t *unit);
 
     bool UnitIsInCombat(uintptr_t *unit);
 

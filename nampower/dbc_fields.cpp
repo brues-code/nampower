@@ -135,6 +135,10 @@ namespace Nampower {
         {"minFactionId", offsetof(game::SpellRec, MinFactionId), FieldType::UINT32},
         {"minReputation", offsetof(game::SpellRec, MinReputation), FieldType::UINT32},
         {"requiredAuraVision", offsetof(game::SpellRec, RequiredAuraVision), FieldType::UINT32},
+        {"name", offsetof(game::SpellRec, Name), FieldType::LOCALIZED_STRING},
+        {"rank", offsetof(game::SpellRec, Rank), FieldType::LOCALIZED_STRING},
+        {"description", offsetof(game::SpellRec, Description), FieldType::LOCALIZED_STRING},
+        {"tooltip", offsetof(game::SpellRec, ToolTip), FieldType::LOCALIZED_STRING},
     };
 
     static const ArrayFieldDescriptor spellRecArrayFields[] = {
@@ -193,11 +197,17 @@ namespace Nampower {
             case FieldType::INLINE_STRING:
                 lua_pushstring(luaState, fieldPtr);
                 return;
+            case FieldType::LOCALIZED_STRING: {
+                auto const str = reinterpret_cast<const char *const *>(fieldPtr)[game::GetLanguage()];
+                lua_pushstring(luaState, str ? str : "");
+                return;
+            }
         }
         lua_pushnil(luaState);
     }
 
-    void FillArrayTable(uintptr_t *luaState, const char *fieldPtr, const ArrayFieldDescriptor &field) {
+    // Sets keys 1 to field.count of the table on top of the stack to the array's elements
+    static void FillArrayTable(uintptr_t *luaState, const char *fieldPtr, const ArrayFieldDescriptor &field) {
         for (size_t j = 0; j < field.count; ++j) {
             lua_pushnumber(luaState, static_cast<double>(j + 1)); // Lua is 1-indexed
             PushFieldValue(luaState, fieldPtr, field.type, j);

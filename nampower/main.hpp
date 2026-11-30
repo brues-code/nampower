@@ -111,7 +111,6 @@ namespace Nampower {
 
     using GetClientConnectionT = uintptr_t *(__stdcall *)();
     using GetNetStatsT = void (__thiscall *)(uintptr_t *connection, float *param_1, float *param_2, uint32_t *param_3);
-    using ClientServices_SendT = void (__fastcall *)(CDataStore *param_1);
 
     using LoadScriptFunctionsT = void (__stdcall *)();
     using FrameScript_RegisterFunctionT = void (__fastcall *)(char *name, uintptr_t *func);
@@ -119,10 +118,8 @@ namespace Nampower {
     using FrameScript_CreateEventsT = void (__fastcall *)(int param_1, uint32_t maxEventId);
     using FramescriptSetEventCountT = void (__fastcall *)(void *thisPtr, void *dummy_edx, uint32_t count);
 
-    using LuaCallT = void (__fastcall *)(const char *code, const char *unused);
     using LuaScriptT = uint32_t (__fastcall *)(uintptr_t *luaState);
     using GetGUIDFromNameT = std::uint64_t (__fastcall *)(const char *);
-    using GetUnitFromNameT = uintptr_t *(__fastcall *)(const char *);
     using SignalEventParamSingleStringT = int (__cdecl *)(uint32_t eventCode, const char *format, const char *str);
     using SendUnitSignalT = void (__fastcall *)(uint64_t *guid, uint32_t eventCode);
     using lua_gettopT = int (__fastcall *)(uintptr_t *);
@@ -153,6 +150,9 @@ namespace Nampower {
     using GetContainerGuidT = uint64_t (__fastcall *)(int32_t bagIndex);
 
     using CVarLookupT = game::CVar *(__fastcall *)(const char *);
+    // CVar::Set (0x63DF50); returns 1
+    using CVarSetT = uint32_t (__thiscall *)(game::CVar *cvar, const char *text, uint8_t apply, uint8_t setReset,
+                                            uint8_t setDefault, uint8_t force);
     // CVar::Register (0x63DB90). The callback runs as fastcall(cvar, oldValue, newValue, callbackArg) and returns
     // nonzero to accept the value.
     using CVarCallbackT = int (__fastcall *)(void *cvar, const char *oldValue, const char *newValue, void *callbackArg);
@@ -161,8 +161,6 @@ namespace Nampower {
                                                uint8_t scriptHidden, void *callbackArg);
 
     using InvalidFunctionPtrCheckT = void (__fastcall *)(uint32_t param_1);
-
-    void LuaCall(const char *code);
 
 
     uint32_t GetLatencyMs();
@@ -189,4 +187,7 @@ namespace Nampower {
     void SetSelectionTarget(uint64_t target);
 
     const char *GetStringCvar(const char *cvar);
+
+    // sets a CVar as Lua SetCVar does: through its callback, marking the config for saving
+    void SetStringCvar(const char *cvar, const char *value);
 }

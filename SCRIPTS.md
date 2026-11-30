@@ -249,7 +249,7 @@ end
 #### Inventory and Equipment
 
 ##### FindPlayerItemSlot(itemId or itemName)
-Searches the player's inventory for an item by ID or name and returns its location.
+Searches the player's carried items for an item by ID or name and returns its location. It searches as the client searches the inventory when you use an item: equipped slots 1-19, then each equipped bag and its contents, then the backpack, then the keyring. It never searches the bank, and it skips broken items.
 
 **Parameters:**
 - `itemId` (number): The item ID to search for, OR
@@ -257,19 +257,16 @@ Searches the player's inventory for an item by ID or name and returns its locati
 
 **Returns:**
 - 1st param (number or nil): Bag index where the item was found
-  - `nil` = Equipped item (check 2nd param for equipment slot 1-19)
+  - `nil` = Equipped item or equipped bag (check 2nd param for the inventory slot)
   - `0` = Inventory pack
   - `1-4` = Regular bags
-  - `-1` = Bank item slots
-  - `5-10` = Bank bags
   - `-2` = Keyring
-- 2nd param (number): Slot number within the bag (or equipment slot if 1st param is nil)
-  - For equipped items: 1-19, the slot numbers of `GetEquippedItem` and `GetInventoryItemLink`
-  - For bag 0, -1, -2: Returns **relative slot position** (1-indexed, 0-based within bag + 1)
+- 2nd param (number): Slot number within the bag (or inventory slot if 1st param is nil)
+  - For equipped items: 1-19, the slot numbers of `GetEquippedItem` and `GetInventoryItemLink`. A matching bag itself gives 20-23.
+  - For bag 0, -2: Returns **relative slot position** (1-indexed, 0-based within bag + 1)
     - Bag 0: slots 1-16 (corresponding to absolute slots 23-38)
-    - Bag -1: slots 1-24 (corresponding to absolute bank slots 39-62)
-    - Bag -2: slots 1-16 (corresponding to absolute keyring slots 81-96)
-  - For regular bags (1-4) and bank bags (5-10): Returns 1-indexed slot within the bag
+    - Bag -2: slots 1-32 (corresponding to absolute keyring slots 81-112)
+  - For regular bags (1-4): Returns 1-indexed slot within the bag
 - Returns `nil,nil` if the item is not found
 
 **Examples:**
@@ -278,9 +275,6 @@ Searches the player's inventory for an item by ID or name and returns its locati
 local bag, slot = FindPlayerItemSlot(19019)
 if bag then
     print("Found in bag " .. bag .. " slot " .. slot)
-    if bag == -1 or (bag >= 5 and bag <= 9) then
-        print("Item is in bank")
-    end
 elseif bag == nil and slot then
     print("Item is equipped in slot " .. slot)
 else
@@ -294,10 +288,8 @@ if slot then
         print("Hearthstone is equipped in slot " .. slot)
     elseif bag == 0 then
         print("Hearthstone is in inventory pack slot " .. slot .. " (1-16)")
-    elseif bag == -1 then
-        print("Hearthstone is in bank slot " .. slot .. " (1-24)")
     elseif bag == -2 then
-        print("Hearthstone is in keyring slot " .. slot .. " (1-16)")
+        print("Hearthstone is in keyring slot " .. slot .. " (1-32)")
     else
         print("Hearthstone is in bag " .. bag .. " slot " .. slot)
     end
@@ -305,7 +297,7 @@ end
 ```
 
 ##### UseItemIdOrName(itemIdOrName, [target])
-Uses the first matching item found in the player's inventory (including equipped items) by item ID or name.
+Uses the first matching item found in the player's carried items (including equipped items) by item ID or name, searched as `FindPlayerItemSlot` searches. Items in the bank are never used.
 
 **Parameters:**
 - `itemIdOrName` (number|string): Item ID or item name (case-insensitive)
@@ -421,7 +413,7 @@ If no bagIndex is specified, the function returns a nested table reference conta
   - 1-4 = Regular bags
   - -1 = Bank item slots (24 slots, only if bank is open)
   - 5-10 = Bank bags (only if bank is open)
-  - -2 = Keyring
+  - -2 = Keyring (32 slots, inventory slots 81-112 as the client reads them)
 
 Item info table fields (same as GetEquippedItems for player):
 - `itemId`, `stackCount`, `duration`, `spellChargesRemaining`, `flags`
@@ -1711,7 +1703,8 @@ DisenchantAll("Glowing Brightwood Staff", 1)
 - When using item ID/name mode, any disenchantable item can be targeted
 - Make sure you have enough bag space for the disenchanting materials
 - The function will stop if you run out of matching items or if the disenchant spell fails
-- Displays chat messages: "Disenchanting [Item Link] move during cast to cancel.", "No more items to disenchant.", and "Disenchant interrupted or failed."
+- Displays system chat messages: "Disenchanting [Item Link] move during cast to cancel.", "No more items to disenchant.", and "Disenchant interrupted or failed."
+- Skips broken items, as the client's own inventory search does
 - **REVIEW YOUR BAGS CAREFULLY BEFORE USE** - disenchanting cannot be undone!
 
 #### GetQuestLogQuestIds([useCopy])

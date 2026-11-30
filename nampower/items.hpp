@@ -8,7 +8,7 @@
 #include "offsets.hpp"
 
 #include <array>
-#include <initializer_list>
+#include <functional>
 
 namespace Nampower {
     using TooltipItemStatsCallbackT = void (__fastcall *)(uint32_t itemId, const uint64_t *ownerGuid, void *userData, bool resultFlag);
@@ -44,9 +44,16 @@ namespace Nampower {
                                                : static_cast<uint32_t>(bagIndex);
     }
 
+    // The slots WalkInventory (0x622420) searches. With none of the first four bits it searches the carried items:
+    // the equipment, the bags and their contents, the backpack and the keyring, never the bank.
+    constexpr uint32_t INVENTORY_CARRIED = 0;
+    constexpr uint32_t INVENTORY_BAG_SLOTS = 0x2;   // slots 19-22, the bags and their contents
+    constexpr uint32_t INVENTORY_BACKPACK = 0x4;    // slots 23-38
+
     struct PlayerItemSearchResult {
         game::CGItem_C *item = nullptr;
-        int32_t bagIndex = 0;   // -3 equipped, -1 bank, -2 keyring, 0 backpack, 1-10 bags
+        // -3 equipped (slots 19-22 for the bags themselves), -1 bank, -2 keyring, 0 backpack, 1-10 bags
+        int32_t bagIndex = 0;
         uint32_t slot = 0;      // from 0 within the bag
 
         bool found() const { return item != nullptr; }
@@ -118,6 +125,9 @@ namespace Nampower {
     // The player's inventory, which holds the equipped items, backpack, bank and keyring slots, or nullptr
     uintptr_t *GetPlayerInventory();
 
+    // The item in one of the player's inventory slots (0-18 equipped, 23-38 backpack and so on), or nullptr
+    game::CGItem_C *GetInventoryItem(uint32_t inventorySlot);
+
     // The bag in an equipped bag slot (1-4) or bank bag slot (5-10), or nullptr when the slot is empty
     uintptr_t *GetEquippedBag(int32_t bagIndex);
 
@@ -126,7 +136,7 @@ namespace Nampower {
     // Calls visit(item, slot) for every slot of one of the player's bags, with a null item for an empty slot,
     // until visit returns true. bagIndex numbers the bags as PlayerItemSearchResult does, and slot counts from 0
     // within the bag: -3 equipped (19 slots), 0 backpack (16), 1-4 bags and 5-10 bank bags (their size), -1 bank
-    // (24), -2 keyring (16). Returns true when visit stopped the walk.
+    // (24), -2 keyring (32, slots 81-112 as the client walks them). Returns true when visit stopped the walk.
     template<typename Visit>
     bool VisitBagSlots(int32_t bagIndex, Visit visit) {
         uintptr_t *bag = nullptr;
@@ -141,7 +151,7 @@ namespace Nampower {
                 case EQUIPPED_BAG_INDEX: size = MAX_EQUIPPED_SLOTS; break;
                 case 0: size = 16; break;
                 case BANK_BAG_INDEX: size = 24; break;
-                case KEYRING_BAG_INDEX: size = 16; break;
+                case KEYRING_BAG_INDEX: size = 32; break;
                 default: return false;
             }
         }
@@ -161,33 +171,22 @@ namespace Nampower {
         return false;
     }
 
-    // The first item in the bags, searched in order, that match accepts
-    template<typename Match>
-    PlayerItemSearchResult FindItemInBags(std::initializer_list<int32_t> bagIndexes, Match match) {
-        PlayerItemSearchResult result;
-        for (auto const bagIndex: bagIndexes) {
-            auto const found = VisitBagSlots(bagIndex, [&](game::CGItem_C *item, uint32_t slot) {
-                if (!item || !match(item)) {
-                    return false;
-                }
-                result.item = item;
-                result.bagIndex = bagIndex;
-                result.slot = slot;
-                return true;
-            });
-            if (found) {
-                break;
-            }
-        }
-        return result;
-    }
+    // The first of the player's items in the slots of mask that match accepts, searched as the client searches its
+    // inventory (WalkInventory 0x622420): slot by slot, a bag's contents after the bag, skipping broken items
+    PlayerItemSearchResult FindInventoryItem(uint32_t mask, const std::function<bool(game::CGItem_C *)> &match);
 
     void ClearItemCaches();
     game::ItemStats_C* GetItemStats(uint32_t itemId);
     // Turns a search by name into a search by id once a search has matched the name to an item
     void ResolveCachedItemName(uint32_t &searchItemId, const char *&searchItemName);
     bool DoesItemMatch(uint32_t itemId, uint32_t searchItemId, const char *searchItemName);
+    // the first carried item (INVENTORY_CARRIED) with the id, or else the name
     PlayerItemSearchResult FindPlayerItem(uint32_t searchItemId, const char *searchItemName);
+    // Reads an item id (a number) or name (a string) at a Lua argument; false for any other argument
+    bool GetItemIdOrNameFromLuaParam(uintptr_t *luaState, int paramIndex, uint32_t &itemId, const char *&itemName);
+    // The equipped trinket an argument names: 1 or 13 the top slot, 2 or 14 the bottom, another id or a name the
+    // trinket in either slot that has it; nullptr for none
+    game::CGItem_C *FindEquippedTrinket(uint32_t itemIdOrSlot, const char *itemName);
     // The next item in the bags to disenchant: the item id when one is given, else a weapon or armor piece of a quality
     // in the bitmask. Quest items are always skipped, and bound items unless includeSoulbound is set.
     PlayerItemSearchResult FindPlayerDisenchantItem(uint32_t itemId, uint32_t qualityBitmask, bool includeSoulbound);

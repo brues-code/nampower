@@ -32,6 +32,9 @@ namespace Nampower {
         // ends the writing, so the store can be sent
         void Finalize() { m_read = 0; }
 
+        // ends the writing and sends the message to the server (ClientServices::Send)
+        void Send();
+
         // true once a Get has run past the end of the data
         bool Overrun() const { return m_read > m_size; }
 

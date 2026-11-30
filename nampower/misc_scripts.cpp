@@ -79,7 +79,9 @@ namespace Nampower {
                 auto const script = std::move(queuedScript);
                 queuedScript.clear();
                 gScriptPriority = 1;
-                LuaCall(script.c_str());
+                // runs as a chunk named "Unused" under the error handler
+                using ExecuteStringT = void (__fastcall *)(const char *code, const char *name);
+                reinterpret_cast<ExecuteStringT>(Offsets::FrameScript_ExecuteString)(script.c_str(), "Unused");
                 return true;
             }
         }

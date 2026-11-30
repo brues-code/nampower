@@ -144,7 +144,7 @@ namespace Nampower {
         }
 
         // the cast time of the spell sent, which a terrain click or unit bind sends after later attempts
-        auto const playerUnit = game::GetObjectPtr(playerGuid);
+        auto const playerUnit = game::GetActivePlayerUnit();
         auto const castTime = playerUnit ? game::GetCastTime(playerUnit, spell->Id) : 0;
 
         auto currentTime = GetTime();
@@ -173,8 +173,8 @@ namespace Nampower {
         // Reset the server delay
         gLastServerSpellDelayMs = 0;
 
+        auto const gcdTime = spellOnGcd ? GetGcdForSpell(spell->Id) : 0;
         if (spellOnGcd) {
-            auto const gcdTime = GetGcdForSpell(spell->Id);
 
             // the GCD itself is not buffered: a cast shorter than it needs only the part of the buffer that
             // outlasts the GCD
@@ -186,27 +186,20 @@ namespace Nampower {
             }
 
             gCastData.gcdEndMs = currentTime + gcdTime + bufferMs;
-            DEBUG_LOG("BeginCast #" << lastCastId
-                << " " << game::GetSpellName(spell->Id)
-                << "(" << spell->Id << ")"
-                << " cast time: " << castTime
-                << " buffer: " << bufferMs
-                << " Gcd: " << gcdTime
-                << " latency: " << GetLatencyMs()
-                << " time since last cast " << currentTime - gLastCastData.startTimeMs);
         } else {
+            // set small "cast time" to avoid attempting next spell too fast
             gCastData.delayEndMs = currentTime +
                                    gUserSettings.nonGcdBufferTimeMs;
-            // set small "cast time" to avoid attempting next spell too fast
-            DEBUG_LOG("BeginCast #" << lastCastId
-                << " " << game::GetSpellName(spell->Id)
-                << "(" << spell->Id << ")"
-                << " cast time: " << castTime
-                << " buffer: " << bufferMs
-                << " NO Gcd"
-                << " latency: " << GetLatencyMs()
-                << " time since last cast " << currentTime - gLastCastData.startTimeMs);
         }
+
+        DEBUG_LOG("BeginCast #" << lastCastId
+            << " " << game::GetSpellName(spell->Id)
+            << "(" << spell->Id << ")"
+            << " cast time: " << castTime
+            << " buffer: " << bufferMs
+            << (spellOnGcd ? " Gcd: " + std::to_string(gcdTime) : std::string(" NO Gcd"))
+            << " latency: " << GetLatencyMs()
+            << " time since last cast " << currentTime - gLastCastData.startTimeMs);
 
         gCastData.castEndMs = castTime ? currentTime + castTime + bufferMs : 0;
         gCastData.castSpellId = castTime ? spell->Id : 0;
@@ -244,47 +237,36 @@ namespace Nampower {
         Spell_C_CastSpellHook(casterUnit, params.spellId, item, params.guid);
     }
 
+    // Casts a spell taken off a queue as a queued cast, then fires the queue's popped event
+    static void CastPoppedSpell(const CastSpellParams &params, QueueEvents poppedEvent) {
+        if (params.spellId > 0) {
+            DEBUG_LOG("Triggering queued cast of " << game::GetSpellName(params.spellId));
+            gCastData.castingQueuedSpell = true;
+            gCastData.targetingSpellQueued = false; // make sure this is off so SendCast is allowed
+            gCastData.targetingSpellId = 0;
+            gCastData.numRetries = params.numRetries;
+            ReplayCast(params);
+        } else {
+            DEBUG_LOG("Ignoring queued cast, no spell id");
+        }
+        TriggerSpellQueuedEvent(poppedEvent, params.spellId);
+        gCastData.castingQueuedSpell = false;
+        gCastData.targetingSpellQueued = false;
+        gCastData.targetingSpellId = 0;
+        gCastData.numRetries = 0;
+    }
+
     void CastQueuedNonGcdSpell() {
         if (gCastData.nonGcdSpellQueued) {
-            auto nonGcdCastParams = gNonGcdCastQueue.pop();
-            if (nonGcdCastParams.spellId > 0) {
-                DEBUG_LOG("Triggering queued non gcd cast of " << game::GetSpellName(nonGcdCastParams.spellId));
-
-                gCastData.castingQueuedSpell = true;
-                gCastData.targetingSpellQueued = false; // make sure this is off so SendCast is allowed
-                gCastData.targetingSpellId = 0;
-                gCastData.numRetries = nonGcdCastParams.numRetries;
-                ReplayCast(nonGcdCastParams);
-            } else {
-                DEBUG_LOG("Ignoring queued non gcd cast, no spell id");
-            }
-            TriggerSpellQueuedEvent(NON_GCD_QUEUE_POPPED, nonGcdCastParams.spellId);
+            CastPoppedSpell(gNonGcdCastQueue.pop(), NON_GCD_QUEUE_POPPED);
             gCastData.nonGcdSpellQueued = !gNonGcdCastQueue.isEmpty();
-            gCastData.castingQueuedSpell = false;
-            gCastData.targetingSpellQueued = false;
-            gCastData.targetingSpellId = 0;
-            gCastData.numRetries = 0;
         }
     }
 
     void CastQueuedNormalSpell() {
         if (gCastData.normalSpellQueued) {
-            if (gLastNormalCastParams.spellId > 0) {
-                DEBUG_LOG("Triggering queued cast of " << game::GetSpellName(gLastNormalCastParams.spellId));
-                gCastData.castingQueuedSpell = true;
-                gCastData.targetingSpellQueued = false; // make sure this is off so SendCast is allowed
-                gCastData.targetingSpellId = 0;
-                gCastData.numRetries = gLastNormalCastParams.numRetries;
-                ReplayCast(gLastNormalCastParams);
-            } else {
-                DEBUG_LOG("Ignoring queued cast, no spell id");
-            }
-            TriggerSpellQueuedEvent(NORMAL_QUEUE_POPPED, gLastNormalCastParams.spellId);
+            CastPoppedSpell(gLastNormalCastParams, NORMAL_QUEUE_POPPED);
             gCastData.normalSpellQueued = false;
-            gCastData.castingQueuedSpell = false;
-            gCastData.targetingSpellQueued = false;
-            gCastData.targetingSpellId = 0;
-            gCastData.numRetries = 0;
         }
     }
 
@@ -391,8 +373,8 @@ namespace Nampower {
         // clear flag to avoid canceling spell cast due to cooldown
         gCastData.ignoreCancelDueToCooldown = false;
 
-        auto playerGuid = game::ClntObjMgrGetActivePlayerGuid();
-        auto playerUnit = (playerGuid > 0) ? game::GetObjectPtr(playerGuid) : nullptr;
+        auto const playerGuid = game::ClntObjMgrGetActivePlayerGuid();
+        auto const playerUnit = game::GetActivePlayerUnit();
 
         if (item == nullptr && casterUnit != playerUnit) {
             DEBUG_LOG("Ignoring non active player cast of spell " << game::GetSpellName(spellId) << " " << spellId);
@@ -425,10 +407,10 @@ namespace Nampower {
                 if (playerUnit && game::UnitIsBuffCapped(playerUnit) && game::UnitGetMountDisplayId(playerUnit) == 0) {
                     DEBUG_LOG("Blocking mount spell " << spellName << " due to buff cap");
 
-                    ((int (__cdecl *)(int, char *, char *)) Offsets::SignalEventParam)(
-                        game::UI_ERROR_MESSAGE,
-                        (char *) Offsets::StringParamFormat,
-                        "Preventing mounting due to buff cap (breaks dismount)");
+                    // UI_ERROR_MESSAGE, as the client raises its own errors
+                    using AddErrorMessageT = void (__fastcall *)(const char *text, int isError);
+                    reinterpret_cast<AddErrorMessageT>(Offsets::CGGameUI_AddErrorMessage)(
+                        "Preventing mounting due to buff cap (breaks dismount)", 1);
 
                     return false;
                 }
@@ -783,9 +765,8 @@ namespace Nampower {
         // After sending, the client plays the player's precast visual only when the spell differs from the
         // one the player unit still shows. Chaining the same spell before the previous cast's SMSG_SPELL_GO
         // clears it skips the visual; SpellStartHandlerHook repairs it.
-        auto const playerGuid = game::ClntObjMgrGetActivePlayerGuid();
-        auto const precastVisualSkipped = unk == 0 && cast->caster == playerGuid &&
-                                          game::UnitGetPrecastSpellId(game::GetObjectPtr(playerGuid)) ==
+        auto const precastVisualSkipped = unk == 0 && cast->caster == game::ClntObjMgrGetActivePlayerGuid() &&
+                                          game::UnitGetPrecastSpellId(game::GetActivePlayerUnit()) ==
                                           static_cast<uint32_t>(cast->spellId);
 
         auto const sendCast = SendCastOriginal;

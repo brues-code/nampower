@@ -81,4 +81,8 @@ namespace Nampower {
         DEBUG_LOG("Claimed event slots " << gSlots[0] << " to " << gSlots[kEventCount - 1] << " for "
             << kEventCount << " custom events");
     }
+
+    CustomEvent SelfOrOther(uint64_t guid, CustomEvent self, CustomEvent other) {
+        return guid == game::ClntObjMgrGetActivePlayerGuid() ? self : other;
+    }
 }

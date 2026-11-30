@@ -32,9 +32,13 @@ namespace Nampower {
     // Maps to store separate references for nested array fields (for main table functions)
     static std::unordered_map<std::string, int> unitFieldsNestedArrayRefs;
 
+    // the client's raid target table: the GUID that holds each of the 8 marks, or 0
+    static uint64_t *RaidTargets() {
+        return reinterpret_cast<uint64_t *>(static_cast<uintptr_t>(Offsets::CGRaidInfo_m_raidtargets));
+    }
+
     uint32_t __fastcall Script_GetRaidTargets(uintptr_t *luaState) {
-        auto raidTargets =
-            reinterpret_cast<uint64_t *>(static_cast<uint32_t>(Offsets::CGRaidInfo_m_raidtargets));
+        auto const raidTargets = RaidTargets();
 
         lua_newtable(luaState);
 
@@ -58,11 +62,7 @@ namespace Nampower {
         }
 
         const char *unitToken = lua_tostring(luaState, 1);
-
-        bool useCopy = false;
-        if (lua_isnumber(luaState, 2)) {
-            useCopy = static_cast<int>(lua_tonumber(luaState, 2)) != 0;
-        }
+        auto const useCopy = LuaCopyRequested(luaState, 2);
 
         uint64_t guid = GetUnitGuidFromString(unitToken);
 
@@ -84,11 +84,7 @@ namespace Nampower {
             return 1;
         }
 
-        if (useCopy) {
-            lua_newtable(luaState);
-        } else {
-            GetTableRef(luaState, unitDataTableRef);
-        }
+        PushResultTable(luaState, useCopy, unitDataTableRef);
 
         PushAllFields(luaState, unitFields, unitFieldSet, useCopy ? nullptr : &unitFieldsNestedArrayRefs);
 
@@ -103,11 +99,7 @@ namespace Nampower {
 
         const char *unitToken = lua_tostring(luaState, 1);
         const char *fieldName = lua_tostring(luaState, 2);
-
-        bool useCopy = false;
-        if (lua_isnumber(luaState, 3)) {
-            useCopy = static_cast<int>(lua_tonumber(luaState, 3)) != 0;
-        }
+        auto const useCopy = LuaCopyRequested(luaState, 3);
 
         uint64_t guid = GetUnitGuidFromString(unitToken);
 
@@ -163,10 +155,7 @@ namespace Nampower {
             Offsets::CGGameUI_HandleObjectTrackChange);
         handleObjectTrackChange(guid, 0, 0);
 
-        auto const mouseoverLow = *reinterpret_cast<uint32_t *>(Offsets::MouseoverGuidLow);
-        auto const mouseoverHigh = *reinterpret_cast<uint32_t *>(Offsets::MouseoverGuidHigh);
-
-        if (mouseoverLow != 0 || mouseoverHigh != 0) {
+        if (*reinterpret_cast<uint64_t *>(Offsets::MouseoverGuid) != 0) {
             lua_pushnumber(luaState, 1);
         } else {
             lua_pushnil(luaState);
@@ -190,8 +179,7 @@ namespace Nampower {
             reinterpret_cast<CGUnit_C_NamePlateUpdateRaidTargetT>(
                 static_cast<uint32_t>(Offsets::CGUnit_C_NamePlateUpdateRaidTarget));
 
-        auto const raidTargets =
-            reinterpret_cast<uint64_t *>(static_cast<uint32_t>(Offsets::CGRaidInfo_m_raidtargets));
+        auto const raidTargets = RaidTargets();
 
         auto const isMarkSlot = slot >= 0 && slot < 8;
         if (isMarkSlot && raidTargets[slot] == targetGuid) {
@@ -290,6 +278,18 @@ namespace Nampower {
         return 1;
     }
 
+    // the suffixes a unit token or GUID string may end in, and the unit each names
+    struct GuidSuffix {
+        const char *name;
+        uint64_t (*resolve)(uint64_t guid);
+    };
+
+    const GuidSuffix kGuidSuffixes[] = {
+        {"owner", &game::UnitGetOwnerGuidForGuid},
+        {"target", &game::UnitGetTargetGuidForGuid},
+        {"pet", &game::UnitGetPetGuidForGuid},
+    };
+
     uint64_t __fastcall GetGUIDFromNameHook(const char *nameStr) {
         auto const original = GetGUIDFromNameOriginal;
 
@@ -305,7 +305,7 @@ namespace Nampower {
             const char digit = nameStr[4];
             if (digit >= '1' && digit <= '8' && nameStr[5] == '\0') {
                 const uint32_t markIndex = static_cast<uint32_t>(digit - '1');
-                auto const markGuids = reinterpret_cast<uint64_t *>(static_cast<uintptr_t>(Offsets::CGRaidInfo_m_raidtargets));
+                auto const markGuids = RaidTargets();
                 return markGuids[markIndex];
             }
         }
@@ -334,16 +334,10 @@ namespace Nampower {
             const uint64_t parsedGuid = std::strtoull(guidHex, nullptr, 16);
             const char *const hexSuffix = nameStr + 18;
 
-            if (_stricmp(hexSuffix, "owner") == 0) {
-                return game::UnitGetOwnerGuidForGuid(parsedGuid);
-            }
-
-            if (_stricmp(hexSuffix, "target") == 0) {
-                return game::UnitGetTargetGuidForGuid(parsedGuid);
-            }
-
-            if (_stricmp(hexSuffix, "pet") == 0) {
-                return game::UnitGetPetGuidForGuid(parsedGuid);
+            for (auto const &suffix: kGuidSuffixes) {
+                if (_stricmp(hexSuffix, suffix.name) == 0) {
+                    return suffix.resolve(parsedGuid);
+                }
             }
 
             return parsedGuid;
@@ -358,19 +352,11 @@ namespace Nampower {
                 return hooked(buf);
             };
 
-            if (tokenLen > 5 && _stricmp(nameStr + tokenLen - 5, "owner") == 0) {
-                const uint64_t baseGuid = resolveBaseGuid(5);
-                return game::UnitGetOwnerGuidForGuid(baseGuid);
-            }
-
-            if (tokenLen > 6 && _stricmp(nameStr + tokenLen - 6, "target") == 0) {
-                const uint64_t baseGuid = resolveBaseGuid(6);
-                return game::UnitGetTargetGuidForGuid(baseGuid);
-            }
-
-            if (tokenLen > 3 && _stricmp(nameStr + tokenLen - 3, "pet") == 0) {
-                const uint64_t baseGuid = resolveBaseGuid(3);
-                return game::UnitGetPetGuidForGuid(baseGuid);
+            for (auto const &suffix: kGuidSuffixes) {
+                auto const suffixLen = std::strlen(suffix.name);
+                if (tokenLen > suffixLen && _stricmp(nameStr + tokenLen - suffixLen, suffix.name) == 0) {
+                    return suffix.resolve(resolveBaseGuid(suffixLen));
+                }
             }
         }
 

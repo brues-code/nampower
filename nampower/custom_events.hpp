@@ -100,6 +100,9 @@ namespace Nampower {
          ((std::is_integral<T>::value || std::is_enum<T>::value) && sizeof(T) <= 4)) &&
         AreEventArgs<Rest...>::value> {};
 
+    // self when guid is the active player's, else other
+    CustomEvent SelfOrOther(uint64_t guid, CustomEvent self, CustomEvent other);
+
     // Signals the event with printf-style arguments (%d, %s, %f), or does nothing while it has no slot
     template<typename... Args>
     void FireCustomEvent(CustomEvent event, const char *format, Args... args) {

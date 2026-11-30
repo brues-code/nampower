@@ -344,15 +344,15 @@ Parameters:
 ### AUTO_ATTACK_SELF and AUTO_ATTACK_OTHER
 Fire when auto attack damage is processed. "Self" fires when the active player is the attacker; "Other" fires someone other than the active player is the attacker.
 
-These events provide detailed information about auto attack rounds including damage, hit type (critical, glancing, crushing), victim state (dodged, parried, blocked), and mitigation amounts.
+These events provide detailed information about auto attack rounds including damage, hit type (critical, glancing, crushing), victim state (dodged, parried, blocked), and mitigation amounts. The values are those the client reads from the swing, after it reads it.
 
 Parameters:
 1.  string attackerGuid - attacker guid like "0xF5300000000000A5"
 2.  string targetGuid - target guid like "0xF5300000000000A5"
 3.  int totalDamage - total damage dealt by the attack
 4.  int hitInfo - bitfield containing hit flags (see below)
-5.  int victimState - state of the victim after the attack (see below)
-6.  int subDamageCount - number of damage components (usually 1, can be up to 3 for weapons with elemental damages and maybe other cases).  The sub-damage components are not provided in this event as they didn't seem that useful and limited to 9 parameters on events.
+5.  int victimState - state of the victim after the attack (see below). As the client shows it, a block that leaves no damage is VICTIMSTATE_BLOCKS (5).
+6.  int subDamageCount - number of damage components (usually 1, can be up to 3 for weapons with elemental damages and maybe other cases; the client keeps at most 5).  The sub-damage components are not provided in this event as they didn't seem that useful and limited to 9 parameters on events.
 7.  int blockedAmount - amount of damage blocked
 8.  int totalAbsorb - total damage absorbed across all sub-damage components
 9.  int totalResist - total damage resisted across all sub-damage components

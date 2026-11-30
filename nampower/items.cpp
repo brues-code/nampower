@@ -106,8 +106,16 @@ namespace Nampower {
     }
 
     uintptr_t *GetPlayerInventory() {
-        auto const playerUnit = game::GetObjectPtr(game::ClntObjMgrGetActivePlayerGuid());
+        auto const playerUnit = game::GetActivePlayerUnit();
         return playerUnit ? game::GetPlayerInventoryPtr(playerUnit) : nullptr;
+    }
+
+    game::CGItem_C *GetInventoryItem(uint32_t inventorySlot) {
+        auto const inventory = GetPlayerInventory();
+        if (!inventory) {
+            return nullptr;
+        }
+        return reinterpret_cast<CGBag_C_GetItemAtSlotT>(Offsets::CGBag_C_GetItemAtSlot)(inventory, inventorySlot);
     }
 
     uintptr_t *GetEquippedBag(int32_t bagIndex) {
@@ -126,27 +134,118 @@ namespace Nampower {
         return *reinterpret_cast<uint64_t *>(Offsets::BankGuid) != 0;
     }
 
-    PlayerItemSearchResult FindPlayerItem(uint32_t searchItemId, const char *searchItemName) {
-        ResolveCachedItemName(searchItemId, searchItemName);
-        auto const matches = [&](game::CGItem_C *item) {
-            return DoesItemMatch(game::GetItemId(item), searchItemId, searchItemName);
-        };
+    namespace {
+        using ItemMatch = std::function<bool(game::CGItem_C *)>;
 
-        auto result = FindItemInBags({EQUIPPED_BAG_INDEX, 0, 1, 2, 3, 4}, matches);
-        if (!result.found() && BankIsOpen()) {
-            result = FindItemInBags({BANK_BAG_INDEX, 5, 6, 7, 8, 9, 10}, matches);
+        // returns nonzero to stop the walk at item
+        using WalkInventoryCallbackT = int (__fastcall *)(game::CGItem_C *item, void *context);
+        // returns the item it stopped at, with the GUID of the list that holds it (the player's, or a bag's) and its
+        // slot in that list, or nullptr with both zeroed
+        using WalkInventoryT = game::CGItem_C *(__thiscall *)(uintptr_t *inventory, WalkInventoryCallbackT callback,
+                                                             void *context, uint64_t *ownerGuid, uint32_t *slot,
+                                                             uint32_t mask);
+
+        int __fastcall MatchItem(game::CGItem_C *item, void *context) {
+            return (*static_cast<const ItemMatch *>(context))(item) ? 1 : 0;
         }
-        if (!result.found()) {
-            result = FindItemInBags({KEYRING_BAG_INDEX}, matches);
+
+        // the bag and slot of a slot of the player's own inventory list
+        void SetPlayerListSlot(PlayerItemSearchResult &result, uint32_t inventorySlot) {
+            if (inventorySlot >= InventoryFirstSlot(KEYRING_BAG_INDEX)) {
+                result.bagIndex = KEYRING_BAG_INDEX;
+            } else if (inventorySlot >= InventoryFirstSlot(BANK_BAG_INDEX) && inventorySlot < 63) {
+                result.bagIndex = BANK_BAG_INDEX;
+            } else if (inventorySlot >= InventoryFirstSlot(0) && inventorySlot < InventoryFirstSlot(BANK_BAG_INDEX)) {
+                result.bagIndex = 0;
+            } else {
+                // the equipment, and the bags themselves in 19-22 and 63-68
+                result.bagIndex = EQUIPPED_BAG_INDEX;
+            }
+            result.slot = inventorySlot - InventoryFirstSlot(result.bagIndex);
         }
+    }
+
+    PlayerItemSearchResult FindInventoryItem(uint32_t mask, const ItemMatch &match) {
+        PlayerItemSearchResult result;
+        auto const inventory = GetPlayerInventory();
+        if (!inventory) {
+            return result;
+        }
+
+        uint64_t ownerGuid = 0;
+        uint32_t slot = 0;
+        result.item = reinterpret_cast<WalkInventoryT>(Offsets::WalkInventory)(
+            inventory, &MatchItem, const_cast<ItemMatch *>(&match), &ownerGuid, &slot, mask);
+        if (!result.item) {
+            return result;
+        }
+
+        if (ownerGuid == game::ClntObjMgrGetActivePlayerGuid()) {
+            SetPlayerListSlot(result, slot);
+            return result;
+        }
+
+        // the contents of one of the bags 1-10, the client's containers 0-9
+        auto const getContainerGuid = reinterpret_cast<GetContainerGuidT>(Offsets::GetContainerGuid);
+        for (int32_t bagIndex = 1; bagIndex <= 10; ++bagIndex) {
+            if (getContainerGuid(bagIndex - 1) == ownerGuid) {
+                result.bagIndex = bagIndex;
+                break;
+            }
+        }
+        result.slot = slot;
         return result;
     }
 
-    // the bags only: neither equipped items nor the bank
+    PlayerItemSearchResult FindPlayerItem(uint32_t searchItemId, const char *searchItemName) {
+        ResolveCachedItemName(searchItemId, searchItemName);
+        return FindInventoryItem(INVENTORY_CARRIED, [&](game::CGItem_C *item) {
+            return DoesItemMatch(game::GetItemId(item), searchItemId, searchItemName);
+        });
+    }
+
+    bool GetItemIdOrNameFromLuaParam(uintptr_t *luaState, int paramIndex, uint32_t &itemId, const char *&itemName) {
+        itemId = 0;
+        itemName = nullptr;
+        if (lua_isnumber(luaState, paramIndex)) {
+            itemId = static_cast<uint32_t>(lua_tonumber(luaState, paramIndex));
+            return true;
+        }
+        if (lua_isstring(luaState, paramIndex)) {
+            itemName = lua_tostring(luaState, paramIndex);
+            return true;
+        }
+        return false;
+    }
+
+    game::CGItem_C *FindEquippedTrinket(uint32_t itemIdOrSlot, const char *itemName) {
+        constexpr uint32_t kTopTrinketSlot = 12;
+        constexpr uint32_t kBottomTrinketSlot = 13;
+
+        if (!itemName) {
+            if (itemIdOrSlot == 1 || itemIdOrSlot == 13) {
+                return GetInventoryItem(kTopTrinketSlot);
+            }
+            if (itemIdOrSlot == 2 || itemIdOrSlot == 14) {
+                return GetInventoryItem(kBottomTrinketSlot);
+            }
+        }
+
+        ResolveCachedItemName(itemIdOrSlot, itemName);
+        for (auto const slot: {kTopTrinketSlot, kBottomTrinketSlot}) {
+            auto const item = GetInventoryItem(slot);
+            if (item && DoesItemMatch(game::GetItemId(item), itemIdOrSlot, itemName)) {
+                return item;
+            }
+        }
+        return nullptr;
+    }
+
+    // the bags and the backpack only: neither equipped items nor the bank
     PlayerItemSearchResult FindPlayerDisenchantItem(uint32_t itemId, uint32_t qualityBitmask, bool includeSoulbound) {
         auto const isBound = reinterpret_cast<CGItem_C_IsBoundT>(Offsets::CGItem_C_IsBound);
 
-        return FindItemInBags({0, 1, 2, 3, 4}, [&](game::CGItem_C *item) {
+        return FindInventoryItem(INVENTORY_BAG_SLOTS | INVENTORY_BACKPACK, [&](game::CGItem_C *item) {
             auto const currentItemId = game::GetItemId(item);
             if (itemId != 0 && currentItemId != itemId) {
                 return false;

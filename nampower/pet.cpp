@@ -43,8 +43,12 @@ namespace Nampower {
         return reinterpret_cast<uint32_t *>(Offsets::PetActionBarSlots);
     }
 
+    uint64_t GetActivePetGuid() {
+        return *reinterpret_cast<uint64_t *>(Offsets::ActivePetGuid);
+    }
+
     uint32_t GetActivePetDisplayId() {
-        auto const activePetGuid = *reinterpret_cast<uint64_t *>(Offsets::ActivePetGuid);
+        auto const activePetGuid = GetActivePetGuid();
         if (activePetGuid == 0) {
             return 0;
         }
@@ -124,6 +128,14 @@ namespace Nampower {
         }
     }
 
+    // the data saved in a greater demon's CVar
+    std::map<uint32_t, uint32_t> ReadAutocastData(const char *cvarName) {
+        const char *cvarDataPtr = GetStringCvar(cvarName);
+        std::map<uint32_t, uint32_t> autocastData;
+        ParseAutocastData(cvarDataPtr ? cvarDataPtr : "", autocastData);
+        return autocastData;
+    }
+
     // Saves value under key in the active greater demon's data: a bar slot's autocast state (1 on, 0 off) or
     // the reaction under kReactionKey
     void SaveGreaterDemonPreference(uint32_t key, uint32_t value) {
@@ -132,18 +144,11 @@ namespace Nampower {
             return;
         }
 
-        const char *cvarDataPtr = GetStringCvar(cvarName);
-        std::map<uint32_t, uint32_t> autocastData;
-        ParseAutocastData(cvarDataPtr ? cvarDataPtr : "", autocastData);
+        auto autocastData = ReadAutocastData(cvarName);
         autocastData[key] = value;
 
         std::string serialized = SerializeAutocastData(autocastData);
-        std::string lua = "SetCVar(\"";
-        lua += cvarName;
-        lua += "\",\"";
-        lua += serialized;
-        lua += "\")";
-        LuaCall(lua.c_str());
+        SetStringCvar(cvarName, serialized.c_str());
 
         DEBUG_LOG("Saved " << cvarName << "=" << serialized << " (key=" << key << ", value=" << value << ")");
     }
@@ -165,8 +170,7 @@ namespace Nampower {
         dataStore.Put(petGuid);
         dataStore.Put(slot);
         dataStore.Put(word);
-        dataStore.Finalize();
-        reinterpret_cast<ClientServices_SendT>(Offsets::ClientServices_Send)(&dataStore);
+        dataStore.Send();
     }
 
     // Sets the reaction as a press of its pet bar button does: the mode byte, then CMSG_PET_ACTION
@@ -179,8 +183,7 @@ namespace Nampower {
         dataStore.Put(petGuid);
         dataStore.Put((kReactionActionType << 24) | reaction);
         dataStore.Put(uint64_t(0));
-        dataStore.Finalize();
-        reinterpret_cast<ClientServices_SendT>(Offsets::ClientServices_Send)(&dataStore);
+        dataStore.Send();
     }
 
     void RestoreGreaterDemonAutocastPreferences() {
@@ -190,14 +193,12 @@ namespace Nampower {
             return;
         }
 
-        const char *cvarDataPtr = GetStringCvar(cvarName);
-        std::map<uint32_t, uint32_t> autocastData;
-        ParseAutocastData(cvarDataPtr ? cvarDataPtr : "", autocastData);
+        auto const autocastData = ReadAutocastData(cvarName);
         if (autocastData.empty()) {
             return;
         }
 
-        auto const petGuid = *reinterpret_cast<uint64_t *>(Offsets::ActivePetGuid);
+        auto const petGuid = GetActivePetGuid();
         if (petGuid == 0) {
             return;
         }
@@ -219,12 +220,12 @@ namespace Nampower {
 
     void __fastcall CGPetInfo_SetPetHook(void *thisptr, void *dummy_edx,
                               uint32_t guid1, uint32_t guid2) {
-        auto activePetGuid = *reinterpret_cast<uint64_t *>(Offsets::ActivePetGuid);
+        auto const activePetGuid = GetActivePetGuid();
 
         auto const origSetPet = CGPetInfo_SetPetOriginal;
         origSetPet(thisptr, dummy_edx, guid1, guid2);
 
-        uint64_t newPetGuid = *reinterpret_cast<uint64_t *>(Offsets::ActivePetGuid);
+        auto const newPetGuid = GetActivePetGuid();
         if (activePetGuid != newPetGuid) {
             DEBUG_LOG("Active pet guid changed from " << activePetGuid << " to " << newPetGuid);
 

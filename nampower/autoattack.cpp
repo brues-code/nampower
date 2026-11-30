@@ -11,102 +11,71 @@
 #include "logging.hpp"
 #include "registration.hpp"
 
+#include <cstddef>
+
 namespace Nampower {
     AttackRoundInfo_ReadPacketT AttackRoundInfo_ReadPacketOriginal = nullptr;
 
-    void TriggerAutoAttackEvent(uint64_t attackerGuid, uint64_t targetGuid, uint32_t totalDamage,
-                                uint32_t hitInfo, uint32_t victimState, uint8_t subDamageCount,
-                                uint32_t blockedAmount, uint32_t totalAbsorb, uint32_t totalResist) {
-
-        auto const activePlayerGuid = game::ClntObjMgrGetActivePlayerGuid();
-        auto eventToTrigger = CustomEvent::AUTO_ATTACK_OTHER;
-        if (attackerGuid == activePlayerGuid) {
-            eventToTrigger = CustomEvent::AUTO_ATTACK_SELF;
-        }
-
-        GuidString const attackerGuidStr{attackerGuid};
-        GuidString const targetGuidStr{targetGuid};
-
-        FireCustomEvent(
-            eventToTrigger,
-            "%s%s%d%d%d%d%d%d%d",
-            attackerGuidStr.c_str(),
-            targetGuidStr.c_str(),
-            totalDamage,
-            hitInfo,
-            victimState,
-            static_cast<uint32_t>(subDamageCount),
-            blockedAmount,
-            totalAbsorb,
-            totalResist);
-
-    }
-
-    void __fastcall AttackRoundInfo_ReadPacketHook(void *thisptr, void *dummy_edx,
-                                        CDataStore *param_2) {
-        auto const attackRoundInfoReadPacket = AttackRoundInfo_ReadPacketOriginal;
-        if (CustomEventHasListeners(CustomEvent::AUTO_ATTACK_SELF) ||
-            CustomEventHasListeners(CustomEvent::AUTO_ATTACK_OTHER)) {
-            // Save the read position to restore it later
-            auto const rpos = param_2->m_read;
-
-            // Parse the packet data
-            uint32_t hitInfo;
-            param_2->Get(hitInfo);
-
+    namespace {
+        // The swing record SMSG_ATTACKERSTATEUPDATE is read into (ReadAttackerState 0x625C60). The handler clears it
+        // first with every school -1, so the parts the message carried are those with a school.
+        struct AttackerState {
             uint64_t attackerGuid;
-            param_2->GetPackedGuid(attackerGuid);
-
-            uint64_t targetGuid;
-            param_2->GetPackedGuid(targetGuid);
-
+            uint64_t victimGuid;
+            uint32_t hitInfo;
             uint32_t totalDamage;
-            param_2->Get(totalDamage);
+            int32_t school[5];
+            uint8_t unk2C[0x28]; // the hit info 0x1 extras
+            float coefficient[5];
+            uint32_t damage[5];
+            uint32_t absorb[5];
+            int32_t resist[5];
+            uint32_t victimState; // 5 for a block that left no damage
+            uint32_t unkA8;
+            uint32_t unkAC;
+            uint32_t blocked;
+        };
+        static_assert(offsetof(AttackerState, school) == 0x18, "AttackerState::school");
+        static_assert(offsetof(AttackerState, coefficient) == 0x54, "AttackerState::coefficient");
+        static_assert(offsetof(AttackerState, absorb) == 0x7C, "AttackerState::absorb");
+        static_assert(offsetof(AttackerState, resist) == 0x90, "AttackerState::resist");
+        static_assert(offsetof(AttackerState, victimState) == 0xA4, "AttackerState::victimState");
+        static_assert(offsetof(AttackerState, blocked) == 0xB0, "AttackerState::blocked");
 
-            uint8_t subDamageCount;
-            param_2->Get(subDamageCount);
-
+        void TriggerAutoAttackEvent(const AttackerState &swing) {
+            uint32_t partCount = 0;
             uint32_t totalAbsorb = 0;
             uint32_t totalResist = 0;
-
-            // each sub damage is school, coefficient, damage, absorb and resist; the client reads all of them, so
-            // the fields after them are read from the right place
-            for (uint8_t i = 0; i < subDamageCount; i++) {
-                uint32_t school = 0, damage = 0, absorb = 0;
-                int32_t resist = 0;
-                float coefficient = 0;
-                param_2->Get(school);
-                param_2->Get(coefficient);
-                param_2->Get(damage);
-                param_2->Get(absorb);
-                param_2->Get(resist);
-
-                totalAbsorb += absorb;
-                totalResist += resist;
+            for (; partCount < 5 && swing.school[partCount] != -1; ++partCount) {
+                totalAbsorb += swing.absorb[partCount];
+                totalResist += swing.resist[partCount];
             }
 
-            uint32_t victimState;
-            param_2->Get(victimState);
+            GuidString const attackerGuidStr{swing.attackerGuid};
+            GuidString const targetGuidStr{swing.victimGuid};
 
-            uint32_t unused1;
-            param_2->Get(unused1);
-
-            uint32_t unused2;
-            param_2->Get(unused2);
-
-            uint32_t blockedAmount;
-            param_2->Get(blockedAmount);
-
-            // Reset read pointer for the original function
-            param_2->m_read = rpos;
-
-            // Trigger auto attack event
-            TriggerAutoAttackEvent(attackerGuid, targetGuid, totalDamage, hitInfo, victimState,
-                                   subDamageCount, blockedAmount, totalAbsorb, totalResist);
+            FireCustomEvent(
+                SelfOrOther(swing.attackerGuid, CustomEvent::AUTO_ATTACK_SELF, CustomEvent::AUTO_ATTACK_OTHER),
+                "%s%s%d%d%d%d%d%d%d",
+                attackerGuidStr.c_str(),
+                targetGuidStr.c_str(),
+                swing.totalDamage,
+                swing.hitInfo,
+                swing.victimState,
+                partCount,
+                swing.blocked,
+                totalAbsorb,
+                totalResist);
         }
+    }
 
-        // Call original function
-        attackRoundInfoReadPacket(thisptr, dummy_edx, param_2);
+    void __fastcall AttackRoundInfo_ReadPacketHook(void *thisptr, void *dummy_edx, CDataStore *packet) {
+        AttackRoundInfo_ReadPacketOriginal(thisptr, dummy_edx, packet);
+
+        if (CustomEventHasListeners(CustomEvent::AUTO_ATTACK_SELF) ||
+            CustomEventHasListeners(CustomEvent::AUTO_ATTACK_OTHER)) {
+            TriggerAutoAttackEvent(*static_cast<const AttackerState *>(thisptr));
+        }
     }
 
     const HookRegistration kHooks[] = {

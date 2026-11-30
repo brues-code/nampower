@@ -16,9 +16,8 @@ namespace Nampower {
 
     void TriggerSpellChannelStartEvent(uint32_t spellId, int32_t duration) {
 
-        auto playerGuid = game::ClntObjMgrGetActivePlayerGuid();
-        auto playerUnit = game::GetObjectPtr(playerGuid);
-        auto unitTargetGuid = game::UnitGetTargetGuid(playerUnit); // channel target guid gets updated later
+        // the channel target GUID is set later
+        auto const unitTargetGuid = game::UnitGetTargetGuid(game::GetActivePlayerUnit());
 
         GuidString const targetGuidStr{unitTargetGuid};
 

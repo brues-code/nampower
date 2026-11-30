@@ -46,16 +46,8 @@ namespace Nampower {
     }
 
     uint32_t __fastcall Script_GetQuestLogQuestIds(uintptr_t *luaState) {
-        bool useCopy = false;
-        if (lua_isnumber(luaState, 1)) {
-            useCopy = static_cast<int>(lua_tonumber(luaState, 1)) != 0;
-        }
-
-        if (useCopy) {
-            lua_newtable(luaState);
-        } else {
-            GetTableRef(luaState, questLogQuestIdsTableRef);
-        }
+        auto const useCopy = LuaCopyRequested(luaState, 1);
+        PushResultTable(luaState, useCopy, questLogQuestIdsTableRef);
 
         auto rowCount = *reinterpret_cast<uint32_t *>(Offsets::QuestLogEntryCount);
         if (rowCount > kQuestLogMaxRows) {
@@ -76,12 +68,7 @@ namespace Nampower {
         }
 
         if (!useCopy) {
-            for (uint32_t i = questCount + 1; i <= questLogQuestIdsCount; ++i) {
-                lua_pushnumber(luaState, static_cast<double>(i));
-                lua_pushnil(luaState);
-                lua_settable(luaState, -3);
-            }
-            questLogQuestIdsCount = questCount;
+            ClearStaleArrayEntries(luaState, questCount, questLogQuestIdsCount);
         }
 
         return 1;

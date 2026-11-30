@@ -16,9 +16,6 @@ namespace Nampower {
     // Reusable table reference to reduce memory allocations
     static int cooldownDetailTableRef = LUA_REFNIL;
 
-    // the item spell trigger of an on-use spell
-    constexpr int32_t kItemSpellTriggerOnUse = 0;
-
     static_assert(offsetof(game::SpellRec, Category) == 0x8, "SpellRec::Category");
     static_assert(offsetof(game::SpellRec, Effect) == 0xF4, "SpellRec::Effect");
     static_assert(offsetof(game::SpellRec, StartRecoveryCategory) == 0x274, "SpellRec::StartRecoveryCategory");
@@ -35,14 +32,8 @@ namespace Nampower {
 
     // True when a SpellCategory record has flag 2, whose cooldowns SpellHistory::GetCooldown applies to every spell
     static bool IsCategorySharedByAllSpells(uint32_t category) {
-        auto const maxId = *reinterpret_cast<int32_t *>(Offsets::SpellCategoryDBMaxId);
-        if (static_cast<int32_t>(category) < 0 || static_cast<int32_t>(category) > maxId) {
-            return false;
-        }
-
-        auto const records = *reinterpret_cast<uintptr_t **>(Offsets::SpellCategoryDBArray);
-        auto const record = records[category];
-        return record != 0 && (*reinterpret_cast<const uint32_t *>(record + 4) & 2) != 0;
+        auto const record = game::GetDbRecord<uint8_t>(Offsets::SpellCategoryDB, category);
+        return record && (*reinterpret_cast<const uint32_t *>(record + 4) & 2) != 0;
     }
 
     // The cooldown of a spell, or of an item's spell, leg by leg as SpellHistory::GetCooldown (0x6E13E0) reads
@@ -208,7 +199,7 @@ namespace Nampower {
                 detail.categoryDurationMs = static_cast<uint32_t>(itemStats->m_spellCategoryCooldown[i]);
             }
 
-            if (itemStats->m_spellTrigger[i] == kItemSpellTriggerOnUse) {
+            if (itemStats->m_spellTrigger[i] == game::ITEM_SPELLTRIGGER_ON_USE) {
                 detail.itemHasActiveSpell = true;
                 detail.itemActiveSpellId = spellId;
             } else {
@@ -227,7 +218,7 @@ namespace Nampower {
         // the item's first on-use spell, as GetItemCooldown (0x6E2ED0) picks it
         if (auto const itemStats = GetItemStats(itemId)) {
             for (int i = 0; i < 5; ++i) {
-                if (itemStats->m_spellID[i] > 0 && itemStats->m_spellTrigger[i] == kItemSpellTriggerOnUse) {
+                if (itemStats->m_spellID[i] > 0 && itemStats->m_spellTrigger[i] == game::ITEM_SPELLTRIGGER_ON_USE) {
                     return GetItemSpellCooldownDetail(itemId, static_cast<uint32_t>(itemStats->m_spellID[i]));
                 }
             }
@@ -267,67 +258,15 @@ namespace Nampower {
         return 1;
     }
 
-    static bool TrinketMatches(uint32_t itemId, uint32_t searchItemId, const char *searchItemName) {
-        if (searchItemId != 0) {
-            return itemId == searchItemId;
-        }
-
-        if (searchItemName) {
-            auto itemStats = GetItemStats(itemId);
-            if (itemStats && itemStats->m_displayName[0]) {
-                return _stricmp(itemStats->m_displayName[0], searchItemName) == 0;
-            }
-        }
-
-        return false;
-    }
-
     uint32_t __fastcall Script_GetTrinketCooldown(uintptr_t *luaState) {
-        if (!lua_isnumber(luaState, 1) && !lua_isstring(luaState, 1)) {
+        uint32_t itemIdOrSlot;
+        const char *itemName;
+        if (!GetItemIdOrNameFromLuaParam(luaState, 1, itemIdOrSlot, itemName)) {
             lua_error(luaState, "Usage: GetTrinketCooldown(slot|itemIdOrName)");
             return 0;
         }
 
-        uint32_t trinketInvSlot = 0;
-        uint32_t searchItemId = 0;
-        const char *searchItemName = nullptr;
-
-        if (lua_isnumber(luaState, 1)) {
-            auto param = static_cast<uint32_t>(lua_tonumber(luaState, 1));
-            if (param == 1 || param == 13) {
-                trinketInvSlot = 12;
-            } else if (param == 2 || param == 14) {
-                trinketInvSlot = 13;
-            } else {
-                searchItemId = param;
-            }
-        } else {
-            searchItemName = lua_tostring(luaState, 1);
-        }
-
-        auto const getBagItem = reinterpret_cast<CGBag_C_GetItemAtSlotT>(Offsets::CGBag_C_GetItemAtSlot);
-        auto playerGuid = game::ClntObjMgrGetActivePlayerGuid();
-        auto playerUnit = game::GetObjectPtr(playerGuid);
-        if (!playerUnit) {
-            lua_pushnumber(luaState, -1);
-            return 1;
-        }
-
-        auto inventory = game::GetPlayerInventoryPtr(playerUnit);
-
-        game::CGItem_C *item = nullptr;
-
-        if (trinketInvSlot == 12 || trinketInvSlot == 13) {
-            item = getBagItem(inventory, trinketInvSlot);
-        } else {
-            for (uint32_t invSlot: {12u, 13u}) {
-                auto candidate = getBagItem(inventory, invSlot);
-                if (candidate && TrinketMatches(game::GetItemId(candidate), searchItemId, searchItemName)) {
-                    item = candidate;
-                    break;
-                }
-            }
-        }
+        auto const item = FindEquippedTrinket(itemIdOrSlot, itemName);
 
         // an empty slot, or a trinket that is not equipped
         if (!item) {

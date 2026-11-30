@@ -12,10 +12,7 @@
 
 namespace Nampower {
     static uint32_t GetPlayerMovementFlags() {
-        auto playerGuid = game::ClntObjMgrGetActivePlayerGuid();
-        if (playerGuid == 0) return 0;
-
-        auto unit = game::GetObjectPtr(playerGuid);
+        auto const unit = game::GetActivePlayerUnit();
         if (!unit) return 0;
 
         // Movement flags are at offset 0x9E8 from unit base (divide by 4 for uintptr_t* indexing)
@@ -163,10 +160,7 @@ namespace Nampower {
         dataStore.Put(CMSG_LEARN_TALENT);
         dataStore.Put(static_cast<uint32_t>(talentId));
         dataStore.Put(static_cast<uint32_t>(requestedRank0Index));
-        dataStore.Finalize();
-
-        auto const clientServicesSend = reinterpret_cast<ClientServices_SendT>(Offsets::ClientServices_Send);
-        clientServicesSend(&dataStore);
+        dataStore.Send();
 
         lua_pushnumber(luaState, 1);
         return 1;
@@ -181,7 +175,10 @@ namespace Nampower {
             return 0;
         }
 
-        if (ConvertSpellIdToSpellSlot(DISENCHANT_SPELL_ID, 0) < 0) {
+        using KnowsSpellT = bool (__thiscall *)(uintptr_t *unit, uint32_t spellId);
+        auto const playerUnit = game::GetActivePlayerUnit();
+        if (!playerUnit ||
+            !reinterpret_cast<KnowsSpellT>(Offsets::CGUnit_C_KnowsSpell)(playerUnit, DISENCHANT_SPELL_ID)) {
             lua_error(luaState, "You do not have the Disenchant spell");
             return 0;
         }
@@ -240,6 +237,16 @@ namespace Nampower {
         return 1;
     }
 
+    // shows text in chat as a system line, as the client shows its own notices (the ready check's, for one)
+    static void AddSystemChatLine(const char *text) {
+        using AddChatLineT = void (__fastcall *)(const char *text, game::CHAT_COMMAND_ID type, const char *sender,
+                                                 uint32_t language, const char *channel, const char *name2,
+                                                 const char *tag, uint64_t bubbleGuid, uint32_t rank,
+                                                 uint64_t reportGuid);
+        reinterpret_cast<AddChatLineT>(Offsets::AddChatLine)(text, game::CHAT_CMD_SYSTEM, nullptr, 0, nullptr, nullptr,
+                                                             nullptr, 0, 0, 0);
+    }
+
     bool TryDisenchant() {
         DEBUG_LOG("Trying disenchant with quality filter " << gDisenchantQuality << " itemId " << gDisenchantItemId);
         if (gDisenchantQuality == 0 && gDisenchantItemId == 0) {
@@ -252,7 +259,7 @@ namespace Nampower {
 
         if (!itemSearchResult.found()) {
             DEBUG_LOG("No disenchantable item found, stopping disenchant");
-            LuaCall("DEFAULT_CHAT_FRAME:AddMessage(\"No more items to disenchant.\")");
+            AddSystemChatLine("No more items to disenchant.");
             ResetDisenchantState();
             return false;
         }
@@ -265,21 +272,20 @@ namespace Nampower {
         }
         uint64_t itemGuid = item->object.m_obj->m_guid;
 
-        auto playerGuid = game::ClntObjMgrGetActivePlayerGuid();
-        auto playerUnit = game::GetObjectPtr(playerGuid);
-
+        auto const playerUnit = game::GetActivePlayerUnit();
         if (!playerUnit) {
             DEBUG_LOG("No player unit, stopping disenchant");
             ResetDisenchantState();
             return false;
         }
 
-        char luaCode[256];
-        snprintf(luaCode, sizeof(luaCode),
-                 "local itemLink = GetContainerItemLink(%d, %d); "
-                 "if itemLink then DEFAULT_CHAT_FRAME:AddMessage(\"Disenchanting \" .. itemLink .. \" move during cast to cancel.\") end",
-                 itemSearchResult.bagIndex, itemSearchResult.slot + 1);
-        LuaCall(luaCode);
+        using ItemObjectLinkT = const char *(__thiscall *)(game::CGItem_C *item);
+        if (auto const itemLink = reinterpret_cast<ItemObjectLinkT>(Offsets::ItemObjectLink)(item)) {
+            std::string message = "Disenchanting ";
+            message += itemLink;
+            message += " move during cast to cancel.";
+            AddSystemChatLine(message.c_str());
+        }
 
         auto currentTime = GetTime();
         gNextDisenchantTimeMs = currentTime + 5000;
@@ -289,7 +295,7 @@ namespace Nampower {
 
         if (!success) {
             DEBUG_LOG("Cast failed, stopping disenchant");
-            LuaCall("DEFAULT_CHAT_FRAME:AddMessage(\"Disenchant interrupted or failed.\")");
+            AddSystemChatLine("Disenchant interrupted or failed.");
             ResetDisenchantState();
             return false;
         }

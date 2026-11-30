@@ -43,6 +43,12 @@ namespace Nampower {
     void CDataStore::Get(uint64_t &val) { Read(this, Offsets::CDataStore_GetGuid, val); }
     void CDataStore::Get(float &val) { Read(this, Offsets::CDataStore_GetFloat, val); }
 
+    void CDataStore::Send() {
+        Finalize();
+        using ClientServicesSendT = void (__fastcall *)(CDataStore *message);
+        reinterpret_cast<ClientServicesSendT>(Offsets::ClientServices_Send)(this);
+    }
+
     void CDataStore::GetPackedGuid(uint64_t &val) {
         using GetPackGuidT = void (__fastcall *)(CDataStore *store, uint64_t *out);
         reinterpret_cast<GetPackGuidT>(Offsets::CDataStore_GetPackGuid)(this, &val);

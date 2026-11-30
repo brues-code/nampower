@@ -108,34 +108,20 @@ namespace Nampower {
         return true;
     }
 
-    static bool AppendTooltipDurationText(char *buffer,
-                                          size_t bufferSize,
-                                          const char *label,
-                                          uint32_t durationMs) {
+    // Appends " label: " and the duration, in tenths of minutes from a minute up and else in whole seconds, each
+    // followed by its unit
+    static bool AppendTooltipDurationText(char *buffer, size_t bufferSize, const char *label, uint32_t durationMs,
+                                          const char *minuteUnit, const char *secondUnit) {
         if (durationMs == 0) {
             return false;
         }
 
         char text[32] = "";
         if (durationMs >= 60000) {
-            std::snprintf(text, sizeof(text), " %s: %.1f min", label, durationMs / 60000.0f);
+            std::snprintf(text, sizeof(text), " %s: %.1f%s", label, durationMs / 60000.0f, minuteUnit);
         } else {
-            std::snprintf(text, sizeof(text), " %s: %u sec", label, static_cast<uint32_t>((durationMs + 500) / 1000));
-        }
-
-        return AppendTooltipText(buffer, bufferSize, text);
-    }
-
-    static bool AppendTooltipIcdText(char *buffer, size_t bufferSize, uint32_t durationMs) {
-        if (durationMs == 0) {
-            return false;
-        }
-
-        char text[24] = "";
-        if (durationMs >= 60000) {
-            std::snprintf(text, sizeof(text), " ICD: %.1fm", durationMs / 60000.0f);
-        } else {
-            std::snprintf(text, sizeof(text), " ICD: %us", static_cast<uint32_t>((durationMs + 500) / 1000));
+            std::snprintf(text, sizeof(text), " %s: %u%s", label, static_cast<uint32_t>((durationMs + 500) / 1000),
+                          secondUnit);
         }
 
         return AppendTooltipText(buffer, bufferSize, text);
@@ -191,14 +177,14 @@ namespace Nampower {
 
         // Add item cooldown if on use spell
         if (gActiveTooltipItemId != 0) {
-            AppendTooltipDurationText(buffer,
-                                      static_cast<size_t>(bufferSize),
-                                      "CD",
-                                      GetTooltipItemCooldownDurationMs(gActiveTooltipItemId, spellRec->Id));
+            AppendTooltipDurationText(buffer, static_cast<size_t>(bufferSize), "CD",
+                                      GetTooltipItemCooldownDurationMs(gActiveTooltipItemId, spellRec->Id),
+                                      " min", " sec");
         }
 
         // Add ICD if available
-        AppendTooltipIcdText(buffer, static_cast<size_t>(bufferSize), GetKnownSpellIcdDurationMs(spellRec->Id));
+        AppendTooltipDurationText(buffer, static_cast<size_t>(bufferSize), "ICD",
+                                  GetKnownSpellIcdDurationMs(spellRec->Id), "m", "s");
 
         // Add proc chance from dbc if available
         AppendTooltipProcChanceText(buffer, static_cast<size_t>(bufferSize), spellRec->procChance);

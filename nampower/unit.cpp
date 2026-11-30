@@ -77,9 +77,7 @@ namespace Nampower {
             names.guid = guid;
 
             uint64_t playerGuid = game::ClntObjMgrGetActivePlayerGuid();
-            if (playerGuid == 0) return names;
-
-            uintptr_t *playerObj = game::GetObjectPtr(playerGuid);
+            uintptr_t *playerObj = game::GetActivePlayerUnit();
             if (!playerObj) return names;
 
             names.player = guid == playerGuid;
@@ -126,7 +124,7 @@ namespace Nampower {
             auto const npcGuid = *reinterpret_cast<uint64_t *>(Offsets::NpcGuidLow);
             names.npc = npcGuid != 0 && guid == npcGuid;
 
-            auto const mouseoverGuid = *reinterpret_cast<uint64_t *>(Offsets::MouseoverGuidLow);
+            auto const mouseoverGuid = *reinterpret_cast<uint64_t *>(Offsets::MouseoverGuid);
             names.mouseover = mouseoverGuid != 0 && guid == mouseoverGuid;
 
             return names;
@@ -307,9 +305,8 @@ namespace Nampower {
 
         GuidString const unitGuidStr{unitGuid};
 
-        auto event = CustomEvent::ENVIRONMENTAL_DMG_OTHER;
-        if (unitGuid == game::ClntObjMgrGetActivePlayerGuid())
-            event = CustomEvent::ENVIRONMENTAL_DMG_SELF;
+        auto const event = SelfOrOther(unitGuid, CustomEvent::ENVIRONMENTAL_DMG_SELF,
+                                       CustomEvent::ENVIRONMENTAL_DMG_OTHER);
 
         FireCustomEvent(
             event,
@@ -332,9 +329,7 @@ namespace Nampower {
         GuidString const unitGuidStr{*unitGuid};
         GuidString const targetGuidStr{targetGuid ? *targetGuid : 0};
 
-        auto event = CustomEvent::DAMAGE_SHIELD_OTHER;
-        if (*unitGuid == game::ClntObjMgrGetActivePlayerGuid())
-            event = CustomEvent::DAMAGE_SHIELD_SELF;
+        auto const event = SelfOrOther(*unitGuid, CustomEvent::DAMAGE_SHIELD_SELF, CustomEvent::DAMAGE_SHIELD_OTHER);
 
         FireCustomEvent(
             event,

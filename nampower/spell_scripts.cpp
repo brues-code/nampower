@@ -39,7 +39,7 @@ namespace Nampower {
         auto const autoRepeatingSpellId = reinterpret_cast<uint32_t *>(Offsets::AutoRepeatingSpellId);
         lua_pushnumber(luaState, *autoRepeatingSpellId);
 
-        auto playerUnit = game::GetObjectPtr(game::ClntObjMgrGetActivePlayerGuid());
+        auto const playerUnit = game::GetActivePlayerUnit();
         if (isCasting) {
             lua_pushnumber(luaState, 1);
         } else {
@@ -58,8 +58,9 @@ namespace Nampower {
             lua_pushnumber(luaState, 0);
         }
 
-        // auto attacking: the uint32 at byte 0xC48 of the player unit
-        if (playerUnit && *reinterpret_cast<uint32_t *>(playerUnit + 0x312) > 0) {
+        // auto attacking: CGUnit_C::HasAttackTarget, the attack target GUID at byte 0xC48 being set
+        using HasAttackTargetT = bool (__thiscall *)(uintptr_t *unit);
+        if (playerUnit && reinterpret_cast<HasAttackTargetT>(Offsets::CGUnit_C_HasAttackTarget)(playerUnit)) {
             lua_pushnumber(luaState, 1);
         } else {
             lua_pushnumber(luaState, 0);
@@ -138,23 +139,14 @@ namespace Nampower {
             return 0;
         }
 
-        int32_t iconId = static_cast<int32_t>(lua_tonumber(luaState, 1));
-
-        int32_t maxIconId = *reinterpret_cast<int32_t *>(Offsets::SpellIconDBMaxId);
-        uintptr_t *iconArray = *reinterpret_cast<uintptr_t **>(Offsets::SpellIconDBArray);
-
-        if (iconId < 0 || iconId > maxIconId) {
+        auto const iconEntry = game::GetDbRecord<uint8_t>(Offsets::SpellIconDB,
+                                                       static_cast<uint32_t>(lua_tonumber(luaState, 1)));
+        if (!iconEntry) {
             lua_pushnil(luaState);
             return 1;
         }
 
-        uintptr_t iconEntry = reinterpret_cast<uintptr_t *>(iconArray)[iconId];
-        if (iconEntry == 0) {
-            lua_pushnil(luaState);
-            return 1;
-        }
-
-        char *texturePath = *reinterpret_cast<char **>(iconEntry + 4);
+        auto const texturePath = *reinterpret_cast<const char *const *>(iconEntry + 4);
         if (texturePath && texturePath[0] != '\0' && !strstr(texturePath, "QuestionMark")) {
             lua_pushstring(luaState, texturePath);
         } else {
@@ -164,15 +156,17 @@ namespace Nampower {
         return 1;
     }
 
+    // Runs a client Lua function with a cast flag (gNoQueueCast or gForceQueueCast) set for the casts it makes
+    static uint32_t CallWithCastFlag(uintptr_t *luaState, bool &flag, Offsets function) {
+        flag = true;
+        auto const result = reinterpret_cast<LuaScriptT>(function)(luaState);
+        flag = false;
+        return result;
+    }
+
     uint32_t __fastcall Script_CastSpellByNameNoQueue(uintptr_t *luaState) {
         DEBUG_LOG("Casting next spell without queuing");
-        // turn on forceQueue and then call regular CastSpellByName
-        gNoQueueCast = true;
-        auto const Script_CastSpellByName = reinterpret_cast<LuaScriptT>(Offsets::Script_CastSpellByName);
-        auto result = Script_CastSpellByName(luaState);
-        gNoQueueCast = false;
-
-        return result;
+        return CallWithCastFlag(luaState, gNoQueueCast, Offsets::Script_CastSpellByName);
     }
 
     uint32_t __fastcall Script_CastSpellByNameHook(uintptr_t *luaState) {
@@ -237,23 +231,12 @@ namespace Nampower {
         }
 
         DEBUG_LOG("Casting next spell without queuing");
-        gNoQueueCast = true;
-        auto const scriptCastSpell = reinterpret_cast<LuaScriptT>(Offsets::Script_CastSpell);
-        auto result = scriptCastSpell(luaState);
-        gNoQueueCast = false;
-
-        return result;
+        return CallWithCastFlag(luaState, gNoQueueCast, Offsets::Script_CastSpell);
     }
 
     uint32_t __fastcall Script_QueueSpellByName(uintptr_t *luaState) {
         DEBUG_LOG("Force queuing next cast spell");
-        // turn on forceQueue and then call regular CastSpellByName
-        gForceQueueCast = true;
-        auto const Script_CastSpellByName = reinterpret_cast<LuaScriptT>(Offsets::Script_CastSpellByName);
-        auto result = Script_CastSpellByName(luaState);
-        gForceQueueCast = false;
-
-        return result;
+        return CallWithCastFlag(luaState, gForceQueueCast, Offsets::Script_CastSpellByName);
     }
 
     uint32_t __fastcall Script_SpellStopCastingHook(uintptr_t *luaState) {
@@ -305,142 +288,71 @@ namespace Nampower {
     }
 
     uint32_t __fastcall Script_IsSpellInRange(uintptr_t *luaState) {
-        auto param1IsString = lua_isstring(luaState, 1);
-        auto param1IsNumber = lua_isnumber(luaState, 1);
-        if (param1IsString || param1IsNumber) {
-            uint32_t spellId = 0;
-
-            if (param1IsNumber) {
-                spellId = uint32_t(lua_tonumber(luaState, 1));
-
-                if (spellId == 0) {
-                    lua_error(luaState, "Unable to parse spell id");
-                    return 0;
-                }
-            } else {
-                auto const spellName = lua_tostring(luaState, 1);
-
-                spellId = GetSpellIdFromSpellName(spellName);
-                if (spellId == 0) {
-                    lua_error(luaState,
-                              "Unable to determine spell id from spell name, possibly because it isn't in your spell book.  Try IsSpellInRange(SPELL_ID) instead");
-                    return 0;
-                }
-            }
-
-            auto spell = game::GetSpellInfo(spellId);
-            if (spell) {
-                if (!HasRangeCheckedTarget(spell)) {
-                    lua_pushnumber(luaState, -1.0);
-                    return 1;
-                }
-
-                auto const target = lua_isstring(luaState, 2) ? lua_tostring(luaState, 2) : "target";
-                uint64_t targetGUID = GetUnitGuidFromString(target);
-                // The range check measures the locked target for GUID 0 and answers 1 for a GUID with no object
-                // (CheckSpellTargetRange 0x6E4440), so a unit that is not there is out of range here
-                if (targetGUID == 0 || !game::ClntObjMgrObjectPtr(game::TYPEMASK_UNIT, targetGUID)) {
-                    lua_pushnumber(luaState, 0);
-                    return 1;
-                }
-
-                const auto playerGuid = game::ClntObjMgrGetActivePlayerGuid();
-                if (playerGuid == 0) {
-                    lua_error(luaState, "IsSpellInRange: active player not available");
-                    return 0;
-                }
-
-                auto playerUnit = game::GetObjectPtr(playerGuid);
-                if (!playerUnit) {
-                    lua_error(luaState, "IsSpellInRange: active player unit not available");
-                    return 0;
-                }
-
-                auto const RangeCheckSelected = reinterpret_cast<RangeCheckSelectedT>(Offsets::RangeCheckSelected);
-                auto result = RangeCheckSelected(playerUnit, spell, targetGUID, '\0') != 0;
-
-                // The client gives on-next-swing spells a flat 0-100 yard range without reading their range
-                // row (GetMinMaxRange 0x6E3480), so they would pass anywhere within 100 yards. They land on
-                // the next melee swing, so measure them with the swing range instead.
-                if (result && (spell->Attributes & (game::SPELL_ATTR_ON_NEXT_SWING_1 |
-                                                    game::SPELL_ATTR_ON_NEXT_SWING_2))) {
-                    auto const targetUnit = targetGUID
-                                                ? game::ClntObjMgrObjectPtr(game::TYPEMASK_UNIT, targetGUID)
-                                                : nullptr;
-                    if (targetUnit) {
-                        result = UnitInMeleeRange(playerUnit, targetUnit);
-                    }
-                }
-
-                if (result) {
-                    lua_pushnumber(luaState, 1.0);
-                } else {
-                    lua_pushnumber(luaState, 0);
-                }
-                return 1;
-            } else {
-                lua_error(luaState, "Spell not found");
-            }
-        } else {
-            lua_error(luaState, "Usage: IsSpellInRange(spellName)");
+        auto const spellId = GetSpellIdFromLuaParam(luaState, 1, "IsSpellInRange");
+        if (spellId == 0) {
+            return 0;
         }
 
-        return 0;
+        auto const spell = game::GetSpellInfo(spellId);
+        if (!spell) {
+            lua_error(luaState, "Spell not found");
+            return 0;
+        }
+
+        if (!HasRangeCheckedTarget(spell)) {
+            lua_pushnumber(luaState, -1.0);
+            return 1;
+        }
+
+        auto const target = lua_isstring(luaState, 2) ? lua_tostring(luaState, 2) : "target";
+        auto const targetGUID = GetUnitGuidFromString(target);
+        // The range check measures the locked target for GUID 0 and answers 1 for a GUID with no object
+        // (CheckSpellTargetRange 0x6E4440), so a unit that is not there is out of range here
+        auto const targetUnit = targetGUID ? game::ClntObjMgrObjectPtr(game::TYPEMASK_UNIT, targetGUID) : nullptr;
+        if (!targetUnit) {
+            lua_pushnumber(luaState, 0);
+            return 1;
+        }
+
+        auto const playerUnit = game::GetActivePlayerUnit();
+        if (!playerUnit) {
+            lua_error(luaState, "IsSpellInRange: active player unit not available");
+            return 0;
+        }
+
+        auto const RangeCheckSelected = reinterpret_cast<RangeCheckSelectedT>(Offsets::RangeCheckSelected);
+        auto result = RangeCheckSelected(playerUnit, spell, targetGUID, '\0') != 0;
+
+        // The client gives on-next-swing spells a flat 0-100 yard range without reading their range
+        // row (GetMinMaxRange 0x6E3480), so they would pass anywhere within 100 yards. They land on
+        // the next melee swing, so measure them with the swing range instead.
+        if (result && (spell->Attributes & (game::SPELL_ATTR_ON_NEXT_SWING_1 | game::SPELL_ATTR_ON_NEXT_SWING_2))) {
+            result = UnitInMeleeRange(playerUnit, targetUnit);
+        }
+
+        lua_pushnumber(luaState, result ? 1 : 0);
+        return 1;
     }
 
     uint32_t __fastcall Script_IsSpellUsable(uintptr_t *luaState) {
-        auto param1IsString = lua_isstring(luaState, 1);
-        auto param1IsNumber = lua_isnumber(luaState, 1);
-
-        if (param1IsString || param1IsNumber) {
-            uint32_t spellId = 0;
-
-            if (param1IsNumber) {
-                spellId = uint32_t(lua_tonumber(luaState, 1));
-
-                if (spellId == 0) {
-                    lua_error(luaState, "Unable to parse spell id");
-                    return 0;
-                }
-            } else {
-                auto const spellName = lua_tostring(luaState, 1);
-
-                spellId = GetSpellIdFromSpellName(spellName);
-                if (spellId == 0) {
-                    lua_error(luaState,
-                              "Unable to determine spell id from spell name, possibly because it isn't in your spell book.  Try IsSpellUsable(SPELL_ID) instead");
-                    return 0;
-                }
-            }
-
-            auto spell = game::GetSpellInfo(spellId);
-            if (spell) {
-                auto const IsSpellUsable = reinterpret_cast<Spell_C_IsSpellUsableT>(Offsets::Spell_C_IsSpellUsable);
-
-                uint32_t outOfMana = 0;
-                auto const result = IsSpellUsable(spell, &outOfMana) & 0xFF;
-
-                if (result != 0) {
-                    lua_pushnumber(luaState, 1.0);
-                } else {
-                    lua_pushnumber(luaState, 0);
-                }
-
-                if (outOfMana) {
-                    lua_pushnumber(luaState, 1.0);
-                } else {
-                    lua_pushnumber(luaState, 0);
-                }
-
-                return 2;
-            } else {
-                lua_error(luaState, "Spell not found");
-            }
-        } else {
-            lua_error(luaState, "Usage: IsSpellUsable(spellName)");
+        auto const spellId = GetSpellIdFromLuaParam(luaState, 1, "IsSpellUsable");
+        if (spellId == 0) {
+            return 0;
         }
 
-        return 0;
+        auto const spell = game::GetSpellInfo(spellId);
+        if (!spell) {
+            lua_error(luaState, "Spell not found");
+            return 0;
+        }
+
+        auto const IsSpellUsable = reinterpret_cast<Spell_C_IsSpellUsableT>(Offsets::Spell_C_IsSpellUsable);
+        uint32_t outOfMana = 0;
+        auto const result = IsSpellUsable(spell, &outOfMana) & 0xFF;
+
+        lua_pushnumber(luaState, result != 0 ? 1 : 0);
+        lua_pushnumber(luaState, outOfMana ? 1 : 0);
+        return 2;
     }
 
     uint32_t __fastcall Script_GetSpellIdForName(uintptr_t *luaState) {
@@ -462,9 +374,9 @@ namespace Nampower {
             auto const spell = game::GetSpellInfo(spellId);
 
             if (spell) {
-                auto const language = *reinterpret_cast<std::uint32_t *>(Offsets::Language);
-                lua_pushstring(luaState, (char *) spell->Name[language]);
-                lua_pushstring(luaState, (char *) spell->Rank[language]);
+                auto const language = game::GetLanguage();
+                lua_pushstring(luaState, spell->Name[language]);
+                lua_pushstring(luaState, spell->Rank[language]);
                 return 2;
             } else {
                 DEBUG_LOG("Spell not found for id: " << spellId);
@@ -503,37 +415,17 @@ namespace Nampower {
         }
 
         uint32_t spellId = static_cast<uint32_t>(lua_tonumber(luaState, 1));
+        auto const useCopy = LuaCopyRequested(luaState, 2);
 
-        // Check for optional copy parameter
-        bool useCopy = false;
-        if (lua_isnumber(luaState, 2)) {
-            useCopy = static_cast<int>(lua_tonumber(luaState, 2)) != 0;
-        }
-
-        // Get spell info
         auto spell = game::GetSpellInfo(spellId);
         if (!spell) {
             lua_pushnil(luaState);
             return 1;
         }
 
-        // Create new table or get reusable table based on copy parameter
-        if (useCopy) {
-            lua_newtable(luaState);
-        } else {
-            GetTableRef(luaState, spellRecTableRef);
-        }
-
+        PushResultTable(luaState, useCopy, spellRecTableRef);
         PushAllFields(luaState, spell, spellRecFieldSet, useCopy ? nullptr : &spellRecNestedArrayRefs);
-
-        // Push string fields manually (require language)
-        auto const language = *reinterpret_cast<uint32_t *>(Offsets::Language);
-        PushTableValue(luaState, "name", spell->Name[language] ? spell->Name[language] : "");
-        PushTableValue(luaState, "rank", spell->Rank[language] ? spell->Rank[language] : "");
-        PushTableValue(luaState, "description", spell->Description[language] ? spell->Description[language] : "");
-        PushTableValue(luaState, "tooltip", spell->ToolTip[language] ? spell->ToolTip[language] : "");
-
-        return 1; // Return the table
+        return 1;
     }
 
     uint32_t __fastcall Script_GetSpellRecField(uintptr_t *luaState) {
@@ -544,14 +436,8 @@ namespace Nampower {
 
         uint32_t spellId = static_cast<uint32_t>(lua_tonumber(luaState, 1));
         const char *fieldName = lua_tostring(luaState, 2);
+        auto const useCopy = LuaCopyRequested(luaState, 3);
 
-        // Check for optional copy parameter
-        bool useCopy = false;
-        if (lua_isnumber(luaState, 3)) {
-            useCopy = static_cast<int>(lua_tonumber(luaState, 3)) != 0;
-        }
-
-        // Get spell info
         auto spell = game::GetSpellInfo(spellId);
         if (!spell) {
             lua_pushnil(luaState);
@@ -562,26 +448,6 @@ namespace Nampower {
             return 1;
         }
 
-        // the localized strings, at the client's language
-        auto const language = *reinterpret_cast<uint32_t *>(Offsets::Language);
-        if (strcmp(fieldName, "name") == 0) {
-            lua_pushstring(luaState, spell->Name[language] ? spell->Name[language] : "");
-            return 1;
-        }
-        if (strcmp(fieldName, "rank") == 0) {
-            lua_pushstring(luaState, spell->Rank[language] ? spell->Rank[language] : "");
-            return 1;
-        }
-        if (strcmp(fieldName, "description") == 0) {
-            lua_pushstring(luaState, spell->Description[language] ? spell->Description[language] : "");
-            return 1;
-        }
-        if (strcmp(fieldName, "tooltip") == 0) {
-            lua_pushstring(luaState, spell->ToolTip[language] ? spell->ToolTip[language] : "");
-            return 1;
-        }
-
-        // Field not found
         lua_error(luaState, "Unknown field name");
         return 0;
     }
@@ -672,15 +538,7 @@ namespace Nampower {
     }
 
     uint32_t __fastcall Script_GetSpellPower(uintptr_t *luaState) {
-        auto playerGuid = game::ClntObjMgrGetActivePlayerGuid();
-        auto playerUnit = game::GetObjectPtr(playerGuid);
-
-        if (!playerUnit) {
-            lua_pushnil(luaState);
-            return 1;
-        }
-
-        auto playerFields = game::GetPlayerFields(playerUnit);
+        auto playerFields = game::GetPlayerFields(game::GetActivePlayerUnit());
         if (!playerFields) {
             lua_pushnil(luaState);
             return 1;
@@ -755,31 +613,21 @@ namespace Nampower {
             return 0;
         }
 
-        auto const rangeIndex = static_cast<int32_t>(lua_tonumber(luaState, 1));
-
-        int32_t maxRangeId = *reinterpret_cast<int32_t *>(Offsets::SpellRangeDBMaxId);
-        uintptr_t *rangeArray = *reinterpret_cast<uintptr_t **>(Offsets::SpellRangeDBArray);
-
-        if (rangeIndex < 0 || rangeIndex > maxRangeId) {
+        auto const spellRange = game::GetDbRecord<uint8_t>(Offsets::SpellRangeDB,
+                                                           static_cast<uint32_t>(lua_tonumber(luaState, 1)));
+        if (!spellRange) {
             lua_pushnil(luaState);
             return 1;
         }
 
-        uintptr_t spellRange = reinterpret_cast<uintptr_t *>(rangeArray)[rangeIndex];
-        if (spellRange == 0) {
-            lua_pushnil(luaState);
-            return 1;
-        }
+        auto const minRange = *reinterpret_cast<const float *>(spellRange + 0x04);
+        auto const maxRange = *reinterpret_cast<const float *>(spellRange + 0x08);
+        auto const flags = *reinterpret_cast<const uint32_t *>(spellRange + 0x0c);
 
-        float minRange = *reinterpret_cast<float *>(spellRange + 0x04);
-        float maxRange = *reinterpret_cast<float *>(spellRange + 0x08);
-        uint32_t flags  = *reinterpret_cast<uint32_t *>(spellRange + 0x0c);
-
-        auto const language = *reinterpret_cast<uint32_t *>(Offsets::Language);
-        const char *name = *reinterpret_cast<const char **>(spellRange + 0x10 + language * 4);
+        const char *name = *reinterpret_cast<const char *const *>(spellRange + 0x10 + game::GetLanguage() * 4);
         if (!name || name[0] == '\0') {
             // fall back to enUS (index 0)
-            name = *reinterpret_cast<const char **>(spellRange + 0x10);
+            name = *reinterpret_cast<const char *const *>(spellRange + 0x10);
         }
 
         lua_pushnumber(luaState, minRange);
