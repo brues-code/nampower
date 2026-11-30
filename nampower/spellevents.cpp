@@ -143,15 +143,6 @@ namespace Nampower {
                                    uint32_t powerType, // -2 for health, as a signed number
                                    uint32_t amount,
                                    uint8_t periodic) {
-
-        // the amount as the client shows it: rage comes in tenths
-        using GetPowerDisplayDivisorT = int32_t (__fastcall *)(int32_t powerType);
-        auto const divisor = reinterpret_cast<GetPowerDisplayDivisorT>(Offsets::GetPowerDisplayDivisor)(
-            static_cast<int32_t>(powerType));
-        if (divisor > 0) {
-            amount /= static_cast<uint32_t>(divisor);
-        }
-
         TriggerCasterAndTargetEvents(CustomEvent::SPELL_ENERGIZE_BY_SELF, CustomEvent::SPELL_ENERGIZE_BY_OTHER,
                                      CustomEvent::SPELL_ENERGIZE_ON_SELF, targetGuid, casterGuid, spellId,
                                      static_cast<int32_t>(powerType),
