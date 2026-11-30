@@ -13,11 +13,10 @@
 #include <string>
 
 namespace Nampower {
-    using CSimpleTop_OnKeyDownT = bool (__fastcall *)(EVENT_DATA_KEY *param_1, int param_2);
-    using CSimpleTop_OnKeyUpT = bool (__fastcall *)(EVENT_DATA_KEY *param_1, int param_2);
+    using CSimpleTop_OnKeyT = bool (__fastcall *)(EVENT_DATA_KEY *param_1, int param_2);
 
-    CSimpleTop_OnKeyDownT CSimpleTop_OnKeyDownOriginal = nullptr;
-    CSimpleTop_OnKeyUpT CSimpleTop_OnKeyUpOriginal = nullptr;
+    CSimpleTop_OnKeyT CSimpleTop_OnKeyDownOriginal = nullptr;
+    CSimpleTop_OnKeyT CSimpleTop_OnKeyUpOriginal = nullptr;
 
     namespace {
         // a copy, because Lua may collect the argument's string before the script runs
@@ -52,7 +51,7 @@ namespace Nampower {
             if (lua_isstring(luaState, 1)) {
                 auto script = lua_tostring(luaState, 1);
 
-                if (script != nullptr && strlen(script) > 0) {
+                if (script[0] != '\0') {
                     // save the script to be run later
                     queuedScript = script;
                     gScriptPriority = priority;

@@ -158,8 +158,3 @@ struct EVENT_DATA_KEY {
     uint32_t time;
 };
 
-struct SpellSlotCacheEntry {
-    int32_t slot;
-    uint32_t type;
-    uint32_t spellId; // the spell the slot held, so a hit is checked against the book as it is now
-};

@@ -218,10 +218,15 @@ namespace Nampower {
     const FieldSet itemStatsFieldSet = MakeFieldSet(itemStatsFields, itemStatsArrayFields);
     const FieldSet spellRecFieldSet = MakeFieldSet(spellRecFields, spellRecArrayFields);
 
-    static void PushArrayField(uintptr_t *luaState, const char *obj, const ArrayFieldDescriptor &field,
+    static void PushArrayField(uintptr_t *luaState, const char *obj, const FieldSet &set, size_t index,
                                ArrayFieldRefs *arrayRefs) {
+        auto const &field = set.arrayFields[index];
         if (arrayRefs) {
-            GetTableRef(luaState, (*arrayRefs)[field.name]);
+            // sized once, before GetTableRef holds any of its refs, so they stay in place
+            if (arrayRefs->empty()) {
+                arrayRefs->resize(set.arrayFieldCount, LUA_REFNIL);
+            }
+            GetTableRef(luaState, (*arrayRefs)[index]);
         } else {
             lua_newtable(luaState);
         }
@@ -237,7 +242,7 @@ namespace Nampower {
         }
         for (size_t i = 0; i < set.arrayFieldCount; ++i) {
             lua_pushstring(luaState, set.arrayFields[i].name);
-            PushArrayField(luaState, base, set.arrayFields[i], arrayRefs);
+            PushArrayField(luaState, base, set, i, arrayRefs);
             lua_settable(luaState, -3);
         }
     }
@@ -253,7 +258,7 @@ namespace Nampower {
         }
         for (size_t i = 0; i < set.arrayFieldCount; ++i) {
             if (std::strcmp(set.arrayFields[i].name, name) == 0) {
-                PushArrayField(luaState, base, set.arrayFields[i], arrayRefs);
+                PushArrayField(luaState, base, set, i, arrayRefs);
                 return true;
             }
         }

@@ -27,10 +27,10 @@ namespace Nampower {
     static int spellRecTableRef = LUA_REFNIL;
 
     // Map to store separate references for each array field name (for Field function)
-    static std::unordered_map<std::string, int> spellRecArrayFieldRefs;
+    static ArrayFieldRefs spellRecArrayFieldRefs;
 
     // Map to store separate references for nested array fields (for main table function)
-    static std::unordered_map<std::string, int> spellRecNestedArrayRefs;
+    static ArrayFieldRefs spellRecNestedArrayRefs;
 
     uint32_t __fastcall Script_GetCurrentCastingInfo(uintptr_t *luaState) {
         auto const castingSpellId = reinterpret_cast<uint32_t *>(Offsets::CastingSpellId);
@@ -74,11 +74,7 @@ namespace Nampower {
             castParams = gCastHistory.findNewestWaitingForServerSpellId(activeSpellId);
         }
 
-        if (activeSpellId == 0) {
-            lua_pushnil(luaState);
-            return 1;
-        }
-
+        // no cast, or one the history does not hold
         if (castParams == nullptr || castParams->castId == 0) {
             lua_pushnil(luaState);
             return 1;
@@ -294,11 +290,12 @@ namespace Nampower {
             return 1;
         }
 
-        auto const target = lua_isstring(luaState, 2) ? lua_tostring(luaState, 2) : "target";
+        auto const target = lua_type(luaState, 2) == LUA_TSTRING ? lua_tostring(luaState, 2) : "target";
         auto const targetGUID = GetUnitGuidFromString(target);
         // The range check measures the locked target for GUID 0 and answers 1 for a GUID with no object
-        // (CheckSpellTargetRange 0x6E4440), so a unit that is not there is out of range here
-        auto const targetUnit = targetGUID ? game::ClntObjMgrObjectPtr(game::TYPEMASK_UNIT, targetGUID) : nullptr;
+        // (CheckSpellTargetRange 0x6E4440), so a unit that is not there is out of range here. A zero GUID finds
+        // no object.
+        auto const targetUnit = game::ClntObjMgrObjectPtr(game::TYPEMASK_UNIT, targetGUID);
         if (!targetUnit) {
             lua_pushnumber(luaState, 0);
             return 1;
@@ -390,10 +387,7 @@ namespace Nampower {
         auto const found = spellSlot >= 0;
 
         lua_pushnumber(luaState, found ? spellSlot + 1 : 0); // lua is 1 indexed
-        char spell[] = "spell";
-        char pet[] = "pet";
-        char unknown[] = "unknown";
-        lua_pushstring(luaState, !found ? unknown : bookType == 0 ? spell : bookType == 1 ? pet : unknown);
+        lua_pushstring(luaState, !found ? "unknown" : bookType == 0 ? "spell" : bookType == 1 ? "pet" : "unknown");
         lua_pushnumber(luaState, found ? SpellIdAtSlot(spellSlot, bookType) : 0);
         return 3;
     }
@@ -544,18 +538,12 @@ namespace Nampower {
         }
 
         // Return all 7 spell schools: Physical, Holy, Fire, Nature, Frost, Shadow, Arcane
-        if (_stricmp(mode, "positive") == 0) {
-            for (int i = 0; i < 7; i++) {
-                lua_pushnumber(luaState, modDmgDonePos[i]);
-            }
-        } else if (_stricmp(mode, "negative") == 0) {
-            for (int i = 0; i < 7; i++) {
-                lua_pushnumber(luaState, modDmgDoneNeg[i]);
-            }
-        } else {
-            for (int i = 0; i < 7; i++) {
-                lua_pushnumber(luaState, static_cast<int32_t>(modDmgDonePos[i]) - static_cast<int32_t>(modDmgDoneNeg[i]));
-            }
+        auto const positive = _stricmp(mode, "positive") == 0;
+        auto const negative = _stricmp(mode, "negative") == 0;
+        for (int i = 0; i < 7; i++) {
+            auto const pos = static_cast<int32_t>(modDmgDonePos[i]);
+            auto const neg = static_cast<int32_t>(modDmgDoneNeg[i]);
+            lua_pushnumber(luaState, positive ? pos : negative ? neg : pos - neg);
         }
 
         return 7;
@@ -577,12 +565,8 @@ namespace Nampower {
 
         auto const ignoreModifiers = LuaFlagArg(luaState, 2);
 
-        auto dur = game::GetSpellDuration(spellRec, ignoreModifiers);
-        if (dur > 0) {
-            lua_pushnumber(luaState, static_cast<uint32_t>(dur));
-        } else {
-            lua_pushnumber(luaState, 0);
-        }
+        auto const dur = game::GetSpellDuration(spellRec, ignoreModifiers);
+        lua_pushnumber(luaState, dur > 0 ? dur : 0);
 
         return 1;
     }

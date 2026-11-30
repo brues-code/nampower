@@ -13,8 +13,6 @@
 #include <cctype>
 #include <cstdlib>
 #include <cstring>
-#include <string>
-#include <unordered_map>
 
 namespace Nampower {
     using CGGameUI_HandleObjectTrackChangeT = void (__stdcall *)(uint64_t guid, uint32_t param3, uint32_t param4);
@@ -27,16 +25,16 @@ namespace Nampower {
     static int unitDataTableRef = LUA_REFNIL;
 
     // Maps to store separate references for each array field name (for Field functions)
-    static std::unordered_map<std::string, int> unitFieldsArrayFieldRefs;
-    static std::unordered_map<std::string, int> partyMemberArrayFieldRefs;
-    static std::unordered_map<std::string, int> partyMemberPetArrayFieldRefs;
+    static ArrayFieldRefs unitFieldsArrayFieldRefs;
+    static ArrayFieldRefs partyMemberArrayFieldRefs;
+    static ArrayFieldRefs partyMemberPetArrayFieldRefs;
 
     // Maps to store separate references for nested array fields (for main table functions)
-    static std::unordered_map<std::string, int> unitFieldsNestedArrayRefs;
+    static ArrayFieldRefs unitFieldsNestedArrayRefs;
 
     // the client's raid target table: the GUID that holds each of the 8 marks, or 0
     static uint64_t *RaidTargets() {
-        return reinterpret_cast<uint64_t *>(static_cast<uintptr_t>(Offsets::CGRaidInfo_m_raidtargets));
+        return reinterpret_cast<uint64_t *>(Offsets::CGRaidInfo_m_raidtargets);
     }
 
     uint32_t __fastcall Script_GetRaidTargets(uintptr_t *luaState) {
@@ -58,29 +56,16 @@ namespace Nampower {
     }
 
     uint32_t __fastcall Script_GetUnitData(uintptr_t *luaState) {
-        if (!lua_isstring(luaState, 1)) {
+        if (lua_type(luaState, 1) != LUA_TSTRING) {
             luaL_error(luaState, "Usage: GetUnitData(unitToken, [copy]) - unitToken can be 'player', 'target', 'pet', etc., or a GUID string");
             return 0;
         }
 
-        const char *unitToken = lua_tostring(luaState, 1);
         auto const useCopy = LuaFlagArg(luaState, 2);
 
-        uint64_t guid = GetUnitGuidFromString(unitToken);
-
-        if (guid == 0) {
-            lua_pushnil(luaState);
-            return 1;
-        }
-
-        // the unit fields exist only on units
-        auto unit = game::ClntObjMgrObjectPtr(game::TYPEMASK_UNIT, guid);
-        if (!unit) {
-            lua_pushnil(luaState);
-            return 1;
-        }
-
-        auto *unitFields = game::GetUnitFields(unit);
+        // the unit fields exist only on units; a zero GUID finds no object
+        auto const guid = GetUnitGuidFromString(lua_tostring(luaState, 1));
+        auto const unitFields = game::GetUnitFields(game::ClntObjMgrObjectPtr(game::TYPEMASK_UNIT, guid));
         if (!unitFields) {
             lua_pushnil(luaState);
             return 1;
@@ -94,7 +79,7 @@ namespace Nampower {
     }
 
     uint32_t __fastcall Script_GetUnitField(uintptr_t *luaState) {
-        if (!lua_isstring(luaState, 1) || !lua_isstring(luaState, 2)) {
+        if (lua_type(luaState, 1) != LUA_TSTRING || !lua_isstring(luaState, 2)) {
             luaL_error(luaState, "Usage: GetUnitField(unitToken, fieldName, [copy]) - unitToken can be 'player', 'target', 'pet', etc., or a GUID string");
             return 0;
         }
@@ -146,12 +131,7 @@ namespace Nampower {
     }
 
     uint32_t __fastcall Script_SetMouseoverUnit(uintptr_t *luaState) {
-        uint64_t guid = 0;
-        if (lua_isstring(luaState, 1)) {
-            const char *unitToken = lua_tostring(luaState, 1);
-            auto const getGUIDFromName = reinterpret_cast<GetGUIDFromNameT>(Offsets::GetGUIDFromName);
-            guid = getGUIDFromName(unitToken);
-        }
+        auto const guid = GetUnitGuidFromLuaParam(luaState, 1);
 
         auto const handleObjectTrackChange = reinterpret_cast<CGGameUI_HandleObjectTrackChangeT>(
             Offsets::CGGameUI_HandleObjectTrackChange);
@@ -167,7 +147,8 @@ namespace Nampower {
     // holders refresh, and RAID_TARGET_UPDATE fires so the target frame and addons see it. False when the GUID
     // names no unit.
     bool SetLocalRaidTarget(uint64_t targetGuid, int32_t slot) {
-        auto const targetUnit = targetGuid ? game::ClntObjMgrObjectPtr(game::TYPEMASK_UNIT, targetGuid) : nullptr;
+        // a zero GUID finds no object
+        auto const targetUnit = game::ClntObjMgrObjectPtr(game::TYPEMASK_UNIT, targetGuid);
         if (!targetUnit) {
             return false;
         }
@@ -175,7 +156,7 @@ namespace Nampower {
         using CGUnit_C_NamePlateUpdateRaidTargetT = void (__thiscall *)(uintptr_t *thisPtr);
         auto const namePlateUpdateRaidTarget =
             reinterpret_cast<CGUnit_C_NamePlateUpdateRaidTargetT>(
-                static_cast<uint32_t>(Offsets::CGUnit_C_NamePlateUpdateRaidTarget));
+                Offsets::CGUnit_C_NamePlateUpdateRaidTarget);
 
         auto const raidTargets = RaidTargets();
 
@@ -216,7 +197,7 @@ namespace Nampower {
     }
 
     uint32_t __fastcall Script_SetLocalRaidTargetIndex(uintptr_t *luaState) {
-        if (!lua_isstring(luaState, 1) || !lua_isnumber(luaState, 2)) {
+        if (lua_type(luaState, 1) != LUA_TSTRING || !lua_isnumber(luaState, 2)) {
             luaL_error(luaState, "Usage: SetLocalRaidTargetIndex(unitStr, raidTargetIndex)");
             return 0;
         }
@@ -236,18 +217,18 @@ namespace Nampower {
     uint32_t __fastcall Script_SetRaidTargetHook(uintptr_t *luaState) {
         auto activePlayerGuid = game::ClntObjMgrGetActivePlayerGuid();
         auto const numRaidMembers =
-            *reinterpret_cast<uint32_t *>(static_cast<uint32_t>(Offsets::CGRaidInfo_m_numRaidMembers));
+            *reinterpret_cast<uint32_t *>(Offsets::CGRaidInfo_m_numRaidMembers);
 
         using CGPartyInfo_NumMembersT = int (__fastcall *)();
         auto const numPartyMembers =
-            reinterpret_cast<CGPartyInfo_NumMembersT>(static_cast<uint32_t>(Offsets::CGPartyInfo_NumMembers));
+            reinterpret_cast<CGPartyInfo_NumMembersT>(Offsets::CGPartyInfo_NumMembers);
         auto const partyMemberCount = numPartyMembers();
 
         // if not in party or raid use local version, with the stock arguments: an index outside 1-8 clears, and
         // nothing is returned
         if (gUserSettings.enableLocalSetRaidTarget &&
             (activePlayerGuid == 0 || (numRaidMembers == 0 && partyMemberCount == 0))) {
-            if (!lua_isstring(luaState, 1) || !lua_isnumber(luaState, 2)) {
+            if (lua_type(luaState, 1) != LUA_TSTRING || !lua_isnumber(luaState, 2)) {
                 luaL_error(luaState, "Usage: SetRaidTarget(unit, index)");
                 return 0;
             }
@@ -261,7 +242,7 @@ namespace Nampower {
     }
 
     uint32_t __fastcall Script_GetUnitGUID(uintptr_t *luaState) {
-        if (!lua_isstring(luaState, 1)) {
+        if (lua_type(luaState, 1) != LUA_TSTRING) {
             luaL_error(luaState, "Usage: GetUnitGUID(unitToken)");
             return 0;
         }
@@ -345,9 +326,8 @@ namespace Nampower {
             auto resolveBaseGuid = [&](size_t suffixLen) -> uint64_t {
                 char buf[0x15] = {};
                 std::memcpy(buf, nameStr, tokenLen - suffixLen);
-                auto const hooked = reinterpret_cast<GetGUIDFromNameT>(
-                    static_cast<uint32_t>(Offsets::GetGUIDFromName));
-                return hooked(buf);
+                // through the hooked address, so a hook installed over this one also sees the base token
+                return reinterpret_cast<GetGUIDFromNameT>(Offsets::GetGUIDFromName)(buf);
             };
 
             for (auto const &suffix: kGuidSuffixes) {
@@ -409,10 +389,7 @@ namespace Nampower {
             if (reinterpret_cast<uintptr_t>(vtable) != static_cast<uintptr_t>(Offsets::NamePlateVtable)) {
                 lua_pushnil(luaState);
             } else {
-                uint32_t guidLow = frameObj[0x13a];
-                uint32_t guidHigh = frameObj[0x13b];
-                uint64_t guid = (static_cast<uint64_t>(guidHigh) << 32) | guidLow;
-                PushGuidString(luaState, guid);
+                PushGuidString(luaState, *reinterpret_cast<uint64_t *>(frameObj + 0x13a));
             }
         } else {
             using GetNameT = char *(__thiscall *)(uintptr_t *thisPtr);

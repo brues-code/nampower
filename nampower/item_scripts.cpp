@@ -8,7 +8,6 @@
 #include "offsets.hpp"
 #include "registration.hpp"
 
-#include <string>
 #include <array>
 #include <cstring>
 
@@ -27,10 +26,10 @@ namespace Nampower {
     static int itemStatsTableRef = LUA_REFNIL;
 
     // Maps to store separate references for each array field name (for Field functions)
-    static std::unordered_map<std::string, int> itemStatsArrayFieldRefs;
+    static ArrayFieldRefs itemStatsArrayFieldRefs;
 
     // Maps to store separate references for nested array fields (for main table functions)
-    static std::unordered_map<std::string, int> itemStatsNestedArrayRefs;
+    static ArrayFieldRefs itemStatsNestedArrayRefs;
 
     // Bag items table references (11 bags: 0-10, plus special indices for -1 bank, -2 keyring)
     static std::array<int, MAX_BAGS> bagTableRefs{};

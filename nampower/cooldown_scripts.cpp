@@ -1,16 +1,14 @@
 #include "main.hpp"
 
+#include "cooldown.hpp"
 #include "helper.hpp"
-#include "game.hpp"
 #include "items.hpp"
 #include "lua_refs.hpp"
 #include "offsets.hpp"
-
-#include <cstddef>
-#include <cstring>
-
-#include "cooldown.hpp"
 #include "registration.hpp"
+
+#include <algorithm>
+#include <cstddef>
 
 namespace Nampower {
     // Reusable table reference to reduce memory allocations
@@ -125,27 +123,15 @@ namespace Nampower {
             }
         }
 
-        // Calculate overall cooldown status
-        detail.isOnCooldown = detail.isOnIndividualCooldown || detail.isOnCategoryCooldown || detail.
-                              isOnGcdCategoryCooldown;
-
-        // Find the maximum remaining cooldown
-        detail.cooldownRemainingMs = detail.individualRemainingMs;
-        if (detail.categoryRemainingMs > detail.cooldownRemainingMs) {
-            detail.cooldownRemainingMs = detail.categoryRemainingMs;
-        }
-        if (detail.gcdCategoryRemainingMs > detail.cooldownRemainingMs) {
-            detail.cooldownRemainingMs = detail.gcdCategoryRemainingMs;
-        }
+        detail.isOnCooldown = detail.isOnIndividualCooldown || detail.isOnCategoryCooldown ||
+                              detail.isOnGcdCategoryCooldown;
+        detail.cooldownRemainingMs = (std::max)({detail.individualRemainingMs, detail.categoryRemainingMs,
+                                                 detail.gcdCategoryRemainingMs});
 
         return detail;
     }
 
     void PushCooldownDetailTable(uintptr_t *luaState, const CooldownDetail &detail) {
-
-
-
-
         // Get or create reusable table
         GetTableRef(luaState, cooldownDetailTableRef);
 

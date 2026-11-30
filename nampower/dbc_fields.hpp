@@ -7,9 +7,8 @@
 #include "helper.hpp"
 #include "main.hpp"
 #include "lua_refs.hpp"
-#include <unordered_map>
-#include <string>
 #include <cstddef>
+#include <vector>
 
 namespace Nampower {
     // Field type enumeration
@@ -55,8 +54,8 @@ namespace Nampower {
         return {fields, FieldCount, arrayFields, ArrayFieldCount};
     }
 
-    // the reusable tables of array fields, by field name
-    using ArrayFieldRefs = std::unordered_map<std::string, int>;
+    // the reusable tables of a field set's array fields, by their index in the set
+    using ArrayFieldRefs = std::vector<int>;
 
     extern const FieldSet itemStatsFieldSet;
     extern const FieldSet spellRecFieldSet;

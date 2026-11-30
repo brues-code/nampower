@@ -7,7 +7,6 @@
 #include "main.hpp"
 #include "logging.hpp"
 #include "registration.hpp"
-#include <cstdlib>
 #include <algorithm>
 #include <cstring>
 #include <unordered_map>
@@ -18,8 +17,14 @@ namespace Nampower {
                                                          uint32_t *duration, uint32_t *startTime, uint32_t *enable);
     using GetSpellSlotAndTypeT = int32_t (__fastcall *)(const char *, uint32_t *);
 
+    // a spell name's slot, which holds spellId while it is still valid
+    struct SpellSlotCacheEntry {
+        int32_t slot;
+        uint32_t type;
+        uint32_t spellId; // the spell the slot held, so a hit is checked against the book as it is now
+    };
+
     std::unordered_map<std::string, SpellSlotCacheEntry> gSpellSlotCache;
-    std::unordered_map<uint64_t, uint32_t> gSpellIdToSlotCache;
 
     // Lua function pointers
     luaL_errorT luaL_error = reinterpret_cast<luaL_errorT>(Offsets::luaL_error);
@@ -42,14 +47,12 @@ namespace Nampower {
     lua_touserdataT lua_touserdata = reinterpret_cast<lua_touserdataT>(Offsets::lua_touserdata);
     lua_rawgetiT lua_rawgeti = reinterpret_cast<lua_rawgetiT>(Offsets::lua_rawgeti);
 
-
-
     uint32_t SpellIdAtSlot(uint32_t slot, uint32_t bookType) {
         if (slot >= kSpellBookSlots || bookType > 1) {
             return 0;
         }
         auto const book = bookType == 0 ? Offsets::CGSpellBook_mKnownSpells : Offsets::CGSpellBook_mKnownPetSpells;
-        return reinterpret_cast<uint32_t *>(static_cast<uint32_t>(book))[slot];
+        return reinterpret_cast<uint32_t *>(book)[slot];
     }
 
     int32_t GetSpellSlotAndTypeForName(const char *spellName, uint32_t *spellType) {
@@ -61,9 +64,7 @@ namespace Nampower {
             if (cacheIt != gSpellSlotCache.end()) {
                 auto const &entry = cacheIt->second;
                 if (SpellIdAtSlot(entry.slot, entry.type) == entry.spellId) {
-                    if (spellType) {
-                        *spellType = entry.type;
-                    }
+                    *spellType = entry.type;
                     return entry.slot;
                 }
             }
@@ -76,7 +77,7 @@ namespace Nampower {
             return -1;
         }
 
-        if (spellType && !key.empty()) {
+        if (!key.empty()) {
             if (auto const spellId = SpellIdAtSlot(slot, *spellType)) {
                 gSpellSlotCache[key] = {slot, *spellType, spellId};
             }
@@ -92,16 +93,8 @@ namespace Nampower {
     }
 
     int32_t ConvertSpellIdToSpellSlot(uint32_t spellId, uint32_t bookType) {
-        auto const cacheKey = (uint64_t(spellId) << 1) | (bookType & 0x1);
-
-        auto const cacheIt = gSpellIdToSlotCache.find(cacheKey);
-        if (cacheIt != gSpellIdToSlotCache.end() && SpellIdAtSlot(cacheIt->second, bookType) == spellId) {
-            return static_cast<int32_t>(cacheIt->second);
-        }
-
         for (uint32_t spellSlot = 0; spellSlot < kSpellBookSlots; spellSlot++) {
             if (SpellIdAtSlot(spellSlot, bookType) == spellId) {
-                gSpellIdToSlotCache[cacheKey] = spellSlot;
                 return static_cast<int32_t>(spellSlot);
             }
         }
@@ -119,9 +112,8 @@ namespace Nampower {
         SortSpellBookOriginal(sortBook, sortPet);
 
         if (sortBook || sortPet) {
-            DEBUG_LOG("Spell book changed, clearing spell slot caches");
+            DEBUG_LOG("Spell book changed, clearing the spell slot cache");
             gSpellSlotCache.clear();
-            gSpellIdToSlotCache.clear();
         }
     }
 
@@ -275,38 +267,15 @@ namespace Nampower {
     }
 
     uint64_t GetUnitGuidFromString(const char *unitToken) {
-        if (!unitToken) {
-            return 0;
-        }
-
-        if (unitToken[0] == '\0') {
-            return 0;
-        }
-
         // The client resolves "player" only while the player object is in the object manager, which it is not
         // yet when addons load on the first login, nor briefly during some zone changes
         if (_stricmp(unitToken, "player") == 0) {
             return game::GetPlayerGuid();
         }
 
-        // Resolve through the shared unit-token parser first so suffix forms
-        // (owner/target/pet, mark1-mark8, nested forms) work consistently.
-        auto const getGUIDFromName = reinterpret_cast<GetGUIDFromNameT>(Offsets::GetGUIDFromName);
-        const uint64_t resolvedGuid = getGUIDFromName(unitToken);
-        if (resolvedGuid != 0) {
-            return resolvedGuid;
-        }
-
-        // Fallback: strict raw-hex parse when resolver returns 0.
-        if (strncmp(unitToken, "0x", 2) == 0 || strncmp(unitToken, "0X", 2) == 0) {
-            char *endPtr = nullptr;
-            const auto parsed = std::strtoull(unitToken, &endPtr, 16);
-            if (endPtr && *endPtr == '\0') {
-                return static_cast<uint64_t>(parsed);
-            }
-        }
-
-        return 0;
+        // the client's unit-token parser, which the GUID hook extends with GUID strings, suffix forms
+        // (owner/target/pet, mark1-mark8, nested forms) and an empty or null token answered as 0
+        return reinterpret_cast<GetGUIDFromNameT>(Offsets::GetGUIDFromName)(unitToken);
     }
 
     uint32_t LuaToUInt32(uintptr_t *luaState, int paramIndex) {
