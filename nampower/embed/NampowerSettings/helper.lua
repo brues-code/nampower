@@ -229,7 +229,7 @@ function TestTrinkets()
     end
     local _, _, itemId = strfind(itemLink, "(%d+):")
     if (tostring(trinketData.itemId) ~= itemId) then
-      print("Trinket mismatch at " .. tostring(bagIndex) .. " " .. tostring(slot) .. " " .. tostring(itemData.itemId) .. " " .. tostring(itemId))
+      print("Trinket mismatch at " .. tostring(bagIndex) .. " " .. tostring(slot) .. " " .. tostring(trinketData.itemId) .. " " .. tostring(itemId))
       print(itemLink)
     end
   end
