@@ -3,12 +3,21 @@
   "configurePresets": [
     {
       "name": "release",
-      "displayName": "Release (Win32)",
+      "displayName": "Release (Win32, static CRT)",
       "architecture": "Win32",
       "binaryDir": "${sourceDir}/build",
       "installDir": "${sourceDir}/artifact",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release"
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_MSVC_RUNTIME_LIBRARY": "MultiThreaded"
+      }
+    },
+    {
+      "name": "dev",
+      "displayName": "Release (Win32, DLL CRT)",
+      "inherits": "release",
+      "cacheVariables": {
+        "CMAKE_MSVC_RUNTIME_LIBRARY": "MultiThreadedDLL"
       }
     }
   ],
@@ -16,6 +25,11 @@
     {
       "name": "release",
       "configurePreset": "release",
+      "configuration": "Release"
+    },
+    {
+      "name": "dev",
+      "configurePreset": "dev",
       "configuration": "Release"
     }
   ]

@@ -36,7 +36,7 @@ git submodule update --init
 cmake --preset release
 cmake --build --preset release
 ```
-The dll is written to `build/nampower/Release/nampower.dll`.  A release is built from a `vX.Y.Z` tag, which sets the version `GetNampowerVersion()` returns; any other build reports 9999.99.99.  Hooks use [MinHook](https://github.com/TsudaKageyu/minhook), included as a submodule in `external/minhook`.  The build embeds the NampowerSettings addon from `nampower/embed/NampowerSettings` into the dll, which serves it to the client in place of any copy in Interface/AddOns.  To work on the addon from disk instead, create an empty `.nampower-dev` file in `Interface/AddOns/NampowerSettings`; the client then loads that folder as it would any installed addon.
+The dll is written to `build/nampower/Release/nampower.dll`.  The `release` preset links the C runtime statically, as the published dll does.  For local work the `dev` preset (`cmake --preset dev` and `cmake --build --preset dev`) links it as a DLL instead, which needs the x86 Visual C++ redistributable installed.  A release is built from a `vX.Y.Z` tag, which sets the version `GetNampowerVersion()` returns; any other build reports 9999.99.99.  Hooks use [MinHook](https://github.com/TsudaKageyu/minhook), included as a submodule in `external/minhook`.  The build embeds the NampowerSettings addon from `nampower/embed/NampowerSettings` into the dll, which serves it to the client in place of any copy in Interface/AddOns.  To work on the addon from disk instead, create an empty `.nampower-dev` file in `Interface/AddOns/NampowerSettings`; the client then loads that folder as it would any installed addon.
 
 ## Configuration
 
