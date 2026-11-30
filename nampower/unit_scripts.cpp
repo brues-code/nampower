@@ -17,6 +17,8 @@
 #include <unordered_map>
 
 namespace Nampower {
+    using CGGameUI_HandleObjectTrackChangeT = void (__stdcall *)(uint64_t guid, uint32_t param3, uint32_t param4);
+
     GetGUIDFromNameT GetGUIDFromNameOriginal = nullptr;
     LuaScriptT Script_SetRaidTargetOriginal = nullptr;
     LuaScriptT CSimpleFrame_GetNameOriginal = nullptr;
@@ -57,12 +59,12 @@ namespace Nampower {
 
     uint32_t __fastcall Script_GetUnitData(uintptr_t *luaState) {
         if (!lua_isstring(luaState, 1)) {
-            lua_error(luaState, "Usage: GetUnitData(unitToken, [copy]) - unitToken can be 'player', 'target', 'pet', etc., or a GUID string");
+            luaL_error(luaState, "Usage: GetUnitData(unitToken, [copy]) - unitToken can be 'player', 'target', 'pet', etc., or a GUID string");
             return 0;
         }
 
         const char *unitToken = lua_tostring(luaState, 1);
-        auto const useCopy = LuaCopyRequested(luaState, 2);
+        auto const useCopy = LuaFlagArg(luaState, 2);
 
         uint64_t guid = GetUnitGuidFromString(unitToken);
 
@@ -93,13 +95,13 @@ namespace Nampower {
 
     uint32_t __fastcall Script_GetUnitField(uintptr_t *luaState) {
         if (!lua_isstring(luaState, 1) || !lua_isstring(luaState, 2)) {
-            lua_error(luaState, "Usage: GetUnitField(unitToken, fieldName, [copy]) - unitToken can be 'player', 'target', 'pet', etc., or a GUID string");
+            luaL_error(luaState, "Usage: GetUnitField(unitToken, fieldName, [copy]) - unitToken can be 'player', 'target', 'pet', etc., or a GUID string");
             return 0;
         }
 
         const char *unitToken = lua_tostring(luaState, 1);
         const char *fieldName = lua_tostring(luaState, 2);
-        auto const useCopy = LuaCopyRequested(luaState, 3);
+        auto const useCopy = LuaFlagArg(luaState, 3);
 
         uint64_t guid = GetUnitGuidFromString(unitToken);
 
@@ -139,7 +141,7 @@ namespace Nampower {
             return 1;
         }
 
-        lua_error(luaState, "Unknown field name");
+        luaL_error(luaState, "Unknown field name");
         return 0;
     }
 
@@ -155,11 +157,7 @@ namespace Nampower {
             Offsets::CGGameUI_HandleObjectTrackChange);
         handleObjectTrackChange(guid, 0, 0);
 
-        if (*reinterpret_cast<uint64_t *>(Offsets::MouseoverGuid) != 0) {
-            lua_pushnumber(luaState, 1);
-        } else {
-            lua_pushnil(luaState);
-        }
+        PushLuaBool(luaState, *reinterpret_cast<uint64_t *>(Offsets::MouseoverGuid) != 0);
 
         return 1;
     }
@@ -219,19 +217,19 @@ namespace Nampower {
 
     uint32_t __fastcall Script_SetLocalRaidTargetIndex(uintptr_t *luaState) {
         if (!lua_isstring(luaState, 1) || !lua_isnumber(luaState, 2)) {
-            lua_error(luaState, "Usage: SetLocalRaidTargetIndex(unitStr, raidTargetIndex)");
+            luaL_error(luaState, "Usage: SetLocalRaidTargetIndex(unitStr, raidTargetIndex)");
             return 0;
         }
 
         // 1-8 picks a mark, 0 clears the unit's mark
-        auto const raidTargetIndex = static_cast<int32_t>(lua_tonumber(luaState, 2));
+        auto const raidTargetIndex = LuaToInt32(luaState, 2);
         if (raidTargetIndex < 0 || raidTargetIndex > 8) {
-            lua_error(luaState, "SetLocalRaidTargetIndex: raidTargetIndex must be in range 0-8");
+            luaL_error(luaState, "SetLocalRaidTargetIndex: raidTargetIndex must be in range 0-8");
             return 0;
         }
 
         auto const set = SetLocalRaidTarget(GetUnitGuidFromString(lua_tostring(luaState, 1)), raidTargetIndex - 1);
-        lua_pushnumber(luaState, set ? 1 : 0);
+        PushLuaBool(luaState, set);
         return 1;
     }
 
@@ -250,11 +248,11 @@ namespace Nampower {
         if (gUserSettings.enableLocalSetRaidTarget &&
             (activePlayerGuid == 0 || (numRaidMembers == 0 && partyMemberCount == 0))) {
             if (!lua_isstring(luaState, 1) || !lua_isnumber(luaState, 2)) {
-                lua_error(luaState, "Usage: SetRaidTarget(unit, index)");
+                luaL_error(luaState, "Usage: SetRaidTarget(unit, index)");
                 return 0;
             }
             SetLocalRaidTarget(GetUnitGuidFromString(lua_tostring(luaState, 1)),
-                               static_cast<int32_t>(lua_tonumber(luaState, 2)) - 1);
+                               LuaToInt32(luaState, 2) - 1);
             return 0;
         }
 
@@ -264,7 +262,7 @@ namespace Nampower {
 
     uint32_t __fastcall Script_GetUnitGUID(uintptr_t *luaState) {
         if (!lua_isstring(luaState, 1)) {
-            lua_error(luaState, "Usage: GetUnitGUID(unitToken)");
+            luaL_error(luaState, "Usage: GetUnitGUID(unitToken)");
             return 0;
         }
 
@@ -364,9 +362,9 @@ namespace Nampower {
     }
 
     uint32_t __fastcall CSimpleFrame_GetNameHook(uintptr_t *luaState) {
-        // the script type id of Region (s_regionTypeId), which the client hands out on first use from s_lastTypeId
-        static auto lastTypeId = reinterpret_cast<uint32_t *>(0x00CEEF6C);
-        static auto regionTypeId = reinterpret_cast<uint32_t *>(0x00CF0C3C);
+        // the script type id of Region, which the client hands out on first use
+        auto const lastTypeId = reinterpret_cast<uint32_t *>(Offsets::FrameScript_LastTypeId);
+        auto const regionTypeId = reinterpret_cast<uint32_t *>(Offsets::Region_TypeId);
 
         if (*regionTypeId == 0) {
             *lastTypeId = *lastTypeId + 1;
@@ -385,7 +383,7 @@ namespace Nampower {
             lua_settop(luaState, -2);
 
             if (frameObj == nullptr) {
-                lua_error(luaState, "Attempt to find 'this' in non-frame table");
+                luaL_error(luaState, "Attempt to find 'this' in non-frame table");
             } else if (!IsReadableMemory(frameObj, sizeof(uintptr_t))) {
                 lua_pushnil(luaState);
                 return 1;
@@ -398,14 +396,14 @@ namespace Nampower {
                 using IsTypeT = char (__thiscall *)(uintptr_t *thisPtr, uint32_t typeId);
                 auto isType = reinterpret_cast<IsTypeT>(vtable[4]);
                 if (isType(frameObj, typeId) == 0) {
-                    lua_error(luaState, "Wrong object type for member function");
+                    luaL_error(luaState, "Wrong object type for member function");
                 }
             }
         } else {
-            lua_error(luaState, "Attempt to find 'this' in non-table value");
+            luaL_error(luaState, "Attempt to find 'this' in non-table value");
         }
 
-        if (lua_isnumber(luaState, 2) && static_cast<int>(lua_tonumber(luaState, 2)) != 0) {
+        if (lua_isnumber(luaState, 2) && LuaToInt32(luaState, 2) != 0) {
             // only a nameplate has the unit GUID, at +0x4E8 (CGNamePlateFrame::Bind 0x7CB6D0); other frames are
             // smaller or hold something else there
             if (reinterpret_cast<uintptr_t>(vtable) != static_cast<uintptr_t>(Offsets::NamePlateVtable)) {

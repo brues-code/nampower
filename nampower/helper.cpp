@@ -13,14 +13,19 @@
 #include <string>
 
 namespace Nampower {
+    using Spell_C_GetSpellCooldownT = int (__fastcall *)(uint32_t spellId, uint32_t isPetSpell,
+                                                         uint32_t *duration, uint32_t *startTime, uint32_t *enable);
+    using GetSpellSlotAndTypeT = int32_t (__fastcall *)(const char *, uint32_t *);
+
     std::unordered_map<std::string, SpellSlotCacheEntry> gSpellSlotCache;
     std::unordered_map<uint64_t, uint32_t> gSpellIdToSlotCache;
 
     // Lua function pointers
-    lua_errorT lua_error = reinterpret_cast<lua_errorT>(Offsets::lua_error);
+    luaL_errorT luaL_error = reinterpret_cast<luaL_errorT>(Offsets::luaL_error);
     lua_gettopT lua_gettop = reinterpret_cast<lua_gettopT>(Offsets::lua_gettop);
     lua_settopT lua_settop = reinterpret_cast<lua_settopT>(Offsets::lua_settop);
     lua_typeT lua_type = reinterpret_cast<lua_typeT>(Offsets::lua_type);
+    lua_tobooleanT lua_toboolean = reinterpret_cast<lua_tobooleanT>(Offsets::lua_toboolean);
     lua_isstringT lua_isstring = reinterpret_cast<lua_isstringT>(Offsets::lua_isstring);
     lua_isnumberT lua_isnumber = reinterpret_cast<lua_isnumberT>(Offsets::lua_isnumber);
     lua_tostringT lua_tostring = reinterpret_cast<lua_tostringT>(Offsets::lua_tostring);
@@ -29,7 +34,6 @@ namespace Nampower {
     lua_pushstringT lua_pushstring = reinterpret_cast<lua_pushstringT>(Offsets::lua_pushstring);
     lua_pushlstringT lua_pushlstring = reinterpret_cast<lua_pushlstringT>(Offsets::lua_pushlstring);
     lua_strlenT lua_strlen = reinterpret_cast<lua_strlenT>(Offsets::lua_strlen);
-    lua_pushbooleanT lua_pushboolean = reinterpret_cast<lua_pushbooleanT>(Offsets::lua_pushboolean);
     lua_pushnilT lua_pushnil = reinterpret_cast<lua_pushnilT>(Offsets::lua_pushnil);
     lua_newtableT lua_newtable = reinterpret_cast<lua_newtableT>(Offsets::lua_newtable);
     lua_settableT lua_settable = reinterpret_cast<lua_settableT>(Offsets::lua_settable);
@@ -317,12 +321,28 @@ namespace Nampower {
         return 0;
     }
 
-    uint32_t GetSpellIdFromLuaParam(uintptr_t *luaState, int paramIndex, const char *functionName) {
-        char message[256];
+    uint32_t LuaToUInt32(uintptr_t *luaState, int paramIndex) {
+        auto const value = lua_tonumber(luaState, paramIndex);
+        return value > -1.0 && value < 4294967296.0 ? static_cast<uint32_t>(value) : 0;
+    }
+
+    int32_t LuaToInt32(uintptr_t *luaState, int paramIndex) {
+        auto const value = lua_tonumber(luaState, paramIndex);
+        return value > -2147483649.0 && value < 2147483648.0 ? static_cast<int32_t>(value) : 0;
+    }
+
+    bool LuaFlagArg(uintptr_t *luaState, int paramIndex) {
         if (lua_isnumber(luaState, paramIndex)) {
-            auto const spellId = static_cast<uint32_t>(lua_tonumber(luaState, paramIndex));
+            return lua_tonumber(luaState, paramIndex) != 0;
+        }
+        return lua_toboolean(luaState, paramIndex) != 0;
+    }
+
+    uint32_t GetSpellIdFromLuaParam(uintptr_t *luaState, int paramIndex, const char *functionName) {
+        if (lua_isnumber(luaState, paramIndex)) {
+            auto const spellId = LuaToUInt32(luaState, paramIndex);
             if (spellId == 0) {
-                lua_error(luaState, "Unable to parse spell id");
+                luaL_error(luaState, "Unable to parse spell id");
             }
             return spellId;
         }
@@ -330,29 +350,22 @@ namespace Nampower {
         if (lua_isstring(luaState, paramIndex)) {
             auto const spellId = GetSpellIdFromSpellName(lua_tostring(luaState, paramIndex));
             if (spellId == 0) {
-                snprintf(message, sizeof(message),
-                         "Unable to determine spell id from spell name, possibly because it isn't in your spell book.  "
-                         "Try %s(SPELL_ID) instead", functionName);
-                lua_error(luaState, message);
+                luaL_error(luaState,
+                           "Unable to determine spell id from spell name, possibly because it isn't in your spell "
+                           "book.  Try %s(SPELL_ID) instead", functionName);
             }
             return spellId;
         }
 
-        snprintf(message, sizeof(message), "Usage: %s(spellName)", functionName);
-        lua_error(luaState, message);
+        luaL_error(luaState, "Usage: %s(spellName)", functionName);
         return 0;
     }
 
     uint64_t GetUnitGuidFromLuaParam(uintptr_t *luaState, int paramIndex) {
-        if (lua_isnumber(luaState, paramIndex)) {
-            // Parameter is a GUID number
-            return static_cast<uint64_t>(lua_tonumber(luaState, paramIndex));
-        } else if (lua_isstring(luaState, paramIndex)) {
-            // Parameter is a unit token or GUID string
-            const char *unitToken = lua_tostring(luaState, paramIndex);
-            return GetUnitGuidFromString(unitToken);
+        if (lua_type(luaState, paramIndex) != LUA_TSTRING) {
+            return 0;
         }
-        return 0;
+        return GetUnitGuidFromString(lua_tostring(luaState, paramIndex));
     }
 
     float GetNameplateDistance() {

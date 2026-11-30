@@ -14,6 +14,8 @@
 
 
 namespace Nampower {
+    using GetContainerGuidT = uint64_t (__fastcall *)(int32_t bagIndex);
+
     // Item data caches for change detection
     std::array<std::array<CachedItemData, MAX_BAG_SLOTS>, MAX_BAGS> bagItemDataCache{};
     std::array<CachedItemData, MAX_EQUIPPED_SLOTS> equippedItemDataCache{};
@@ -208,7 +210,7 @@ namespace Nampower {
         itemId = 0;
         itemName = nullptr;
         if (lua_isnumber(luaState, paramIndex)) {
-            itemId = static_cast<uint32_t>(lua_tonumber(luaState, paramIndex));
+            itemId = LuaToUInt32(luaState, paramIndex);
             return true;
         }
         if (lua_isstring(luaState, paramIndex)) {

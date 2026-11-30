@@ -13,9 +13,6 @@ namespace Nampower {
     // Unsets every tableRef GetTableRef has set, for a Lua state the client is about to replace (/reload)
     void CleanupAllLuaTableRefs();
 
-    // True when the Lua argument at paramIndex is a nonzero number, asking for a table of the caller's own
-    bool LuaCopyRequested(uintptr_t *luaState, int paramIndex);
-
     // Pushes a new table for a copy, else the reusable table of tableRef
     void PushResultTable(uintptr_t *luaState, bool copy, int &tableRef);
 

@@ -46,7 +46,7 @@ namespace Nampower {
     }
 
     uint32_t __fastcall Script_GetQuestLogQuestIds(uintptr_t *luaState) {
-        auto const useCopy = LuaCopyRequested(luaState, 1);
+        auto const useCopy = LuaFlagArg(luaState, 1);
         PushResultTable(luaState, useCopy, questLogQuestIdsTableRef);
 
         auto rowCount = *reinterpret_cast<uint32_t *>(Offsets::QuestLogEntryCount);

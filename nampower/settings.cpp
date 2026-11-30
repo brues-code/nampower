@@ -8,6 +8,13 @@
 #include <string>
 
 namespace Nampower {
+    // CVar::Register (0x63DB90). The callback runs as fastcall(cvar, oldValue, newValue, callbackArg) and returns
+    // nonzero to accept the value.
+    using CVarCallbackT = int (__fastcall *)(void *cvar, const char *oldValue, const char *newValue, void *callbackArg);
+    using CVarRegisterT = void *(__fastcall *)(const char *name, const char *help, uint32_t flags,
+                                               const char *defaultValue, CVarCallbackT callback, int category,
+                                               uint8_t scriptHidden, void *callbackArg);
+
     namespace {
         struct Setting {
             const char *name;

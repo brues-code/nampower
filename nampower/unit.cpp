@@ -11,6 +11,9 @@
 #include "registration.hpp"
 
 namespace Nampower {
+    using SignalEventParamSingleStringT = int (__cdecl *)(uint32_t eventCode, const char *format, const char *str);
+    using SendUnitSignalT = void (__fastcall *)(uint64_t *guid, uint32_t eventCode);
+
     constexpr const char *UNIT_PLAYER   = "player";
     constexpr const char *UNIT_PET      = "pet";
     constexpr const char *UNIT_TARGET   = "target";
@@ -206,10 +209,8 @@ namespace Nampower {
         }
 
         void FireUnitGuidEvent(const UnitNames &names, CustomEvent event) {
-            static constexpr char kGuidFormat[] = "%s%d%d%d%d%d%d";
             GuidString const guidStr{names.guid};
-            FireCustomEvent(event, kGuidFormat,
-                            guidStr.c_str(),
+            FireCustomEvent(event, guidStr.c_str(),
                             names.player ? 1 : 0,
                             names.target ? 1 : 0,
                             names.mouseover ? 1 : 0,
@@ -281,10 +282,8 @@ namespace Nampower {
         }
 
         if (fireGuidEvent) {
-            static constexpr char kCombatGuidFormat[] = "%s%s%d%d%d%d%d%d";
             GuidString const guidStr{names.guid};
-            FireCustomEvent(CustomEvent::UNIT_COMBAT_GUID, kCombatGuidFormat,
-                             guidStr.c_str(),
+            FireCustomEvent(CustomEvent::UNIT_COMBAT_GUID, guidStr.c_str(),
                              action,
                              damage,
                              school,
@@ -310,7 +309,6 @@ namespace Nampower {
 
         FireCustomEvent(
             event,
-            "%s%d%d%d%d",
             unitGuidStr.c_str(),
             dmgType,
             damage,
@@ -333,7 +331,6 @@ namespace Nampower {
 
         FireCustomEvent(
             event,
-            "%s%s%d%d",
             unitGuidStr.c_str(),
             targetGuid ? targetGuidStr.c_str() : nullptr,
             damage,

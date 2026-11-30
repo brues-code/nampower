@@ -135,7 +135,6 @@ namespace Nampower {
         // Trigger the event with spellId as parameter
         FireCustomEvent(
             eventToTrigger,
-            "%s%d%d%d%d%d%d",
             guidStr.c_str(),
             eventLuaSlot,
             spellId,
@@ -211,7 +210,6 @@ namespace Nampower {
 
             FireCustomEvent(
                 eventToTrigger,
-                "%d%d%d%d",
                 auraSlot,
                 durationMs,
                 expirationTime,
@@ -230,7 +228,6 @@ namespace Nampower {
 
         FireCustomEvent(
             CustomEvent::UNIT_DIED,
-            "%s",
             guidStr.c_str());
 
     }

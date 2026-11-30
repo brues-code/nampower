@@ -14,6 +14,10 @@
 #include <cstdio>
 
 namespace Nampower {
+    using FastCallPacketHandlerT = int (__fastcall *)(uint32_t unk, uint32_t opCode, uint32_t unk2, CDataStore *packet);
+    using Spell_C_SpellFailedT = void (__fastcall *)(uint32_t, game::SpellCastResult, int, int, bool);
+    using SpellGoT = void (__fastcall *)(uint64_t *, uint64_t *, uint32_t, CDataStore *);
+
     using UnitCombatLogDispelledT = void (__fastcall *)(uint64_t *casterGuid, uint64_t *targetGuid, uint32_t spellId);
 
     PacketHandlerT CastResultHandlerOriginal = nullptr;
@@ -108,7 +112,6 @@ namespace Nampower {
 
         FireCustomEvent(
             CustomEvent::SPELL_FAILED_SELF,
-            "%d%d%d",
             spellId,
             static_cast<uint32_t>(spellResult),
             failedByServer ? 1 : 0);
@@ -121,7 +124,6 @@ namespace Nampower {
 
         FireCustomEvent(
             CustomEvent::SPELL_FAILED_OTHER,
-            "%s%d",
             casterGuidStr.c_str(),
             spellId);
 
@@ -132,7 +134,7 @@ namespace Nampower {
     // target, the caster, the spell and three more numbers
     static void TriggerCasterAndTargetEvents(CustomEvent bySelf, CustomEvent byOther, CustomEvent onSelfEvent,
                                              uint64_t targetGuid, uint64_t casterGuid, uint32_t spellId,
-                                             uint32_t value1, uint32_t value2, uint32_t value3) {
+                                             int32_t value1, int32_t value2, int32_t value3) {
         auto const casterEvent = SelfOrOther(casterGuid, bySelf, byOther);
         auto const onSelf = targetGuid == game::ClntObjMgrGetActivePlayerGuid() &&
                             CustomEventHasListeners(onSelfEvent);
@@ -143,7 +145,7 @@ namespace Nampower {
         GuidString const targetGuidStr{targetGuid};
         GuidString const casterGuidStr{casterGuid};
         auto const fire = [&](CustomEvent event) {
-            FireCustomEvent(event, "%s%s%d%d%d%d", targetGuidStr.c_str(), casterGuidStr.c_str(), spellId, value1,
+            FireCustomEvent(event, targetGuidStr.c_str(), casterGuidStr.c_str(), spellId, value1,
                             value2, value3);
         };
         fire(casterEvent);
@@ -167,7 +169,7 @@ namespace Nampower {
     void TriggerSpellEnergizeEvent(uint64_t targetGuid,
                                    uint64_t casterGuid,
                                    uint32_t spellId,
-                                   uint32_t powerType,
+                                   uint32_t powerType, // -2 for health, as a signed number
                                    uint32_t amount,
                                    uint8_t periodic) {
 
@@ -180,7 +182,8 @@ namespace Nampower {
         }
 
         TriggerCasterAndTargetEvents(CustomEvent::SPELL_ENERGIZE_BY_SELF, CustomEvent::SPELL_ENERGIZE_BY_OTHER,
-                                     CustomEvent::SPELL_ENERGIZE_ON_SELF, targetGuid, casterGuid, spellId, powerType,
+                                     CustomEvent::SPELL_ENERGIZE_ON_SELF, targetGuid, casterGuid, spellId,
+                                     static_cast<int32_t>(powerType),
                                      amount, periodic);
     }
 
@@ -390,7 +393,6 @@ namespace Nampower {
 
         FireCustomEvent(
             event,
-            "%s%d",
             casterGuidStr.c_str(),
             delayMs);
 
@@ -566,7 +568,6 @@ namespace Nampower {
 
         FireCustomEvent(
             eventToTrigger,
-            "%d%s%s%d%d%d%d%d%d",
             spell->Id,
             casterGuidStr,
             targetGuidStr,
@@ -698,7 +699,6 @@ namespace Nampower {
 
         FireCustomEvent(
             event,
-            "%d%d%s%s%d%d%d%d%s",
             itemId,
             spellId,
             casterGuidStr.c_str(),
@@ -730,7 +730,6 @@ namespace Nampower {
 
         FireCustomEvent(
             event,
-            "%d%d%s%s%d%d%d%s",
             itemId,
             spellId,
             casterGuidStr.c_str(),
@@ -753,7 +752,6 @@ namespace Nampower {
 
         FireCustomEvent(
             event,
-            "%s%s%d%d",
             casterGuidStr.c_str(),
             targetGuidStr.c_str(),
             spellId,
@@ -995,7 +993,6 @@ namespace Nampower {
 
         FireCustomEvent(
             event,
-            "%s%s%d%d%s%d%d%s",
             targetGuidStr.c_str(),
             casterGuidStr.c_str(),
             spellId,
@@ -1257,7 +1254,6 @@ namespace Nampower {
 
         FireCustomEvent(
             event,
-            "%s%s%d",
             casterGuidStr.c_str(),
             targetGuid ? targetGuidStr.c_str() : nullptr,
             spellId);

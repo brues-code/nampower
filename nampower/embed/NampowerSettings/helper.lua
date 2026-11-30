@@ -118,8 +118,8 @@ end
 
 function PrintSpellMods(spellId)
 	for i = 0, 28 do
-		local flatMod, percentMod, ret = GetSpellModifiers(spellId, i)
-		if ret > 0 then
+		local flatMod, percentMod, hasModifier = GetSpellModifiers(spellId, i)
+		if hasModifier then
 			print(GetSpellMod(i) .. " (" .. tostring(i) .. "): flat:" .. tostring(flatMod) .. " percent:" .. tostring(percentMod))
 		end
 	end

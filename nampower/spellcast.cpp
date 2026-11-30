@@ -10,6 +10,19 @@
 #include "registration.hpp"
 
 namespace Nampower {
+    using SendCastT = void (__fastcall *)(game::SpellCast *, char unk);
+    using CancelSpellT = void (__fastcall *)(bool, bool, game::SpellCastResult);
+    using CancelNextSwingSpellsT = void (__cdecl *)();
+    using CGGameUI_TargetT = void (__stdcall *)(uint64_t objectGUID);
+    using Spell_C_HandleTerrainClickT = uint32_t (__fastcall *)(game::CTerrainClickEvent *event);
+    using CGWorldFrame_OnLayerTrackTerrainT = void (__fastcall *)(void *thisptr, int dummy_edx, int param_1);
+    using Spell_C_TargetSpellT = bool (__fastcall *)(
+            uint32_t *player,
+            uint32_t *spellId,
+            uint32_t unk3,
+            float unk4);
+    using CGActionBar_UseActionT = void (__fastcall *)(uint32_t param_1, int param_2, int param_3);
+
     CGSpellBook_CastSpellT CGSpellBook_CastSpellOriginal = nullptr;
     CGActionBar_UseActionT CGActionBar_UseActionOriginal = nullptr;
     Spell_C_CastSpellT Spell_C_CastSpellOriginal = nullptr;
@@ -272,11 +285,7 @@ namespace Nampower {
 
 
     void TriggerSpellQueuedEvent(QueueEvents queueEventCode, uint32_t spellId) {
-        FireCustomEvent(
-            CustomEvent::SPELL_QUEUE_EVENT, // SPELL_QUEUE_EVENT event we are adding
-            (char *) Offsets::IntIntParamFormat,
-            queueEventCode,
-            spellId);
+        FireCustomEvent(CustomEvent::SPELL_QUEUE_EVENT, queueEventCode, spellId);
     }
 
     void
@@ -288,14 +297,7 @@ namespace Nampower {
         }
         GuidString const guidStr{guid};
 
-        FireCustomEvent(
-            CustomEvent::SPELL_CAST_EVENT, // SPELL_CAST_EVENT event we are adding
-            "%d%d%d%s%d",
-            result,
-            spellId,
-            castType,
-            guidStr.c_str(),
-            itemId);
+        FireCustomEvent(CustomEvent::SPELL_CAST_EVENT, result, spellId, castType, guidStr.c_str(), itemId);
 
     }
 

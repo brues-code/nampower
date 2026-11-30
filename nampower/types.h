@@ -155,7 +155,7 @@ struct CastData {
 };
 
 struct EVENT_DATA_KEY {
-    uint32_t key;
+    int32_t key; // KEY_NONE is -1
     uint32_t metaKeyState;
     uint32_t repeat;
     uint32_t time;

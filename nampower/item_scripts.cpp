@@ -13,6 +13,9 @@
 #include <cstring>
 
 namespace Nampower {
+    using CGUnit_C_GetEquippedItemAtSlotT = game::CGItem * (__thiscall *)(uintptr_t *unit, uint32_t slot);
+    using CanInspectUnitT = bool (__fastcall *)(uintptr_t *unit);
+
     // Reusable table references to reduce memory allocations
     static int basicItemInfoTableRef = LUA_REFNIL;
     static int itemInfoTableRef = LUA_REFNIL;
@@ -49,11 +52,11 @@ namespace Nampower {
 
     uint32_t __fastcall Script_GetItemIconTexture(uintptr_t *luaState) {
         if (!lua_isnumber(luaState, 1)) {
-            lua_error(luaState, "Usage: GetItemIconTexture(displayInfoId)");
+            luaL_error(luaState, "Usage: GetItemIconTexture(displayInfoId)");
             return 0;
         }
 
-        uint32_t displayInfoId = static_cast<uint32_t>(lua_tonumber(luaState, 1));
+        uint32_t displayInfoId = LuaToUInt32(luaState, 1);
 
         auto const texturePath = GetItemIconPath(displayInfoId);
 
@@ -186,10 +189,10 @@ namespace Nampower {
     // returns its result in AL alone; the rest of EAX is whatever the failing exit left there
     using CGItem_C_UseT = bool (__thiscall *)(game::CGItem_C *item, uint64_t *targetGuid, int useBindConfirm);
 
-    // uses item on the target and pushes 1 when the client used it, else 0
+    // uses item on the target and pushes 1 when the client used it, else nil
     uint32_t PushItemUse(uintptr_t *luaState, game::CGItem_C *item, uint64_t targetGuid) {
         auto const used = reinterpret_cast<CGItem_C_UseT>(Offsets::CGItem_C_Use)(item, &targetGuid, 0);
-        lua_pushnumber(luaState, used ? 1 : 0);
+        PushLuaBool(luaState, used);
         return 1;
     }
 
@@ -201,13 +204,13 @@ namespace Nampower {
             return targetGuid != 0 ? targetGuid : game::ClntObjMgrGetActivePlayerGuid();
         }
 
-        if (!lua_isnumber(luaState, 2) && !lua_isstring(luaState, 2)) {
-            lua_error(luaState, usage);
+        if (lua_type(luaState, 2) != LUA_TSTRING) {
+            luaL_error(luaState, "%s", usage);
             return 0;
         }
         auto const targetGuid = GetUnitGuidFromLuaParam(luaState, 2);
         if (targetGuid == 0) {
-            lua_error(luaState, "Unable to determine target guid");
+            luaL_error(luaState, "Unable to determine target guid");
         }
         return targetGuid;
     }
@@ -216,7 +219,7 @@ namespace Nampower {
         uint32_t searchItemId;
         const char *searchItemName;
         if (!GetItemIdOrNameFromLuaParam(luaState, 1, searchItemId, searchItemName)) {
-            lua_error(luaState, "Usage: FindPlayerItemSlot(itemName) or FindPlayerItemSlot(itemId)");
+            luaL_error(luaState, "Usage: FindPlayerItemSlot(itemName) or FindPlayerItemSlot(itemId)");
             return 0;
         }
 
@@ -240,7 +243,7 @@ namespace Nampower {
         uint32_t searchItemId;
         const char *searchItemName;
         if (!GetItemIdOrNameFromLuaParam(luaState, 1, searchItemId, searchItemName)) {
-            lua_error(luaState, "Usage: UseItemIdOrName(itemIdOrName, [target])");
+            luaL_error(luaState, "Usage: UseItemIdOrName(itemIdOrName, [target])");
             return 0;
         }
 
@@ -248,7 +251,7 @@ namespace Nampower {
 
         auto const itemSearchResult = FindPlayerItem(searchItemId, searchItemName);
         if (!itemSearchResult.found()) {
-            lua_pushnumber(luaState, 0);
+            lua_pushnil(luaState);
             return 1;
         }
 
@@ -259,7 +262,7 @@ namespace Nampower {
         uint32_t itemIdOrSlot;
         const char *itemName;
         if (!GetItemIdOrNameFromLuaParam(luaState, 1, itemIdOrSlot, itemName)) {
-            lua_error(luaState, "Usage: UseTrinket(slot|itemIdOrName, [target])");
+            luaL_error(luaState, "Usage: UseTrinket(slot|itemIdOrName, [target])");
             return 0;
         }
 
@@ -267,7 +270,7 @@ namespace Nampower {
 
         auto const item = FindEquippedTrinket(itemIdOrSlot, itemName);
         if (!item) {
-            lua_pushnumber(luaState, -1);
+            lua_pushnil(luaState);
             return 1;
         }
 
@@ -275,7 +278,7 @@ namespace Nampower {
     }
 
     uint32_t __fastcall Script_GetTrinkets(uintptr_t *luaState) {
-        auto const copyTable = LuaCopyRequested(luaState, 1);
+        auto const copyTable = LuaFlagArg(luaState, 1);
         PushResultTable(luaState, copyTable, trinketsTableRef);
 
         if (!GetPlayerInventory()) {
@@ -378,7 +381,7 @@ namespace Nampower {
         if (lua_gettop(luaState) >= 1) {
             guid = GetUnitGuidFromLuaParam(luaState, 1);
             if (guid == 0) {
-                lua_error(luaState, "Usage: GetEquippedItems() or GetEquippedItems(unitStr) or GetEquippedItems(guid)");
+                luaL_error(luaState, "Usage: GetEquippedItems() or GetEquippedItems(unitStr) or GetEquippedItems(guid)");
                 return 0;
             }
         } else {
@@ -433,25 +436,25 @@ namespace Nampower {
 
     uint32_t __fastcall Script_GetEquippedItem(uintptr_t *luaState) {
         if (lua_gettop(luaState) < 2) {
-            lua_error(luaState, "Usage: GetEquippedItem(unitStr, slot) or GetEquippedItem(guid, slot)");
+            luaL_error(luaState, "Usage: GetEquippedItem(unitStr, slot) or GetEquippedItem(guid, slot)");
             return 0;
         }
 
         auto const guid = GetUnitGuidFromLuaParam(luaState, 1);
         if (guid == 0) {
-            lua_error(luaState, "Usage: GetEquippedItem(unitStr, slot) or GetEquippedItem(guid, slot)");
+            luaL_error(luaState, "Usage: GetEquippedItem(unitStr, slot) or GetEquippedItem(guid, slot)");
             return 0;
         }
 
         if (!lua_isnumber(luaState, 2)) {
-            lua_error(luaState, "Slot must be a number between 1 and 19");
+            luaL_error(luaState, "Slot must be a number between 1 and 19");
             return 0;
         }
 
-        auto luaSlot = static_cast<uint32_t>(lua_tonumber(luaState, 2));
+        auto luaSlot = LuaToUInt32(luaState, 2);
 
         if (luaSlot < 1 || luaSlot > 19) {
-            lua_error(luaState, "Slot must be between 1 and 19");
+            luaL_error(luaState, "Slot must be between 1 and 19");
             return 0;
         }
 
@@ -479,14 +482,14 @@ namespace Nampower {
 
     uint32_t __fastcall Script_GetBagItem(uintptr_t *luaState) {
         if (!lua_isnumber(luaState, 1) || !lua_isnumber(luaState, 2)) {
-            lua_error(luaState, "Usage: GetBagItem(bagIndex, slot)");
+            luaL_error(luaState, "Usage: GetBagItem(bagIndex, slot)");
             return 0;
         }
 
-        auto const bagIndex = static_cast<int32_t>(lua_tonumber(luaState, 1));
-        auto const luaSlot = static_cast<int32_t>(lua_tonumber(luaState, 2));
+        auto const bagIndex = LuaToInt32(luaState, 1);
+        auto const luaSlot = LuaToInt32(luaState, 2);
         if (bagIndex < KEYRING_BAG_INDEX || bagIndex > 10) {
-            lua_error(luaState, "Invalid bag index. Valid values: 0, 1-4, -1, 5-10 (bank), -2 (keyring)");
+            luaL_error(luaState, "Invalid bag index. Valid values: 0, 1-4, -1, 5-10 (bank), -2 (keyring)");
             return 0;
         }
 
@@ -512,7 +515,7 @@ namespace Nampower {
     // bag while the bank is closed or before the player object exists. A bag slot without a bag clears its table.
     uint32_t GetSingleBagItems(uintptr_t *luaState, int32_t bagIndex) {
         if (bagIndex != BANK_BAG_INDEX && bagIndex != KEYRING_BAG_INDEX && (bagIndex < 0 || bagIndex > 10)) {
-            lua_error(luaState,
+            luaL_error(luaState,
                       "Invalid bag index. Valid values: 0 (backpack), 1-4, -1 (bank backpack), 5-10 (bank), -2 (keyring)");
             return 0;
         }
@@ -566,11 +569,11 @@ namespace Nampower {
     uint32_t __fastcall Script_GetBagItems(uintptr_t *luaState) {
         if (lua_gettop(luaState) == 1) {
             if (!lua_isnumber(luaState, 1)) {
-                lua_error(luaState, "Bag index must be a number");
+                luaL_error(luaState, "Bag index must be a number");
                 return 0;
             }
 
-            const auto bagIndex = static_cast<int32_t>(lua_tonumber(luaState, 1));
+            const auto bagIndex = LuaToInt32(luaState, 1);
             return GetSingleBagItems(luaState, bagIndex);
         }
 
@@ -579,12 +582,12 @@ namespace Nampower {
 
     uint32_t __fastcall Script_GetItemLevel(uintptr_t *luaState) {
         if (!lua_isnumber(luaState, 1)) {
-            lua_error(luaState, "Usage: GetItemLevel(itemId)");
+            luaL_error(luaState, "Usage: GetItemLevel(itemId)");
             return 0;
         }
 
         // an item the client has not cached yet is requested from the server
-        auto const itemStats = GetItemStats(static_cast<uint32_t>(lua_tonumber(luaState, 1)));
+        auto const itemStats = GetItemStats(LuaToUInt32(luaState, 1));
         if (!itemStats) {
             lua_pushnil(luaState);
             return 1;
@@ -596,12 +599,12 @@ namespace Nampower {
 
     uint32_t __fastcall Script_GetItemStats(uintptr_t *luaState) {
         if (!lua_isnumber(luaState, 1)) {
-            lua_error(luaState, "Usage: GetItemStats(itemId, [copy])");
+            luaL_error(luaState, "Usage: GetItemStats(itemId, [copy])");
             return 0;
         }
 
-        uint32_t itemId = static_cast<uint32_t>(lua_tonumber(luaState, 1));
-        auto const useCopy = LuaCopyRequested(luaState, 2);
+        uint32_t itemId = LuaToUInt32(luaState, 1);
+        auto const useCopy = LuaFlagArg(luaState, 2);
 
         game::ItemStats_C *item = GetItemStats(itemId);
         if (!item) {
@@ -617,13 +620,13 @@ namespace Nampower {
 
     uint32_t __fastcall Script_GetItemStatsField(uintptr_t *luaState) {
         if (!lua_isnumber(luaState, 1) || !lua_isstring(luaState, 2)) {
-            lua_error(luaState, "Usage: GetItemStatsField(itemId, fieldName, [copy])");
+            luaL_error(luaState, "Usage: GetItemStatsField(itemId, fieldName, [copy])");
             return 0;
         }
 
-        uint32_t itemId = static_cast<uint32_t>(lua_tonumber(luaState, 1));
+        uint32_t itemId = LuaToUInt32(luaState, 1);
         const char *fieldName = lua_tostring(luaState, 2);
-        auto const useCopy = LuaCopyRequested(luaState, 3);
+        auto const useCopy = LuaFlagArg(luaState, 3);
 
         game::ItemStats_C *item = GetItemStats(itemId);
         if (!item) {
@@ -635,7 +638,7 @@ namespace Nampower {
             return 1;
         }
 
-        lua_error(luaState, "Unknown field name");
+        luaL_error(luaState, "Unknown field name");
         return 0;
     }
 
@@ -647,8 +650,7 @@ namespace Nampower {
             return 1;
         }
 
-        // PLAYER_AMMO_ID
-        auto const ammoId = *reinterpret_cast<uint32_t *>(playerFields + 0x102c);
+        auto const ammoId = *reinterpret_cast<uint32_t *>(playerFields + game::PLAYER_AMMO_ID);
         if (ammoId == 0) {
             lua_pushnil(luaState);
             return 1;

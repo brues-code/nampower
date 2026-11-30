@@ -174,6 +174,7 @@ enum class Offsets : std::uint32_t {
     SStrDupA = 0X0064A620,
 
     lua_type = 0X006F3400,
+    lua_toboolean = 0x006F3660,
     lua_isstring = 0x006F3510,
     lua_isnumber = 0X006F34D0,
     lua_tostring = 0x006F3690,
@@ -190,11 +191,10 @@ enum class Offsets : std::uint32_t {
     CGUnit_C_KnowsSpell = 0x0060C740,
     CGUnit_C_IsPVPUI = 0x00605FF0,
     ItemObjectLink = 0x0052AE00,
-    lua_error = 0X006F4940,
+    luaL_error = 0X006F4940,
     lua_settop = 0X006F3080,
     lua_newtable = 0x006F3C90,
     lua_settable = 0x006F3E20,
-    lua_pushboolean = 0x006F39F0,
     lua_rawgeti = 0x006f3bc0,
     lua_touserdata = 0x006F3740,
     lua_gettop = 0x006F3070,
@@ -210,7 +210,6 @@ enum class Offsets : std::uint32_t {
     WowSysMessageOutputInitialize = 0x00409040,
 
     UnitCombatParamFormat = 0x0084333c,
-    IntIntParamFormat = 0X00843342,
     StringParamFormat = 0X0082E280,
 
 
@@ -264,6 +263,11 @@ enum class Offsets : std::uint32_t {
 
 
     CGRaidInfo_m_raidtargets = 0xB71368,
+    CGTalentInfo_m_talentTabs = 0x00BDCD24,
+    CGTalentInfo_m_talents = 0x00BDCD28,
+    // the script type ids FrameScript hands out, and the one of Region (s_regionTypeId), given on first use
+    FrameScript_LastTypeId = 0x00CEEF6C,
+    Region_TypeId = 0x00CF0C3C,
     CGRaidInfo_m_numRaidMembers = 0x00B713E0,
     CGPartyInfo_NumMembers = 0x004E86D0,
 

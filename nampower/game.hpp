@@ -29,6 +29,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -1791,6 +1792,14 @@ namespace game {
 
     // the player's fields (PLAYER_* in the update fields), or nullptr for a null player unit
     uint8_t *GetPlayerFields(uintptr_t *playerUnit);
+
+    // byte offsets of player fields in the block GetPlayerFields returns
+    constexpr size_t PLAYER_FIELD_MOD_DAMAGE_DONE_POS = 0x0FD4; // a uint32 for each of the 7 schools
+    constexpr size_t PLAYER_FIELD_MOD_DAMAGE_DONE_NEG = 0x0FF0; // a uint32 for each of the 7 schools
+    constexpr size_t PLAYER_AMMO_ID = 0x102C;
+
+    // the unit's movement flags (MOVEFLAG_*), or 0 for a null unit
+    uint32_t UnitGetMovementFlags(uintptr_t *unit);
 
     float UnitGetCombatReach(uintptr_t *unit);
 

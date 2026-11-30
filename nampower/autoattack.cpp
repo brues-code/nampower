@@ -14,6 +14,8 @@
 #include <cstddef>
 
 namespace Nampower {
+    using AttackRoundInfo_ReadPacketT = void (__fastcall *)(void *thisptr, void *dummy_edx, CDataStore *param_2);
+
     AttackRoundInfo_ReadPacketT AttackRoundInfo_ReadPacketOriginal = nullptr;
 
     namespace {
@@ -56,7 +58,6 @@ namespace Nampower {
 
             FireCustomEvent(
                 SelfOrOther(swing.attackerGuid, CustomEvent::AUTO_ATTACK_SELF, CustomEvent::AUTO_ATTACK_OTHER),
-                "%s%s%d%d%d%d%d%d%d",
                 attackerGuidStr.c_str(),
                 targetGuidStr.c_str(),
                 swing.totalDamage,

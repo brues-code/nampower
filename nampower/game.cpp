@@ -180,6 +180,11 @@ namespace game {
         return guid;
     }
 
+    uint32_t UnitGetMovementFlags(uintptr_t *unit) {
+        // the flags of the unit's movement info, at byte 0x9E8
+        return unit ? *reinterpret_cast<uint32_t *>(reinterpret_cast<uintptr_t>(unit) + 0x9E8) : 0;
+    }
+
     uint32_t UnitGetPrecastSpellId(uintptr_t *unit) {
         if (!unit) {
             return 0;

@@ -8,11 +8,34 @@
 #include "main.hpp"
 
 namespace Nampower {
+    using lua_gettopT = int (__fastcall *)(uintptr_t *);
+    using lua_typeT = int (__fastcall *)(uintptr_t *, int);
+    using lua_tobooleanT = int (__fastcall *)(uintptr_t *, int);
+    using lua_isstringT = bool (__fastcall *)(uintptr_t *, int);
+    using lua_isnumberT = bool (__fastcall *)(uintptr_t *, int);
+    using lua_tostringT = char *(__fastcall *)(uintptr_t *, int);
+    using lua_tonumberT = double (__fastcall *)(uintptr_t *, int);
+    using lua_pushnumberT = void (__fastcall *)(uintptr_t *, double);
+    using lua_pushstringT = void (__fastcall *)(uintptr_t *, const char *);
+    using lua_pushlstringT = void (__fastcall *)(uintptr_t *, const char *, uint32_t);
+    using lua_strlenT = uint32_t (__fastcall *)(uintptr_t *, int);
+    using lua_pushnilT = void (__fastcall *)(uintptr_t *);
+    // raises a formatted message (printf style) and never returns: the error unwinds to the enclosing protected
+    // call, past C++ destructors
+    using luaL_errorT = void (__cdecl *)(uintptr_t *, const char *, ...);
+    using lua_settopT = void (__fastcall *)(uintptr_t *, int);
+    using lua_newtableT = void (__fastcall *)(uintptr_t *);
+    using lua_settableT = void (__fastcall *)(uintptr_t *, int);
+    using luaL_refT = int (__fastcall *)(uintptr_t *, int);
+    using lua_touserdataT = void *(__fastcall *)(uintptr_t *, int);
+    using lua_rawgetiT = void (__fastcall *)(uintptr_t *, int, int);
+
     // Lua function pointers
-    extern lua_errorT lua_error;
+    extern luaL_errorT luaL_error;
     extern lua_gettopT lua_gettop;
     extern lua_settopT lua_settop;
     extern lua_typeT lua_type;
+    extern lua_tobooleanT lua_toboolean;
     extern lua_isstringT lua_isstring;
     extern lua_isnumberT lua_isnumber;
     extern lua_tostringT lua_tostring;
@@ -21,7 +44,6 @@ namespace Nampower {
     extern lua_pushstringT lua_pushstring;
     extern lua_pushlstringT lua_pushlstring;
     extern lua_strlenT lua_strlen;
-    extern lua_pushbooleanT lua_pushboolean;
     extern lua_pushnilT lua_pushnil;
     extern lua_newtableT lua_newtable;
     extern lua_settableT lua_settable;
@@ -97,6 +119,8 @@ namespace Nampower {
         return SafeReadMemory(address, &out, sizeof(T));
     }
 
+    // The unit a string argument names, a unit token or a GUID string; 0 for any other argument. A GUID as a Lua
+    // number would lose its low bits, so numbers are not GUIDs.
     uint64_t GetUnitGuidFromLuaParam(uintptr_t *luaState, int paramIndex);
 
     uint64_t GetUnitGuidFromString(const char *unitToken);
@@ -106,6 +130,23 @@ namespace Nampower {
 
     float GetChatBubbleDistance();
     void SetChatBubbleDistance(float distance);
+
+    // The number at a Lua argument truncated toward zero, as the client's __ftol reads one; 0 for a value the type
+    // cannot hold, a non-number included
+    uint32_t LuaToUInt32(uintptr_t *luaState, int paramIndex);
+    int32_t LuaToInt32(uintptr_t *luaState, int paramIndex);
+
+    // Whether an optional flag argument is set: a nonzero number, or any other value but nil and false
+    bool LuaFlagArg(uintptr_t *luaState, int paramIndex);
+
+    // Pushes a truth value as the client's own Lua functions answer one: 1 for true, nil for false
+    inline void PushLuaBool(uintptr_t *luaState, bool value) {
+        if (value) {
+            lua_pushnumber(luaState, 1);
+        } else {
+            lua_pushnil(luaState);
+        }
+    }
 
     // Lua table helper functions
     // sets key of the table on top of the stack to a number
@@ -130,6 +171,13 @@ namespace Nampower {
     inline void PushTableNil(uintptr_t *luaState, const char *key) {
         lua_pushstring(luaState, key);
         lua_pushnil(luaState);
+        lua_settable(luaState, -3);
+    }
+
+    // sets key of the table on top of the stack to 1 for true and nil for false
+    inline void PushTableBool(uintptr_t *luaState, const char *key, bool value) {
+        lua_pushstring(luaState, key);
+        PushLuaBool(luaState, value);
         lua_settable(luaState, -3);
     }
 

@@ -13,6 +13,9 @@
 #include <string>
 
 namespace Nampower {
+    using CSimpleTop_OnKeyDownT = bool (__fastcall *)(EVENT_DATA_KEY *param_1, int param_2);
+    using CSimpleTop_OnKeyUpT = bool (__fastcall *)(EVENT_DATA_KEY *param_1, int param_2);
+
     CSimpleTop_OnKeyDownT CSimpleTop_OnKeyDownOriginal = nullptr;
     CSimpleTop_OnKeyUpT CSimpleTop_OnKeyUpOriginal = nullptr;
 
@@ -38,9 +41,9 @@ namespace Nampower {
         auto inSpellQueueWindow = InSpellQueueWindow(remainingEffectiveCastTime, remainingGcd, false);
 
         // processQueues runs a queued script only at priority 1, 2 or 3
-        auto const priority = lua_isnumber(luaState, 2) ? static_cast<int>(lua_tonumber(luaState, 2)) : 1;
+        auto const priority = lua_isnumber(luaState, 2) ? LuaToInt32(luaState, 2) : 1;
         if (priority < 1 || priority > 3) {
-            lua_error(luaState, "QueueScript: priority must be 1, 2 or 3");
+            luaL_error(luaState, "QueueScript: priority must be 1, 2 or 3");
             return 0;
         }
 
@@ -57,7 +60,7 @@ namespace Nampower {
                 }
             } else {
                 DEBUG_LOG("Invalid script");
-                lua_error(luaState, "Usage: QueueScript(\"script\", (optional)priority)");
+                luaL_error(luaState, "Usage: QueueScript(\"script\", (optional)priority)");
             }
         } else {
             // just call regular runscript
@@ -91,16 +94,12 @@ namespace Nampower {
 
     uint32_t __fastcall Script_IsAuraHidden(uintptr_t *luaState) {
         if (!lua_isnumber(luaState, 1)) {
-            lua_error(luaState, "Usage: IsAuraHidden(spellId)");
+            luaL_error(luaState, "Usage: IsAuraHidden(spellId)");
             return 0;
         }
 
-        auto const spellId = static_cast<uint32_t>(lua_tonumber(luaState, 1));
-        if (IsAuraHiddenForLua(spellId)) {
-            lua_pushnumber(luaState, 1);
-        } else {
-            lua_pushnil(luaState);
-        }
+        auto const spellId = LuaToUInt32(luaState, 1);
+        PushLuaBool(luaState, IsAuraHiddenForLua(spellId));
         return 1;
     }
 
@@ -119,7 +118,6 @@ namespace Nampower {
 
         FireCustomEvent(
             event,
-            "%d%d%d%d",
             keyData->key,
             keyData->metaKeyState,
             keyData->repeat,

@@ -150,31 +150,31 @@ namespace Nampower {
         GetTableRef(luaState, cooldownDetailTableRef);
 
         // Overall cooldown status
-        PushTableValue(luaState, "isOnCooldown", detail.isOnCooldown ? 1 : 0);
+        PushTableBool(luaState, "isOnCooldown", detail.isOnCooldown);
         PushTableValue(luaState, "cooldownRemainingMs", detail.cooldownRemainingMs);
         PushTableValue(luaState, "itemId", detail.itemId);
-        PushTableValue(luaState, "itemHasActiveSpell", detail.itemHasActiveSpell ? 1 : 0);
+        PushTableBool(luaState, "itemHasActiveSpell", detail.itemHasActiveSpell);
         PushTableValue(luaState, "itemActiveSpellId", detail.itemActiveSpellId);
 
         // Individual cooldown
         PushTableValue(luaState, "individualStartS", detail.individualStartMs / 1000.0);
         PushTableValue(luaState, "individualDurationMs", detail.individualDurationMs);
         PushTableValue(luaState, "individualRemainingMs", detail.individualRemainingMs);
-        PushTableValue(luaState, "isOnIndividualCooldown", detail.isOnIndividualCooldown ? 1 : 0);
+        PushTableBool(luaState, "isOnIndividualCooldown", detail.isOnIndividualCooldown);
 
         // Category cooldown
         PushTableValue(luaState, "categoryId", detail.categoryId);
         PushTableValue(luaState, "categoryStartS", detail.categoryStartMs / 1000.0);
         PushTableValue(luaState, "categoryDurationMs", detail.categoryDurationMs);
         PushTableValue(luaState, "categoryRemainingMs", detail.categoryRemainingMs);
-        PushTableValue(luaState, "isOnCategoryCooldown", detail.isOnCategoryCooldown ? 1 : 0);
+        PushTableBool(luaState, "isOnCategoryCooldown", detail.isOnCategoryCooldown);
 
         // GCD category cooldown
         PushTableValue(luaState, "gcdCategoryId", detail.gcdCategoryId);
         PushTableValue(luaState, "gcdCategoryStartS", detail.gcdCategoryStartMs / 1000.0);
         PushTableValue(luaState, "gcdCategoryDurationMs", detail.gcdCategoryDurationMs);
         PushTableValue(luaState, "gcdCategoryRemainingMs", detail.gcdCategoryRemainingMs);
-        PushTableValue(luaState, "isOnGcdCategoryCooldown", detail.isOnGcdCategoryCooldown ? 1 : 0);
+        PushTableBool(luaState, "isOnGcdCategoryCooldown", detail.isOnGcdCategoryCooldown);
     }
 
     CooldownDetail GetItemSpellCooldownDetail(uint32_t itemId, uint32_t spellId) {
@@ -231,11 +231,11 @@ namespace Nampower {
 
     uint32_t __fastcall Script_GetSpellIdCooldown(uintptr_t *luaState) {
         if (!lua_isnumber(luaState, 1)) {
-            lua_error(luaState, "Usage: GetSpellIdCooldown(spellId)");
+            luaL_error(luaState, "Usage: GetSpellIdCooldown(spellId)");
             return 0;
         }
 
-        uint32_t spellId = static_cast<uint32_t>(lua_tonumber(luaState, 1));
+        uint32_t spellId = LuaToUInt32(luaState, 1);
 
         auto const cooldown = GetCooldownFromSpellHistory(spellId, 0);
 
@@ -245,11 +245,11 @@ namespace Nampower {
 
     uint32_t __fastcall Script_GetItemIdCooldown(uintptr_t *luaState) {
         if (!lua_isnumber(luaState, 1)) {
-            lua_error(luaState, "Usage: GetItemIdCooldown(itemId)");
+            luaL_error(luaState, "Usage: GetItemIdCooldown(itemId)");
             return 0;
         }
 
-        auto const itemId = static_cast<uint32_t>(lua_tonumber(luaState, 1));
+        auto const itemId = LuaToUInt32(luaState, 1);
 
         // Item cooldowns rely on the associated spell entries being in the history with the item id set.
         auto const cooldown = GetItemCooldownDetail(itemId);
@@ -262,7 +262,7 @@ namespace Nampower {
         uint32_t itemIdOrSlot;
         const char *itemName;
         if (!GetItemIdOrNameFromLuaParam(luaState, 1, itemIdOrSlot, itemName)) {
-            lua_error(luaState, "Usage: GetTrinketCooldown(slot|itemIdOrName)");
+            luaL_error(luaState, "Usage: GetTrinketCooldown(slot|itemIdOrName)");
             return 0;
         }
 
@@ -270,7 +270,7 @@ namespace Nampower {
 
         // an empty slot, or a trinket that is not equipped
         if (!item) {
-            lua_pushnumber(luaState, -1);
+            lua_pushnil(luaState);
             return 1;
         }
 

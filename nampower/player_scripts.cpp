@@ -12,11 +12,7 @@
 
 namespace Nampower {
     static uint32_t GetPlayerMovementFlags() {
-        auto const unit = game::GetActivePlayerUnit();
-        if (!unit) return 0;
-
-        // Movement flags are at offset 0x9E8 from unit base (divide by 4 for uintptr_t* indexing)
-        return *(unit + 0x27A);
+        return game::UnitGetMovementFlags(game::GetActivePlayerUnit());
     }
 
     uint32_t __fastcall Script_PlayerIsMoving(uintptr_t *luaState) {
@@ -28,101 +24,87 @@ namespace Nampower {
             game::MOVEFLAG_JUMPING | game::MOVEFLAG_FALLINGFAR |
             game::MOVEFLAG_SPLINE_ELEVATION;
 
-        if (movementFlags & MOVEFLAG_MASK_MOVING) {
-            lua_pushnumber(luaState, 1);
-        } else {
-            lua_pushnil(luaState);
-        }
+        PushLuaBool(luaState, movementFlags & MOVEFLAG_MASK_MOVING);
         return 1;
     }
 
     uint32_t __fastcall Script_PlayerIsRooted(uintptr_t *luaState) {
         auto movementFlags = GetPlayerMovementFlags();
-        if (movementFlags & game::MOVEFLAG_ROOT) {
-            lua_pushnumber(luaState, 1);
-        } else {
-            lua_pushnil(luaState);
-        }
+        PushLuaBool(luaState, movementFlags & game::MOVEFLAG_ROOT);
         return 1;
     }
 
     uint32_t __fastcall Script_PlayerIsSwimming(uintptr_t *luaState) {
         auto movementFlags = GetPlayerMovementFlags();
-        if (movementFlags & game::MOVEFLAG_SWIMMING) {
-            lua_pushnumber(luaState, 1);
-        } else {
-            lua_pushnil(luaState);
-        }
+        PushLuaBool(luaState, movementFlags & game::MOVEFLAG_SWIMMING);
         return 1;
     }
 
     uint32_t __fastcall Script_LearnTalentRank(uintptr_t *luaState) {
         if (!lua_isnumber(luaState, 1) || !lua_isnumber(luaState, 2) || !lua_isnumber(luaState, 3)) {
-            lua_error(luaState, "Usage: LearnTalentRank(talentPage, talentIndex, rank)");
+            luaL_error(luaState, "Usage: LearnTalentRank(talentPage, talentIndex, rank)");
             return 0;
         }
 
-        constexpr uintptr_t CGTalentInfo_m_talentTabs = 0x00BDCD24;
-        constexpr uintptr_t CGTalentInfo_m_talents = 0x00BDCD28;
         constexpr uint32_t CMSG_LEARN_TALENT = 0x0251;
 
-        auto talentPage = static_cast<int32_t>(lua_tonumber(luaState, 1));
-        auto talentIndex = static_cast<int32_t>(lua_tonumber(luaState, 2));
-        auto requestedRank = static_cast<int32_t>(lua_tonumber(luaState, 3));
+        auto talentPage = LuaToInt32(luaState, 1);
+        auto talentIndex = LuaToInt32(luaState, 2);
+        auto requestedRank = LuaToInt32(luaState, 3);
 
         if (talentPage < 1 || talentPage > 3) {
-            lua_error(luaState, "LearnTalentRank: talentPage must be in range 1-3");
+            luaL_error(luaState, "LearnTalentRank: talentPage must be in range 1-3");
             return 0;
         }
         if (talentIndex < 1 || talentIndex > 32) {
-            lua_error(luaState, "LearnTalentRank: talentIndex must be in range 1-32");
+            luaL_error(luaState, "LearnTalentRank: talentIndex must be in range 1-32");
             return 0;
         }
         if (requestedRank < 1 || requestedRank > 5) {
-            lua_error(luaState, "LearnTalentRank: rank must be in range 1-5");
+            luaL_error(luaState, "LearnTalentRank: rank must be in range 1-5");
             return 0;
         }
 
         auto const playerGuid = game::ClntObjMgrGetActivePlayerGuid();
         auto *playerUnit = game::ClntObjMgrObjectPtr(game::TYPEMASK_PLAYER, playerGuid);
         if (!playerUnit) {
-            lua_error(luaState, "LearnTalentRank: active player not available");
+            luaL_error(luaState, "LearnTalentRank: active player not available");
             return 0;
         }
 
         auto talentPage0Index = talentPage - 1;
         auto talentIndex0 = talentIndex - 1;
         int32_t talentTabCount = 0;
-        if (!SafeRead(reinterpret_cast<void *>(CGTalentInfo_m_talentTabs), talentTabCount)) {
-            lua_error(luaState, "LearnTalentRank: unable to read talent tab count");
+        if (!SafeRead(reinterpret_cast<void *>(Offsets::CGTalentInfo_m_talentTabs), talentTabCount)) {
+            luaL_error(luaState, "LearnTalentRank: unable to read talent tab count");
             return 0;
         }
 
         if (talentPage0Index < 0 || talentPage0Index >= talentTabCount || talentIndex0 < 0) {
-            lua_error(luaState, "LearnTalentRank: talent page/index out of bounds");
+            luaL_error(luaState, "LearnTalentRank: talent page/index out of bounds");
             return 0;
         }
 
         uintptr_t talentsBase = 0;
-        if (!SafeRead(reinterpret_cast<void *>(CGTalentInfo_m_talents), talentsBase)) {
-            lua_error(luaState, "LearnTalentRank: unable to read talents base pointer");
+        if (!SafeRead(reinterpret_cast<void *>(Offsets::CGTalentInfo_m_talents), talentsBase)) {
+            luaL_error(luaState, "LearnTalentRank: unable to read talents base pointer");
             return 0;
         }
 
         if (talentsBase == 0) {
-            lua_error(luaState, "LearnTalentRank: talents base pointer is null");
+            luaL_error(luaState, "LearnTalentRank: talents base pointer is null");
             return 0;
         }
 
         auto talentTabSlotAddr = talentsBase + static_cast<uintptr_t>(talentPage0Index) * sizeof(uint32_t);
         uintptr_t talentTabPtr = 0;
         if (!SafeRead(reinterpret_cast<void *>(talentTabSlotAddr), talentTabPtr)) {
-            lua_error(luaState, "LearnTalentRank: unable to read talent tab pointer");
+            luaL_error(luaState, "LearnTalentRank: unable to read talent tab pointer");
             return 0;
         }
 
         if (talentTabPtr == 0) {
-            lua_error(luaState, "LearnTalentRank: talent tab pointer is null");
+            luaL_error(luaState, "LearnTalentRank: talent tab pointer is null");
             return 0;
         }
 
@@ -130,28 +112,28 @@ namespace Nampower {
         uintptr_t talentListBase = 0;
         if (!SafeRead(reinterpret_cast<void *>(talentTabPtr + 0x8), talentCountInTab) ||
             !SafeRead(reinterpret_cast<void *>(talentTabPtr + 0xC), talentListBase)) {
-            lua_error(luaState, "LearnTalentRank: unable to read talent tab metadata");
+            luaL_error(luaState, "LearnTalentRank: unable to read talent tab metadata");
             return 0;
         }
 
         if (talentCountInTab == 0 || talentCountInTab >= 512 || talentListBase == 0) {
-            lua_error(luaState, "LearnTalentRank: invalid talent tab metadata");
+            luaL_error(luaState, "LearnTalentRank: invalid talent tab metadata");
             return 0;
         }
 
         if (talentIndex0 >= static_cast<int32_t>(talentCountInTab)) {
-            lua_error(luaState, "LearnTalentRank: talent index not present in selected tab");
+            luaL_error(luaState, "LearnTalentRank: talent index not present in selected tab");
             return 0;
         }
 
         auto talentEntryPtr = talentListBase + static_cast<uintptr_t>(talentIndex0) * 0x54;
         int32_t talentId = 0;
         if (!SafeRead(reinterpret_cast<void *>(talentEntryPtr), talentId)) {
-            lua_error(luaState, "LearnTalentRank: unable to read talent entry");
+            luaL_error(luaState, "LearnTalentRank: unable to read talent entry");
             return 0;
         }
         if (talentId <= 0 || talentId >= 200000) {
-            lua_error(luaState, "LearnTalentRank: resolved invalid talentId");
+            luaL_error(luaState, "LearnTalentRank: resolved invalid talentId");
             return 0;
         }
 
@@ -168,7 +150,7 @@ namespace Nampower {
 
     uint32_t __fastcall Script_DisenchantAll(uintptr_t *luaState) {
         if (!lua_isnumber(luaState, 1) && !lua_isstring(luaState, 1)) {
-            lua_error(luaState, "Usage: DisenchantAll(itemIdOrName, [includeSoulbound]) or DisenchantAll(quality, [includeSoulbound])\n"
+            luaL_error(luaState, "Usage: DisenchantAll(itemIdOrName, [includeSoulbound]) or DisenchantAll(quality, [includeSoulbound])\n"
                 "quality: \"greens\", \"blues\", \"purples\", or combinations like \"greens|blues\" or \"greens|blues|purples\"\n"
                 "itemIdOrName: item ID (number) or item name (string)\n"
                 "includeSoulbound: optional number - pass 1 to include soulbound items (defaults to 0)");
@@ -179,14 +161,14 @@ namespace Nampower {
         auto const playerUnit = game::GetActivePlayerUnit();
         if (!playerUnit ||
             !reinterpret_cast<KnowsSpellT>(Offsets::CGUnit_C_KnowsSpell)(playerUnit, DISENCHANT_SPELL_ID)) {
-            lua_error(luaState, "You do not have the Disenchant spell");
+            luaL_error(luaState, "You do not have the Disenchant spell");
             return 0;
         }
 
         ResetDisenchantState();
 
         if (lua_isnumber(luaState, 1)) {
-            gDisenchantItemId = static_cast<uint32_t>(lua_tonumber(luaState, 1));
+            gDisenchantItemId = LuaToUInt32(luaState, 1);
         } else if (lua_isstring(luaState, 1)) {
             const char *param = lua_tostring(luaState, 1);
 
@@ -220,20 +202,18 @@ namespace Nampower {
             } else {
                 auto itemSearchResult = FindPlayerItem(0, param);
                 if (!itemSearchResult.found()) {
-                    lua_pushnumber(luaState, 0);
+                    lua_pushnil(luaState);
                     return 1;
                 }
                 gDisenchantItemId = game::GetItemId(itemSearchResult.item);
             }
         }
 
-        if (lua_isnumber(luaState, 2)) {
-            gDisenchantIncludeSoulbound = (lua_tonumber(luaState, 2) != 0);
-        }
+        gDisenchantIncludeSoulbound = LuaFlagArg(luaState, 2);
 
         bool success = TryDisenchant();
 
-        lua_pushnumber(luaState, success ? 1 : 0);
+        PushLuaBool(luaState, success);
         return 1;
     }
 
@@ -305,11 +285,11 @@ namespace Nampower {
 
     uint32_t __fastcall Script_GetPlayerAuraDuration(uintptr_t *luaState) {
         if (!lua_isnumber(luaState, 1)) {
-            lua_error(luaState, "Usage: GetPlayerAuraDuration(auraSlot)");
+            luaL_error(luaState, "Usage: GetPlayerAuraDuration(auraSlot)");
             return 0;
         }
 
-        auto auraSlot = static_cast<uint32_t>(lua_tonumber(luaState, 1));
+        auto auraSlot = LuaToUInt32(luaState, 1);
         if (auraSlot >= MAX_AURA_SLOTS) {
             lua_pushnil(luaState);
             return 1;
@@ -336,25 +316,25 @@ namespace Nampower {
 
     uint32_t __fastcall Script_CancelPlayerAuraSlot(uintptr_t *luaState) {
         if (!lua_isnumber(luaState, 1)) {
-            lua_error(luaState, "Usage: CancelPlayerAuraSlot(auraSlot)");
+            luaL_error(luaState, "Usage: CancelPlayerAuraSlot(auraSlot)");
             return 0;
         }
 
-        auto auraSlot = static_cast<uint32_t>(lua_tonumber(luaState, 1));
+        auto auraSlot = LuaToUInt32(luaState, 1);
         if (auraSlot >= kMaxCancelAuraSlots) {
-            lua_pushnumber(luaState, 0);
+            lua_pushnil(luaState);
             return 1;
         }
 
         auto *unitFields = game::GetActivePlayerUnitFields();
         if (!unitFields) {
-            lua_pushnumber(luaState, 0);
+            lua_pushnil(luaState);
             return 1;
         }
 
         auto spellId = static_cast<int>(unitFields->aura[auraSlot]);
         if (spellId == 0) {
-            lua_pushnumber(luaState, 0);
+            lua_pushnil(luaState);
             return 1;
         }
 
@@ -367,25 +347,22 @@ namespace Nampower {
 
     uint32_t __fastcall Script_CancelPlayerAuraSpellId(uintptr_t *luaState) {
         if (!lua_isnumber(luaState, 1)) {
-            lua_error(luaState, "Usage: CancelPlayerAuraSpellId(spellId, [ignoreMissing])");
+            luaL_error(luaState, "Usage: CancelPlayerAuraSpellId(spellId, [ignoreMissing])");
             return 0;
         }
 
-        auto spellId = static_cast<uint32_t>(lua_tonumber(luaState, 1));
+        auto spellId = LuaToUInt32(luaState, 1);
         if (spellId == 0) {
-            lua_pushnumber(luaState, 0);
+            lua_pushnil(luaState);
             return 1;
         }
 
-        bool ignoreMissing = false;
-        if (lua_isnumber(luaState, 2)) {
-            ignoreMissing = (static_cast<int>(lua_tonumber(luaState, 2)) == 1);
-        }
+        auto const ignoreMissing = LuaFlagArg(luaState, 2);
 
         if (!ignoreMissing) {
             auto *unitFields = game::GetActivePlayerUnitFields();
             if (!unitFields) {
-                lua_pushnumber(luaState, 0);
+                lua_pushnil(luaState);
                 return 1;
             }
 
@@ -398,7 +375,7 @@ namespace Nampower {
             }
 
             if (!foundSpell) {
-                lua_pushnumber(luaState, 0);
+                lua_pushnil(luaState);
                 return 1;
             }
         }

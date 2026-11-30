@@ -5,6 +5,8 @@
 #include <MinHook.h>
 
 namespace Nampower {
+    using FrameScript_RegisterFunctionT = void (__fastcall *)(char *name, uintptr_t *func);
+
     bool QueueHook(Offsets target, void *hook, void **original) {
         auto const address = reinterpret_cast<LPVOID>(static_cast<uintptr_t>(target));
 

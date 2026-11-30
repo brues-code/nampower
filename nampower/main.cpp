@@ -50,6 +50,20 @@
 #include <MinHook.h>
 
 namespace Nampower {
+    using UIRenderRootT = void (__stdcall *)(const float *bounds, float elapsed);
+    using OnSpriteRightClickT = int (__fastcall *)(uint64_t objectGUID);
+    using GetClientConnectionT = uintptr_t *(__stdcall *)();
+    using GetNetStatsT = void (__thiscall *)(uintptr_t *connection, float *param_1, float *param_2, uint32_t *param_3);
+    using LoadScriptFunctionsT = void (__stdcall *)();
+    using FrameScript_Object_RegisterScriptEventT = uint32_t (__fastcall *)(void *thisPtr, void *dummy_edx, char *param_1);
+    using FrameScript_CreateEventsT = void (__fastcall *)(int param_1, uint32_t maxEventId);
+    using FramescriptSetEventCountT = void (__fastcall *)(void *thisPtr, void *dummy_edx, uint32_t count);
+    using WowSysMessageOutputInitializeT = void (__fastcall *)(void);
+    // CVar::Set (0x63DF50); returns 1
+    using CVarSetT = uint32_t (__thiscall *)(game::CVar *cvar, const char *text, uint8_t apply, uint8_t setReset,
+                                            uint8_t setDefault, uint8_t force);
+    using InvalidFunctionPtrCheckT = void (__fastcall *)(uint32_t param_1);
+
     OnSpriteRightClickT OnSpriteRightClickOriginal = nullptr;
     UIRenderRootT UIRenderRootOriginal = nullptr;
     InvalidFunctionPtrCheckT InvalidFunctionPtrCheckOriginal = nullptr;

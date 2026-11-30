@@ -23,7 +23,7 @@ namespace Nampower {
 
     static bool ValidateLuaFilename(uintptr_t *luaState, const char *filename) {
         if (!IsValidFilename(filename)) {
-            lua_error(luaState, "Invalid or empty filename (must not contain: < > : \" / \\ | ?*)");
+            luaL_error(luaState, "Invalid or empty filename (must not contain: < > : \" / \\ | ?*)");
             return false;
         }
         return true;
@@ -227,7 +227,7 @@ namespace Nampower {
         return true;
     }
 
-    // lua_error leaves through longjmp, which skips C++ destructors: a string would leak and a stream would keep
+    // luaL_error leaves through longjmp, which skips C++ destructors: a string would leak and a stream would keep
     // its file open. So the work runs in functions that return an error message, and the Lua functions raise it
     // once every C++ object is gone.
 
@@ -288,7 +288,7 @@ namespace Nampower {
                 return 1;
             }
         }
-        lua_error(luaState, error);
+        luaL_error(luaState, "%s", error);
         return 0;
     }
 
@@ -351,14 +351,14 @@ namespace Nampower {
                                          const char *filename, bool append, bool binary, int contentIndex) {
         auto const content = lua_tostring(luaState, contentIndex);
         if (!content) {
-            lua_error(luaState, "WriteCustomFile: invalid content");
+            luaL_error(luaState, "WriteCustomFile: invalid content");
             return 0;
         }
 
         auto const error = WriteFileContents(baseDir, forceTxtExtension, filename, append, binary, content,
                                              lua_strlen(luaState, contentIndex));
         if (error) {
-            lua_error(luaState, error);
+            luaL_error(luaState, "%s", error);
         }
         return 0;
     }
@@ -366,12 +366,12 @@ namespace Nampower {
     uint32_t __fastcall Script_WriteCustomFile(uintptr_t *luaState) {
         const int argCount = lua_gettop(luaState);
         if (argCount < 2 || argCount > 3) {
-            lua_error(luaState, "Usage: WriteCustomFile(filename, content, [mode])");
+            luaL_error(luaState, "Usage: WriteCustomFile(filename, content, [mode])");
             return 0;
         }
 
         if (!lua_isstring(luaState, 1) || !lua_isstring(luaState, 2)) {
-            lua_error(luaState, "Usage: WriteCustomFile(filename, content, [mode])");
+            luaL_error(luaState, "Usage: WriteCustomFile(filename, content, [mode])");
             return 0;
         }
 
@@ -384,7 +384,7 @@ namespace Nampower {
         if (argCount == 3) {
             const auto *modeStr = lua_isstring(luaState, 3) ? lua_tostring(luaState, 3) : nullptr;
             if (!modeStr || (strcmp(modeStr, "w") != 0 && strcmp(modeStr, "a") != 0)) {
-                lua_error(luaState, "WriteCustomFile: mode must be 'w' or 'a'");
+                luaL_error(luaState, "WriteCustomFile: mode must be 'w' or 'a'");
                 return 0;
             }
             append = modeStr[0] == 'a';
@@ -396,7 +396,7 @@ namespace Nampower {
 
     uint32_t __fastcall Script_ReadCustomFile(uintptr_t *luaState) {
         if (!lua_isstring(luaState, 1)) {
-            lua_error(luaState, "Usage: ReadCustomFile(filename)");
+            luaL_error(luaState, "Usage: ReadCustomFile(filename)");
             return 0;
         }
 
@@ -409,7 +409,7 @@ namespace Nampower {
 
     uint32_t __fastcall Script_CustomFileExists(uintptr_t *luaState) {
         if (!lua_isstring(luaState, 1)) {
-            lua_error(luaState, "Usage: CustomFileExists(filename)");
+            luaL_error(luaState, "Usage: CustomFileExists(filename)");
             return 0;
         }
 
@@ -426,25 +426,25 @@ namespace Nampower {
             } else {
                 const DWORD attributes = GetFileAttributesW(Utf8ToWide(fullPath).c_str());
                 if (attributes != INVALID_FILE_ATTRIBUTES) {
-                    lua_pushboolean(luaState, (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0);
+                    PushLuaBool(luaState, (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0);
                     return 1;
                 }
 
                 const DWORD errorCode = GetLastError();
                 if (errorCode == ERROR_FILE_NOT_FOUND || errorCode == ERROR_PATH_NOT_FOUND) {
-                    lua_pushboolean(luaState, false);
+                    lua_pushnil(luaState);
                     return 1;
                 }
                 error = "CustomFileExists: failed to check file";
             }
         }
-        lua_error(luaState, error);
+        luaL_error(luaState, "%s", error);
         return 0;
     }
 
     uint32_t __fastcall Script_ImportFile(uintptr_t *luaState) {
         if (!lua_isstring(luaState, 1)) {
-            lua_error(luaState, "Usage: ImportFile(filename)");
+            luaL_error(luaState, "Usage: ImportFile(filename)");
             return 0;
         }
 
@@ -459,7 +459,7 @@ namespace Nampower {
 
     uint32_t __fastcall Script_ExportFile(uintptr_t *luaState) {
         if (lua_gettop(luaState) != 2 || !lua_isstring(luaState, 1) || !lua_isstring(luaState, 2)) {
-            lua_error(luaState, "Usage: ExportFile(filename, text)");
+            luaL_error(luaState, "Usage: ExportFile(filename, text)");
             return 0;
         }
 
@@ -473,7 +473,7 @@ namespace Nampower {
 
     uint32_t __fastcall Script_ExecuteCustomLuaFile(uintptr_t *luaState) {
         if (!lua_isstring(luaState, 1)) {
-            lua_error(luaState, "Usage: ExecuteCustomLuaFile(filename)");
+            luaL_error(luaState, "Usage: ExecuteCustomLuaFile(filename)");
             return 0;
         }
 
@@ -484,7 +484,7 @@ namespace Nampower {
 
         const char *dot = std::strrchr(filename, '.');
         if (!dot || _stricmp(dot, ".lua") != 0) {
-            lua_error(luaState, "ExecuteCustomLuaFile: filename must end with .lua");
+            luaL_error(luaState, "ExecuteCustomLuaFile: filename must end with .lua");
             return 0;
         }
 
@@ -500,19 +500,19 @@ namespace Nampower {
                 return 0;
             }
         }
-        lua_error(luaState, InvalidPathError("CustomData"));
+        luaL_error(luaState, "%s", InvalidPathError("CustomData"));
         return 0;
     }
 
     uint32_t __fastcall Script_EncryptPassword(uintptr_t *luaState) {
         if (!lua_isstring(luaState, 1)) {
-            lua_error(luaState, "Usage: EncryptPassword(password)");
+            luaL_error(luaState, "Usage: EncryptPassword(password)");
             return 0;
         }
 
         auto *password = lua_tostring(luaState, 1);
         if (!password) {
-            lua_error(luaState, "EncryptPassword: invalid password");
+            luaL_error(luaState, "EncryptPassword: invalid password");
             return 0;
         }
 
@@ -535,26 +535,26 @@ namespace Nampower {
                 return 1;
             }
         }
-        lua_error(luaState, error);
+        luaL_error(luaState, "%s", error);
         return 0;
     }
 
     uint32_t __fastcall Script_EncryptedServerLogin(uintptr_t *luaState) {
         if (!lua_isstring(luaState, 1) || !lua_isstring(luaState, 2)) {
-            lua_error(luaState, "Usage: EncryptedServerLogin(username, encryptedPasswordBase64String)");
+            luaL_error(luaState, "Usage: EncryptedServerLogin(username, encryptedPasswordBase64String)");
             return 0;
         }
 
         auto *username = lua_tostring(luaState, 1);
         auto *encryptedPasswordBase64 = lua_tostring(luaState, 2);
         if (!username || !encryptedPasswordBase64) {
-            lua_error(luaState, "EncryptedServerLogin: invalid username or encrypted password");
+            luaL_error(luaState, "EncryptedServerLogin: invalid username or encrypted password");
             return 0;
         }
 
         auto const prefixLength = std::strlen(kEncryptedPasswordPrefix);
         if (std::strncmp(encryptedPasswordBase64, kEncryptedPasswordPrefix, prefixLength) != 0) {
-            lua_error(luaState, "EncryptedServerLogin: encrypted password must start with :encrypted:");
+            luaL_error(luaState, "EncryptedServerLogin: encrypted password must start with :encrypted:");
             return 0;
         }
 
@@ -574,7 +574,7 @@ namespace Nampower {
                 return 0;
             }
         }
-        lua_error(luaState, error);
+        luaL_error(luaState, "%s", error);
         return 0;
     }
 

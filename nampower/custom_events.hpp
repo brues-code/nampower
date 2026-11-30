@@ -88,30 +88,61 @@ namespace Nampower {
     // Called before a frame registers for an event, so the client finds nampower's event names
     void ClaimCustomEventSlots();
 
-    // An argument the client's printf-style formatting reads as one value: a pointer (%s), an integer of up to
-    // 32 bits (%d) or a floating point number (%f, passed as a double). A 64-bit integer would shift every later
-    // argument.
+    // An argument the client's event formatting reads as one value: a string (%s, nil for a null pointer), an
+    // integer of up to 32 bits (%d signed, %u unsigned) or a floating point number (%f, passed as a double). A
+    // 64-bit integer would shift every later argument.
     template<typename... Args>
     struct AreEventArgs : std::true_type {};
 
     template<typename T, typename... Rest>
     struct AreEventArgs<T, Rest...> : std::integral_constant<bool,
-        (std::is_pointer<T>::value || std::is_floating_point<T>::value ||
+        (std::is_pointer<T>::value || std::is_null_pointer<T>::value || std::is_floating_point<T>::value ||
          ((std::is_integral<T>::value || std::is_enum<T>::value) && sizeof(T) <= 4)) &&
         AreEventArgs<Rest...>::value> {};
+
+    // an enum as its underlying type, any other type as itself
+    template<typename T, bool = std::is_enum<T>::value>
+    struct EventArgType {
+        using type = T;
+    };
+
+    template<typename T>
+    struct EventArgType<T, true> {
+        using type = typename std::underlying_type<T>::type;
+    };
+
+    // the format letter of an event argument's type
+    template<typename T>
+    constexpr char EventFormatLetter() {
+        using U = typename EventArgType<T>::type;
+        return std::is_pointer<U>::value || std::is_null_pointer<U>::value ? 's'
+               : std::is_floating_point<U>::value                          ? 'f'
+               : std::is_signed<U>::value                                  ? 'd'
+                                                                           : 'u';
+    }
 
     // self when guid is the active player's, else other
     CustomEvent SelfOrOther(uint64_t guid, CustomEvent self, CustomEvent other);
 
-    // Signals the event with printf-style arguments (%d, %s, %f), or does nothing while it has no slot
+    // Signals the event with the arguments as arg1 onward, each formatted by its type (EventFormatLetter), or does
+    // nothing while the event has no slot
     template<typename... Args>
-    void FireCustomEvent(CustomEvent event, const char *format, Args... args) {
+    void FireCustomEvent(CustomEvent event, Args... args) {
         static_assert(AreEventArgs<Args...>::value, "event arguments must be pointers, 32-bit integers or floats");
+        static_assert(sizeof...(Args) <= 19, "the client sets at most 19 event arguments");
 
         auto const slot = CustomEventSlot(event);
         if (slot < 0) {
             return;
         }
+
+        constexpr char letters[] = {EventFormatLetter<Args>()..., '\0'};
+        char format[2 * sizeof...(Args) + 1];
+        for (size_t i = 0; i < sizeof...(Args); ++i) {
+            format[2 * i] = '%';
+            format[2 * i + 1] = letters[i];
+        }
+        format[2 * sizeof...(Args)] = '\0';
 
         using SignalEventT = int (__cdecl *)(int, const char *, ...);
         reinterpret_cast<SignalEventT>(Offsets::SignalEventParam)(slot, format, args...);

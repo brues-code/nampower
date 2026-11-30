@@ -23,7 +23,6 @@ namespace Nampower {
 
         FireCustomEvent(
             CustomEvent::SPELL_CHANNEL_START,
-            "%d%s%d",
             spellId,
             targetGuidStr.c_str(),
             duration);
@@ -37,7 +36,6 @@ namespace Nampower {
 
         FireCustomEvent(
             CustomEvent::SPELL_CHANNEL_UPDATE,
-            "%d%s%d",
             spellId,
             targetGuidStr.c_str(),
             channelRemainingTime);

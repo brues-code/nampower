@@ -81,6 +81,15 @@ For custom events, see [EVENTS.md](EVENTS.md). For installation, configuration, 
     - [GetQuestDialogQuestId()](#getquestdialogquestid)
 ---
 
+## Conventions
+
+- **Truth values:** functions answer `1` for true and `nil` for false, as the client's own functions do (`IsUsableSpell`, `UnitIsDead`), so `if IsSpellUsable(spell) then` works. The same holds for the true/false fields of returned tables, such as `isOnCooldown`. `IsSpellInRange` is the one exception: it answers `1`, `0` or `nil`, as the client's `IsActionInRange` does.
+- **Flag arguments** (`copy`, `ignoreMissing`, `includeSoulbound`, `ignoreModifiers`): any value but `nil`, `false` and `0` sets them, so `1` and `true` both work.
+- **Units:** a unit argument is a string: a unit token (`"target"`, `"party1pet"`) or a GUID string (`"0xF1300000000000A5"`). A Lua number cannot hold a 64-bit GUID exactly, so numbers are not accepted as GUIDs.
+- **Numbers:** ids, slots and indexes are truncated toward zero, as the client reads them. A value the argument cannot hold, such as a negative id, reads as 0.
+
+---
+
 ## Performance Optimization - Table References
 
 Nampower functions that return tables use **reusable table references** to reduce memory allocations and improve performance. This means the same table object is reused across multiple function calls, with its contents updated each time.
@@ -301,12 +310,12 @@ Uses the first matching item found in the player's carried items (including equi
 
 **Parameters:**
 - `itemIdOrName` (number|string): Item ID or item name (case-insensitive)
-- `target` (optional, string|number): Unit token (e.g. `"target"`, `"player"`) or GUID
+- `target` (optional, string): Unit token (e.g. `"target"`, `"player"`) or GUID string
   - If omitted or nil, uses the current target if there is one; otherwise the player.
 
 **Returns:**
 - `1` if the item was found and `CGItem_C::Use(...)` succeeded
-- `0` if the item was not found or use failed
+- `nil` if the item was not found or use failed
 
 **Examples:**
 ```lua
@@ -562,11 +571,11 @@ Cancels a player aura by spell ID.
 
 **Parameters:**
 - `spellId` (number): Aura spell ID to cancel
-- `ignoreMissing` (number, optional): Pass `1` to skip the aura-slot presence check (useful for buff-capped cases). Pass `0` or omit to keep the default check.
+- `ignoreMissing` (flag, optional): Pass `1` or `true` to skip the aura-slot presence check (useful for buff-capped cases). Omit it to keep the default check.
 
 **Returns:**
 - `1` if cancel was attempted
-- `0` if `spellId` is invalid or (when `ignoreMissing` is `0`/omitted) no matching aura is present
+- `nil` if `spellId` is invalid or (without `ignoreMissing`) no matching aura is present
 
 ##### CancelPlayerAuraSlot(auraSlot)
 Cancels a player aura by raw aura slot index.
@@ -576,7 +585,7 @@ Cancels a player aura by raw aura slot index.
 
 **Returns:**
 - `1` if the slot contains an aura and cancel was attempted
-- `0` if the slot is invalid/out of range or no aura is present in that slot
+- `nil` if the slot is invalid/out of range or no aura is present in that slot
 
 ##### IsAuraHidden(spellId)
 Returns whether a spell's aura would be hidden from Lua aura APIs (e.g. `GetPlayerBuff`).
@@ -654,7 +663,7 @@ Returns the current spell modifiers applied to a spell for the player. This incl
 **Returns:**
 - 1st param (number): Flat modification value (e.g., +50 damage)
 - 2nd param (number): Percent modification value (e.g., 10 for +10%, -20 for -20%), or 0 when there is no modifier
-- 3rd param (number): 1 if any percent or flat modifier applies, else 0
+- 3rd param: `1` if any percent or flat modifier applies, else `nil`
 
 **Modifier Types:**
 - 0 = DAMAGE
@@ -725,7 +734,7 @@ Returns the duration of a spell in milliseconds. For channeling spells this is t
 
 **Parameters:**
 - `spellId` (number): The spell ID to look up.
-- `ignoreModifiers` (number, optional): Pass `1` to ignore your spell modifiers (talents, etc.) and return the base duration. Defaults to `0` (apply modifiers).
+- `ignoreModifiers` (flag, optional): Pass `1` or `true` to ignore your spell modifiers (talents, etc.) and return the base duration. By default the modifiers apply.
 
 **Returns:**
 - `number` - Duration in milliseconds, or `0` if the spell has no duration.
@@ -974,7 +983,7 @@ If the selected slot already has a unit assigned, that slot is cleared first and
 
 **Returns:**
 - `1` on success
-- `0` if the unit cannot be resolved or the underlying objects are unavailable
+- `nil` if the unit cannot be resolved or the underlying objects are unavailable
 - Raises a Lua error if the parameters are invalid
 
 **Examples:**
@@ -1030,11 +1039,11 @@ For example, you can equip a libram before casting a queued heal using
 ```
 
 #### IsSpellInRange(spellName, [target]) or IsSpellInRange(spellId, [target])
-Takes a spell name or spell id and an optional target.  Target can the usual UNIT tokens like "player", "target", "mouseover", etc or a unit guid.
+Takes a spell name or spell id and an optional target.  Target can be the usual UNIT tokens like "player", "target", "mouseover", etc or a GUID string.
 
 If using spell name it must be a spell you have in your spellbook.  If using spell id it can be any spell id.
 
-Returns 1 if the spell is in range, 0 if not in range or the target unit does not exist, and -1 if the spell is not valid for this check.
+Returns 1 if the spell is in range, 0 if not in range or the target unit does not exist, and nil if the spell is not valid for this check, as `IsActionInRange` answers.
 A spell is valid when its first effect's implicit target is one that `IsActionInRange` gives a real answer for: an enemy (6), a friend (21), a game object (23), any unit (25), the locked target (26), a party member (35), a chain heal target (45), a raid member (57) or a raid member of a class (61).
 For any other target, such as the caster or its pet, the client's range check returns 1 without measuring, which can be misleading.
 
@@ -1042,7 +1051,7 @@ On-next-swing spells (Heroic Strike, Raptor Strike, Maul, Cleave) are checked ag
 
 Examples:
 ```
-/run local result=IsSpellInRange("Frostbolt"); if result == 1 then print("In range") else if result == 0 then print("Out of range") else print("Not single target") end
+/run local result=IsSpellInRange("Frostbolt"); if result == 1 then print("In range") elseif result == 0 then print("Out of range") else print("Not single target") end
 ```
 
 #### IsSpellUsable(spellName) or IsSpellUsable(spellId)
@@ -1054,12 +1063,12 @@ If using spell name it must be a spell you have in your spellbook.  If using spe
 
 Returns:
 
-1st param: 1 if the spell is usable, 0 if not usable.
-2nd param: Always 0 if spell is not usable for a different reason other than mana.  1 if out of mana, 0 if not out of mana.
+1st param: 1 if the spell is usable, nil if not usable.
+2nd param: 1 if out of mana, else nil.  Always nil when the spell is not usable for a reason other than mana.
 
 Examples:
 ```
-/run local result=IsSpellUsable("Frostbolt"); if result == 1 then print("Frostbolt usable") else print("Frostbolt not usable") end
+/run if IsSpellUsable("Frostbolt") then print("Frostbolt usable") else print("Frostbolt not usable") end
 ```
 
 ### Cast Information
@@ -1070,10 +1079,10 @@ Returns:
 1st param: Casting spell id or 0
 2nd param: Visual spell id or 0.  This won't always get cleared after a spell finishes.
 3rd param: Auto repeating spell id or 0.
-4th param: 1 if casting spell with a cast time, 0 if not.
-5th param: 1 if channeling, 0 if not.
-6th param: 1 if on swing spell is pending, 0 if not.
-7th param: 1 if auto attacking, 0 if not.
+4th param: 1 if casting spell with a cast time, else nil.
+5th param: 1 if channeling, else nil.
+6th param: 1 if on swing spell is pending, else nil.
+7th param: 1 if auto attacking, else nil.
 
 For normal spells these will be the same.  For some spells like auto-repeating and channeling spells only the visual spell id will be set.
 
@@ -1146,31 +1155,31 @@ Returns detailed cooldown information for a spell from the spell history. This p
 **Returns:**
 A Lua table reference with the following fields:
 
-- `isOnCooldown` (number): 1 if any cooldown is active, 0 otherwise
+- `isOnCooldown`: 1 if any cooldown is active, nil otherwise
 - `cooldownRemainingMs` (number): Maximum remaining time across all cooldown types in milliseconds
 - `itemId` (number): Item ID tied to the cooldown (0 if none)
-- `itemHasActiveSpell` (number): 1 if the item has an on-use spell, 0 otherwise
+- `itemHasActiveSpell`: 1 if the item has an on-use spell, nil otherwise
 - `itemActiveSpellId` (number): Spell ID of the active item spell (0 if none)
 
 **Individual Spell Cooldown:**
 - `individualStartS` (number): When the individual spell cooldown started (seconds, WoW time)
 - `individualDurationMs` (number): Total duration of the individual spell cooldown in milliseconds
 - `individualRemainingMs` (number): Milliseconds remaining on the individual spell cooldown
-- `isOnIndividualCooldown` (number): 1 if the spell-specific cooldown is active, 0 otherwise
+- `isOnIndividualCooldown`: 1 if the spell-specific cooldown is active, nil otherwise
 
 **Category Cooldown:**
 - `categoryId` (number): The cooldown category ID (0 if no category cooldown)
 - `categoryStartS` (number): When the category cooldown started (seconds, WoW time)
 - `categoryDurationMs` (number): Total duration of the category cooldown in milliseconds
 - `categoryRemainingMs` (number): Milliseconds remaining on the category cooldown
-- `isOnCategoryCooldown` (number): 1 if the category cooldown is active, 0 otherwise
+- `isOnCategoryCooldown`: 1 if the category cooldown is active, nil otherwise
 
 **GCD (Global Cooldown):**
 - `gcdCategoryId` (number): The GCD category ID (typically 133 for most spells)
 - `gcdCategoryStartS` (number): When the GCD started (seconds, WoW time)
 - `gcdCategoryDurationMs` (number): Total GCD duration in milliseconds (typically 1500ms)
 - `gcdCategoryRemainingMs` (number): Milliseconds remaining on the GCD
-- `isOnGcdCategoryCooldown` (number): 1 if the GCD is active, 0 otherwise
+- `isOnGcdCategoryCooldown`: 1 if the GCD is active, nil otherwise
 
 **Notes:**
 - Time fields ending in `S` are absolute timestamps in **seconds** to match GetTime() in Lua
@@ -1182,17 +1191,17 @@ A Lua table reference with the following fields:
 ```lua
 -- Check if Frostbolt is ready to cast
 local cd = GetSpellIdCooldown(116) -- Frostbolt
-if cd.isOnCooldown == 0 then
+if not cd.isOnCooldown then
     print("Frostbolt is ready!")
 else
     print("Frostbolt on cooldown for " .. cd.cooldownRemainingMs .. "ms")
-    if cd.isOnGcdCategoryCooldown == 1 then
+    if cd.isOnGcdCategoryCooldown then
         print("  GCD: " .. cd.gcdCategoryRemainingMs .. "ms remaining")
     end
-    if cd.isOnIndividualCooldown == 1 then
+    if cd.isOnIndividualCooldown then
         print("  Spell CD: " .. cd.individualRemainingMs .. "ms remaining")
     end
-    if cd.isOnCategoryCooldown == 1 then
+    if cd.isOnCategoryCooldown then
         print("  Category CD: " .. cd.categoryRemainingMs .. "ms remaining")
     end
 end
@@ -1209,7 +1218,7 @@ A Lua table reference with the same structure as GetSpellIdCooldown (see above).
 
 **Notes:**
 - Returns the cooldown of the item's first on-use spell, the spell the client's own item cooldown uses
-- An item with no on-use spell returns a table with `itemHasActiveSpell` = 0 and no cooldown
+- An item with no on-use spell returns a table with `itemHasActiveSpell` = nil and no cooldown
 - An item spell cooldown of -1 in the item record means the spell's own cooldown, which the durations then show
 - Item cooldowns are tracked through their associated spell entries in the spell history
 
@@ -1217,7 +1226,7 @@ A Lua table reference with the same structure as GetSpellIdCooldown (see above).
 ```lua
 -- Check if a trinket is ready
 local cd = GetItemIdCooldown(12345) -- Replace with your trinket ID
-if cd.isOnCooldown == 0 then
+if not cd.isOnCooldown then
     print("Trinket is ready to use!")
 else
     print("Trinket on cooldown for " .. cd.cooldownRemainingMs .. "ms")
@@ -1230,7 +1239,7 @@ end
 Returns a table of trinkets from equipped trinket slots and carried bags.
 
 **Parameters:**
-- `[copy]` (number|boolean, optional): Pass `1` (or any truthy value) to force creation of a fresh Lua table. By default the function reuses an internal table and entry tables for performance.
+- `[copy]` (flag, optional): Pass `1` or `true` to force creation of a fresh Lua table. By default the function reuses an internal table and entry tables for performance.
 
 **Returns:**
 A Lua table where each entry contains:
@@ -1256,20 +1265,20 @@ Returns cooldown information for the equipped trinket(s) in slots 13 or 14. Acce
   - String => item name (case-insensitive) to match against trinket slots
 
 **Returns:**
-- If no matching trinket is equipped in slots 13/14: returns `-1`
+- If no matching trinket is equipped in slots 13/14: returns `nil`
 - Otherwise: a cooldown detail table with the same structure as `GetSpellIdCooldown` / `GetItemIdCooldown`
 
 **Example:**
 ```lua
 -- Get cooldown for first trinket slot
 local cd = GetTrinketCooldown(1)
-if cd ~= -1 and cd.isOnCooldown == 0 then
+if cd and not cd.isOnCooldown then
     print("Trinket ready")
 end
 
 -- Check by name
 local cd = GetTrinketCooldown("Royal Seal of Eldre'Thalas")
-if cd ~= -1 then
+if cd then
     print("Remaining: " .. cd.cooldownRemainingMs .. "ms")
 end
 ```
@@ -1283,12 +1292,11 @@ Uses a trinket from the equipped trinket slots (13 and 14 only).
   - `2` or `14` => use second trinket slot
   - Any other number => treat as item ID to find in trinket slots
   - String => item name (case-insensitive) to find in trinket slots
-- `target` (optional, string|number): Unit token or GUID. If omitted, uses `LockedTargetGuid` if set; otherwise falls back to active player GUID.
+- `target` (optional, string): Unit token or GUID string. If omitted or nil, uses the current target if there is one; otherwise the player.
 
 **Returns:**
-- `1` if the trinket was found and `CGItem_C::Use(...)` returned non-zero
-- `0` if the trinket was found but use returned zero
-- `-1` if no matching trinket was found in slots 13/14
+- `1` if the trinket was found and `CGItem_C::Use(...)` used it
+- `nil` if no matching trinket was found in slots 13/14 or the use failed
 
 **Examples:**
 ```lua
@@ -1454,8 +1462,8 @@ Returns whether a file exists in the `CustomData` directory.
 - `filename` (string): File name only (must not contain path separators or invalid filename characters).
 
 **Returns:**
-- `true` if the file exists and is a regular file.
-- `false` if it does not exist.
+- `1` if the file exists and is a regular file.
+- `nil` if it does not exist or is a directory.
 - Raises a Lua error on invalid filename/path or stat failures.
 
 **Behavior:**
@@ -1643,7 +1651,7 @@ Automatically disenchants items in your inventory. Can disenchant a specific ite
 - `itemIdOrName` (number|string): Item ID (number) or item name (string)
   - Disenchants all copies of the specified item found in your bags
   - Works on any disenchantable item type (weapons, armor, etc.)
-- `includeSoulbound` (number, optional): Pass any non-zero value (e.g., `1`) to include soulbound items (defaults to `0`)
+- `includeSoulbound` (flag, optional): Pass `1` or `true` to include soulbound items
 
 **Mode 2: Disenchant by Quality** *(weapons and armor only)*
 - `quality` (string): Can be a single quality or combination (pipe-separated):
@@ -1654,11 +1662,11 @@ Automatically disenchants items in your inventory. Can disenchant a specific ite
   - `"blues|purples"` - Disenchants both blues and purples
   - `"greens|blues|purples"` - Disenchants greens, blues, and purples
   - Only affects **weapons** (class 2) and **armor** (class 4)
-- `includeSoulbound` (number, optional): Pass any non-zero value (e.g., `1`) to include soulbound items (defaults to `0`)
+- `includeSoulbound` (flag, optional): Pass `1` or `true` to include soulbound items
 
 **Returns:**
 - `1` if the first disenchant succeeded
-- `0` if no matching items were found or the disenchant failed
+- `nil` if no matching items were found or the disenchant failed
 
 **Behavior:**
 - Searches player inventory bags (backpack and bags 1-4) only - **equipped items, bank, and keyring are protected**
