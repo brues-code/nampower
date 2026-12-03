@@ -71,8 +71,20 @@ namespace Nampower {
     }
 
     // A greater demon's saved data, by key: a bar slot's autocast state (1 on, 0 off) under its slot, the reaction
-    // under kReactionKey, -1 for nothing saved. Its CVar holds it as "key:value" pairs joined with commas.
+    // under kReactionKey, -1 for nothing saved. Its CVar holds it as "key:value" pairs joined with commas. Nampower
+    // 4.x saved whole pet bar words instead: an autocastable slot's word under its slot, and a reaction button's
+    // word under 7, 8 or 9. Their high bits tell them apart from the states and reactions, which are 0 to 2.
     using AutocastData = std::array<int32_t, kReactionKey + 1>;
+
+    void SetAutocastDataValue(AutocastData &data, uint32_t key, uint32_t value) {
+        if ((value & kAutocastableBit) != 0) {
+            data[key] = (value & kAutocastOnBit) != 0 ? 1 : 0;
+        } else if ((game::UnitActionButtonType(value) & 0x3F) == kReactionActionType) {
+            data[kReactionKey] = static_cast<int32_t>(value & 0xFF);
+        } else {
+            data[key] = static_cast<int32_t>(value);
+        }
+    }
 
     game::CVar *LookupCvar(const char *name) {
         return reinterpret_cast<CVarLookupT>(Offsets::CVarLookup)(name);
@@ -92,7 +104,7 @@ namespace Nampower {
                 p = end + 1;
                 auto const value = std::strtoul(p, &end, 10);
                 if (end != p && (*end == ',' || *end == '\0') && key < data.size()) {
-                    data[key] = static_cast<int32_t>(value);
+                    SetAutocastDataValue(data, key, value);
                 }
             }
         }

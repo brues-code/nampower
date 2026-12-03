@@ -104,7 +104,7 @@ namespace Nampower {
             luaL_error(luaState, "Usage: DisenchantAll(itemIdOrName, [includeSoulbound]) or DisenchantAll(quality, [includeSoulbound])\n"
                 "quality: \"greens\", \"blues\", \"purples\", or combinations like \"greens|blues\" or \"greens|blues|purples\"\n"
                 "itemIdOrName: item ID (number) or item name (string)\n"
-                "includeSoulbound: optional number - pass 1 to include soulbound items (defaults to 0)");
+                "includeSoulbound: optional flag - pass 1 or true to include soulbound items");
             return 0;
         }
 

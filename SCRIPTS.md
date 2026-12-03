@@ -84,7 +84,7 @@ For custom events, see [EVENTS.md](EVENTS.md). For installation, configuration, 
 ## Conventions
 
 - **Truth values:** functions answer `1` for true and `nil` for false, as the client's own functions do (`IsUsableSpell`, `UnitIsDead`), so `if IsSpellUsable(spell) then` works. The same holds for the true/false fields of returned tables, such as `isOnCooldown`. `IsSpellInRange` is the one exception: it answers `1`, `0` or `nil`, as the client's `IsActionInRange` does.
-- **Flag arguments** (`copy`, `ignoreMissing`, `includeSoulbound`, `ignoreModifiers`): any value but `nil`, `false` and `0` sets them, so `1` and `true` both work.
+- **Flag arguments** (`copy`, `useCopy`, `ignoreMissing`, `includeSoulbound`, `ignoreModifiers`): any value but `nil`, `false` and `0` sets them, so `1` and `true` both work.
 - **Units:** a unit argument is a string: a unit token (`"target"`, `"party1pet"`) or a GUID string (`"0xF1300000000000A5"`). A Lua number cannot hold a 64-bit GUID exactly, so numbers are not accepted as GUIDs.
 - **Numbers:** ids, slots and indexes are truncated toward zero, as the client reads them. A value the argument cannot hold, such as a negative id, reads as 0.
 
@@ -836,7 +836,7 @@ Returns a Lua table reference containing all unit fields for the specified unit.
 
 **Parameters:**
 - `unitToken` (string): Can be a standard unit token ("player", "target", "pet", "mouseover", etc.) or a GUID string (e.g., "0xF5300000000000A5")
-- `copy` (number, optional): Pass `1` to get an independent table copy instead of a reusable reference
+- `copy` (flag, optional): Pass `1` or `true` to get an independent table copy instead of a reusable reference
 
 **Returns:**
 - A Lua table reference containing all unit fields, or nil if the unit cannot be found
@@ -866,7 +866,7 @@ Fast lookup for a single field on a unit. More efficient than GetUnitData when y
 **Parameters:**
 - `unitToken` (string): Can be a standard unit token ("player", "target", "pet", "mouseover", etc.) or a GUID string
 - `fieldName` (string): The name of the field to retrieve
-- `copy` (number, optional): Pass `1` to get an independent table copy (for array fields only)
+- `copy` (flag, optional): Pass `1` or `true` to get an independent table copy (for array fields only)
 
 **Returns:**
 - The requested field value; returns nil if the unit is not found; raises a Lua error if the field name is invalid
@@ -1719,7 +1719,7 @@ DisenchantAll("Glowing Brightwood Staff", 1)
 Returns a table of the quest IDs in the quest log window, in the order the window shows them, skipping category headers.
 
 **Parameters:**
-- `useCopy` (number, optional): If non-zero, returns a fresh table each call. If omitted or 0, returns a reusable table reference that is updated in place (stale entries from removed quests are set to nil automatically).
+- `useCopy` (flag, optional): Pass `1` or `true` to get a fresh table each call. If omitted, returns a reusable table reference that is updated in place (stale entries from removed quests are set to nil automatically).
 
 **Returns:**
 - A Lua table indexed `1..N` containing quest IDs as numbers, with no gaps. Header rows are excluded.
