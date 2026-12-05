@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+Changes since v5.0.0.
+
+### Fixes
+
+- The CVars `NP_EnableAuraCastEvents`, `NP_EnableAutoAttackEvents`, `NP_EnableSpellStartEvents`, `NP_EnableSpellGoEvents`, `NP_EnableSpellHealEvents` and `NP_EnableSpellEnergizeEvents` are registered again, so `GetCVar` and `SetCVar` on them no longer raise an error. They have no effect: each event fires while a frame is registered for it.
+
 ## v5.0.0
 
 Changes since v4.6.1.

@@ -107,6 +107,15 @@ namespace Nampower {
             {"NP_FelguardAutocastData", &Empty, nullptr},
             {"NP_DoomguardAutocastData", &Empty, nullptr},
             {"NP_InfernalAutocastData", &Empty, nullptr},
+
+            // no effect: each event fires while a frame is registered for it. Registered so that addons which still
+            // call GetCVar or SetCVar on them do not raise an error.
+            {"NP_EnableAuraCastEvents", &Zero, nullptr},
+            {"NP_EnableAutoAttackEvents", &Zero, nullptr},
+            {"NP_EnableSpellStartEvents", &Zero, nullptr},
+            {"NP_EnableSpellGoEvents", &Zero, nullptr},
+            {"NP_EnableSpellHealEvents", &Zero, nullptr},
+            {"NP_EnableSpellEnergizeEvents", &Zero, nullptr},
         };
 
 #undef NP_SETTING
