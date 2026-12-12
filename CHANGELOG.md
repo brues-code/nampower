@@ -9,6 +9,10 @@ Changes since v5.0.0.
 - The CVars `NP_EnableAuraCastEvents`, `NP_EnableAutoAttackEvents`, `NP_EnableSpellStartEvents`, `NP_EnableSpellGoEvents`, `NP_EnableSpellHealEvents` and `NP_EnableSpellEnergizeEvents` are registered again, so `GetCVar` and `SetCVar` on them no longer raise an error. They have no effect: each event fires while a frame is registered for it.
 - The client no longer crashes (error 132) when an addon reads a unit during `PLAYER_LOGOUT`. The client frees its objects before it fires `PLAYER_LOGOUT`, and its object lookup crashes on any GUID then. Without the object manager, a GUID string or mark token now names no unit, in stock functions such as `UnitExists` as well, and Nampower's own functions find no object, also for `"player"`.
 
+### NampowerSettings
+
+- The settings menu and the addon's entry in the AddOns list are in Russian on a ruRU client.
+
 ## v5.0.0
 
 Changes since v4.6.1.
