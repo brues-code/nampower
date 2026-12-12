@@ -159,6 +159,162 @@ local TRANSLATIONS = {
 		["Preserve Greater Demon Autocast"] = "保留大型恶魔自动施法",
 		["Whether to remember and restore Felguard/Doomguard autocast preferences when swapping or resummoning those greater demons."] = "切换或重新召唤地狱守卫/末日守卫时，是否记忆并恢复其自动施法设置。",
 	},
+	ruRU = {
+		["Enable Per Character Settings"] = "Включить настройки для каждого персонажа",
+		["Whether to use per character settings for all of the NP_ settings.  This will cause settings saved in your character's NampowerSettings.lua to override any global settings in Config.wtf."] = "Использовать отдельные настройки для каждого персонажа для всех параметров NP_. Настройки, сохранённые в файле NampowerSettings.lua персонажа, будут переопределять глобальные настройки из Config.wtf.",
+
+		["Queue Cast Time Spells"] = "Очередь заклинаний со временем чтения",
+		["Whether to enable spell queuing for spells with a cast time"] = "Включить постановку в очередь заклинаний со временем чтения",
+
+		["Queue Instant Spells"] = "Очередь мгновенных заклинаний",
+		["Whether to enable spell queuing for instant cast spells tied to gcd"] = "Включить постановку в очередь мгновенных заклинаний, связанных с ГКД",
+
+		["Queue On Swing Spells"] = "Очередь заклинаний при ударе",
+		["Whether to enable on swing spell queuing"] = "Включить постановку в очередь заклинаний, применяемых при следующем ударе",
+
+		["Queue Channeling Spells"] = "Очередь заклинаний с поддержанием",
+		["Whether to enable channeling spell queuing"] = "Включить постановку в очередь заклинаний с поддержанием",
+
+		["Queue Targeting Spells"] = "Очередь заклинаний по области",
+		["Whether to enable terrain targeting spell queuing"] = "Включить постановку в очередь заклинаний, применяемых по области",
+
+		["Queue Spells Coming Off Cooldown"] = "Очередь заклинаний после восстановления",
+		["Whether to enable spell queuing for spells coming off cooldown"] = "Включить постановку в очередь заклинаний, у которых заканчивается время восстановления",
+
+		["Queue Windows"] = "Окна очереди",
+		["How much time in ms you have before a cast ends to queue different types of spells"] = "Сколько миллисекунд (мс) до окончания применения отводится на постановку в очередь различных типов заклинаний",
+
+		["Spell Queue Window (ms)"] = "Окно очереди заклинаний (мс)",
+		["The window in ms before a cast finishes where the next will get queued"] = "Окно в миллисекундах до окончания применения, в котором следующее заклинание будет поставлено в очередь",
+
+		["On Swing Buffer Cooldown (ms)"] = "Перезарядка буфера удара (мс)",
+		["The cooldown time in ms after an on swing spell before you can queue on swing spells"] = "Время в миллисекундах после заклинания, применяемого при ударе, в течение которого нельзя поставить в очередь следующее такое заклинание",
+
+		["Channel Queue Window (ms)"] = "Окно очереди поддержания (мс)",
+		["The window in ms before a channel finishes where the next will get queued"] = "Сколько миллисекунд до окончания поддержания отводится на постановку следующего заклинания в очередь",
+
+		["Targeting Queue Window (ms)"] = "Окно очереди заклинаний по области (мс)",
+		["The window in ms before a terrain targeting spell finishes where the next will get queued"] = "Окно в миллисекундах до окончания заклинания по области, в котором следующее заклинание будет поставлено в очередь",
+
+		["Cooldown Queue Window (ms)"] = "Окно очереди после восстановления (мс)",
+		["The window in ms before a spell coming off cooldown finishes where the next will get queued"] = "Окно в миллисекундах до окончания времени восстановления заклинания, в котором оно будет поставлено в очередь",
+
+		["Cast Options"] = "Параметры применения",
+		["Options for controlling casting behavior"] = "Параметры, управляющие поведением при применении заклинаний",
+
+		["QOL Options"] = "Параметры удобства",
+		["Quality of life options to prevent common issues"] = "Параметры удобства для предотвращения типичных проблем",
+		["Chat Bubbles"] = "Речевые пузыри",
+		["Chat bubble options"] = "Параметры речевых пузырей",
+		["Chat Bubbles (Say/Yell)"] = "Речевые пузыри (сказать/крик)",
+		["Whether to enable chat bubbles for /say and /yell messages."] = "Включить речевые пузыри для сообщений /say и /yell.",
+		["Chat Bubbles (Party)"] = "Речевые пузыри (группа)",
+		["Whether to enable chat bubbles for /party messages."] = "Включить речевые пузыри для сообщений /party.",
+		["Chat Bubbles (Whisper)"] = "Речевые пузыри (шёпот)",
+		["Whether to enable chat bubbles for /whisper messages."] = "Включить речевые пузыри для сообщений /whisper.",
+		["Chat Bubbles (Raid)"] = "Речевые пузыри (рейд)",
+		["Whether to enable chat bubbles for /raid messages."] = "Включить речевые пузыри для сообщений /raid.",
+		["Chat Bubbles (Battleground)"] = "Речевые пузыри (поле боя)",
+		["Whether to enable chat bubbles for battleground messages."] = "Включить речевые пузыри для сообщений на поле боя.",
+		["Chat Bubble Distance"] = "Дальность речевых пузырей",
+		["The distance in yards to show chat bubbles"] = "Расстояние в ярдах, на котором отображаются речевые пузыри",
+
+		["Advanced options"] = "Дополнительные параметры",
+		["Collection of various advanced options"] = "Набор различных дополнительных параметров",
+
+		["Double Cast to End Channel Early"] = "Двойное нажатие для досрочного завершения поддержания",
+		["Whether to allow double casting a spell within 350ms to end channeling on the next tick.  Takes into account your ChannelLatencyReductionPercentage."] = "Позволяет дважды применить заклинание в течение 350 мс, чтобы завершить поддержание на следующем такте. Учитывает параметр ChannelLatencyReductionPercentage.",
+
+		["Quickcast Targeting Spells on Double Cast"] = "Быстрое применение заклинаний по области двойным нажатием",
+		["Allows casting targeting spells by attempting to cast them twice as opposed to the default client behavior which cancels the targeting indicator"] = "Позволяет применять заклинания по области повторной попыткой применения вместо стандартного поведения клиента, отменяющего указатель цели",
+
+		["Interrupt Channels Outside Queue Window"] = "Разрешить прерывать поддержание вне окна очереди",
+		["Whether to allow interrupting channels (the original client behavior) when trying to cast a spell outside the channeling queue window"] = "Разрешить прерывать поддержание (стандартное поведение клиента) при попытке применить заклинание вне окна очереди заклинаний с поддержанием",
+
+		["Retry Server Rejected Spells"] = "Повторять отклонённые сервером заклинания",
+		["Whether to retry spells that are rejected by the server for these reasons: SPELL_FAILED_ITEM_NOT_READY, SPELL_FAILED_NOT_READY, SPELL_FAILED_SPELL_IN_PROGRESS"] = "Повторять заклинания, отклонённые сервером по причинам SPELL_FAILED_ITEM_NOT_READY, SPELL_FAILED_NOT_READY и SPELL_FAILED_SPELL_IN_PROGRESS",
+
+		["Quickcast Targeting Spells"] = "Быстрое применение заклинаний по области",
+		["Whether to enable quick casting for ALL spells with terrain targeting"] = "Включить быстрое применение для ВСЕХ заклинаний, применяемых по области",
+
+		["Replace Matching Non GCD Category"] = "Заменять заклинания той же категории вне ГКД",
+		["Whether to replace any queued non gcd spell when a new non gcd spell with the same non zero StartRecoveryCategory is cast.  Most trinkets and spells are category 0 which are ignored by this setting.  The primary use case is to switch which potion you have queued."] = "Заменять заклинание в очереди, не связанное с ГКД, если применяется новое такое заклинание с той же ненулевой категорией восстановления (StartRecoveryCategory). Большинство аксессуаров и заклинаний относятся к категории 0 и не затрагиваются этим параметром. Основное применение — смена зелья, поставленного в очередь.",
+
+		["Optimize Buffer Using Packet Timings"] = "Оптимизировать буфер по времени пакетов",
+		["Whether to attempt to optimize your buffer using your latency and server packet timings"] = "Пытаться оптимизировать буфер с учётом задержки и времени пакетов сервера",
+
+		["Minimum Buffer Time (ms)"] = "Минимальное время буфера (мс)",
+		["The minimum buffer delay in ms added to each cast"] = "Минимальная задержка буфера в миллисекундах, добавляемая к каждому применению",
+
+		["Non GCD Buffer Time (ms)"] = "Время буфера вне ГКД (мс)",
+		["The buffer delay in ms added AFTER each cast that is not tied to the gcd"] = "Задержка буфера в миллисекундах, добавляемая ПОСЛЕ каждого применения, не связанного с ГКД",
+
+		["Max Buffer Increase (ms)"] = "Максимальное увеличение буфера (мс)",
+		["The maximum amount of time in ms to increase the buffer by when the server rejects a cast"] = "Максимальное время в миллисекундах, на которое может увеличиваться буфер при отклонении применения сервером",
+
+		["Channel Latency Reduction (%)"] = "Сокращение задержки поддержания (%)",
+		["The percentage of your latency to subtract from the end of a channel duration to optimize cast time while hopefully not losing any ticks"] = "Процент задержки, вычитаемый из конца длительности поддержания, чтобы сократить время применения и не потерять такты",
+
+		["Queued Spell Display Options"] = "Отображение заклинания в очереди",
+		["Options for displaying an icon for the queued spell"] = "Параметры отображения значка заклинания, поставленного в очередь",
+
+		["Display queued spell icon"] = "Показывать значок заклинания в очереди",
+		["Whether to display an icon of the queued spell"] = "Отображать значок заклинания, поставленного в очередь",
+
+		["Icon size"] = "Размер значка",
+		["Change the spell icon size"] = "Изменение размера значка заклинания",
+
+		["Allow dragging"] = "Разрешить перетаскивание",
+		["Whether to allow interaction with the queued spell icon so you can move it around"] = "Разрешить взаимодействие со значком заклинания в очереди, чтобы его можно было перемещать",
+
+		["Reset Position"] = "Сбросить положение",
+		["Reset the position of the queued spell icon"] = "Сбросить положение значка заклинания в очереди",
+
+		["Show/Hide for positioning"] = "Показать/скрыть для настройки",
+		["Test the queued spell icon and position it to your liking"] = "Показать значок заклинания в очереди и разместить его по своему вкусу",
+
+		["Prevent Right Click Target Change"] = "Запретить смену цели правой кнопкой",
+		["Whether to prevent right-clicking from changing your current target when in combat.  If you don't have a target right click will still change your target even with this on.  This is mainly to prevent accidentally changing targets in combat when trying to adjust your camera."] = "Запретить правой кнопке менять текущую цель в бою. При отсутствии цели правая кнопка всё равно сменит её, даже если параметр включён. В основном предотвращает случайную смену цели в бою при настройке камеры.",
+
+		["Nameplate Distance"] = "Дальность табличек с именами",
+		["The distance in yards to show nameplates"] = "Расстояние в ярдах, на котором отображаются таблички с именами",
+
+		["Spam Protection"] = "Защита от спама",
+		["Whether to enable spam protection functionality that blocks spamming spells while waiting for the server to respond to your initial cast due to issues spamming can cause"] = "Включить защиту от спама, которая блокирует многократное применение заклинаний в ожидании ответа сервера на первоначальное применение, чтобы избежать проблем, вызываемых спамом",
+
+		["Prevent Right Click PvP Attack"] = "Запретить PvP-атаку правой кнопкой",
+		["Whether to prevent right-clicking on PvP flagged players to avoid accidental PvP attacks"] = "Запретить правый клик по игрокам с PvP-флагом, чтобы избежать случайных PvP-атак",
+
+		["Prevent Mounting When Buff Capped"] = "Запретить посадку верхом при лимите эффектов",
+		["Whether to prevent mounting when you have 32 buffs (buff capped) and are not already mounted. This prevents the issue where you mount but cannot dismount because the mount aura fails to apply due to the buff cap. When blocked, displays an error message."] = "Запретить садиться верхом, когда у вас 32 положительных эффекта (достигнут лимит) и вы ещё не верхом. Это предотвращает ситуацию, когда сесть верхом можно, а слезть нельзя, так как аура средства передвижения не применяется из-за лимита эффектов. При блокировке показывается сообщение об ошибке.",
+
+		["Enable Enhanced Tooltips"] = "Включить улучшенные подсказки",
+		["Whether to enable nampower's tooltip additions such as spell proc chance, ICD, and item cooldown text."] = "Включить дополнения nampower в подсказках: шанс срабатывания заклинания, внутренний кулдаун (ICD) и текст времени восстановления предметов.",
+
+		["Unit Event Filters"] = "Фильтры событий юнитов",
+		["Controls which unit identifiers trigger unit events (UNIT_HEALTH, UNIT_COMBAT, etc.). In the base game the same event can fire multiple times for the same unit, once per identifying string (e.g. 'party1', 'raid1', 'mouseover'). Disabling unused identifiers reduces redundant event calls. Note: 'player', 'target', and 'pet' (your own pet) always trigger regardless of these settings, as they are critical."] = "Определяет, какие идентификаторы юнитов вызывают события юнитов (UNIT_HEALTH, UNIT_COMBAT и т. д.). В базовой игре одно и то же событие может срабатывать для одного юнита несколько раз — по разу на каждую строку-идентификатор (например, 'party1', 'raid1', 'mouseover'). Отключение неиспользуемых идентификаторов сокращает количество лишних вызовов событий. Примечание: 'player', 'target' и 'pet' (ваш питомец) срабатывают всегда независимо от этих параметров, так как являются критически важными.",
+
+		["Enable Pet Unit Events"] = "Включить события питомцев",
+		["Whether to fire unit events (UNIT_HEALTH, UNIT_COMBAT, etc.) for party and raid pet identifiers ('party1pet', 'raid1pet', etc.). Party pets additionally require Enable Party Unit Events to be on; raid pets additionally require Enable Raid Unit Events to be on. Your own pet ('pet') always fires events regardless of this setting."] = "Вызывать события юнитов (UNIT_HEALTH, UNIT_COMBAT и т. д.) для идентификаторов питомцев группы и рейда ('party1pet', 'raid1pet' и т. д.). Для питомцев группы также должен быть включён параметр «Включить события группы», для питомцев рейда — «Включить события рейда». Ваш питомец ('pet') вызывает события всегда независимо от этого параметра.",
+
+		["Enable Party Unit Events"] = "Включить события группы",
+		["Whether to fire unit events (UNIT_HEALTH, UNIT_COMBAT, etc.) for party member identifiers ('party1', 'party2', 'party3', 'party4'). Also required alongside Enable Pet Unit Events for party pet identifiers to fire."] = "Вызывать события юнитов (UNIT_HEALTH, UNIT_COMBAT и т. д.) для идентификаторов участников группы ('party1', 'party2', 'party3', 'party4'). Также требуется вместе с параметром «Включить события питомцев» для срабатывания идентификаторов питомцев группы.",
+
+		["Enable Raid Unit Events"] = "Включить события рейда",
+		["Whether to fire unit events (UNIT_HEALTH, UNIT_COMBAT, etc.) for raid member identifiers ('raid1' through 'raid40'). Also required alongside Enable Pet Unit Events for raid pet identifiers to fire."] = "Вызывать события юнитов (UNIT_HEALTH, UNIT_COMBAT и т. д.) для идентификаторов участников рейда ('raid1'–'raid40'). Также требуется вместе с параметром «Включить события питомцев» для срабатывания идентификаторов питомцев рейда.",
+
+		["Enable Mouseover Unit Events"] = "Включить события под курсором",
+		["Whether to fire unit events (UNIT_HEALTH, UNIT_COMBAT, etc.) for the 'mouseover' unit identifier."] = "Вызывать события юнитов (UNIT_HEALTH, UNIT_COMBAT и т. д.) для идентификатора 'mouseover' (юнит под курсором).",
+
+		["Enable GUID Unit Events"] = "Включить события юнитов по GUID",
+		["Whether to fire unit events (UNIT_HEALTH, UNIT_MANA, UNIT_AURA, etc.) using the raw GUID as the unit token, mirroring SuperWoW behavior. Fires for every unit the client tracks — not just named tokens like 'player', 'party1', 'raid1' — which can cause significant event spam in raids, BGs, and crowded zones. Older addons (e.g. pfUI) written for standard named tokens may have performance issues receiving GUID-based events. Addons needing GUID tracking (e.g. Automarker, Cursive) should use the new dedicated UNIT_HEALTH_GUID, UNIT_MANA_GUID, etc. events instead, allowing this to be safely disabled."] = "Вызывать события юнитов (UNIT_HEALTH, UNIT_MANA, UNIT_AURA и т. д.), используя необработанный GUID в качестве токена юнита, повторяя поведение SuperWoW. События срабатывают для каждого юнита, отслеживаемого клиентом, — не только для именованных токенов вроде 'player', 'party1', 'raid1', — что может вызывать значительное количество событий в рейдах, на полях боя и в людных зонах. Старые аддоны (например, pfUI), рассчитанные на стандартные именованные токены, могут испытывать проблемы с производительностью при получении событий по GUID. Аддонам, которым нужно отслеживание по GUID (например, Automarker, Cursive), следует использовать новые отдельные события UNIT_HEALTH_GUID, UNIT_MANA_GUID и т. д.; тогда этот параметр можно безопасно отключить.",
+
+		["Enable GUID Unit Event Filtering"] = "Включить фильтрацию событий по GUID",
+		["When enabled, suppresses high-frequency GUID events that cause spam in older addons — specifically UNIT_AURA, UNIT_HEALTH, UNIT_MANA, and similar events below UNIT_COMBAT, plus UNIT_NAME_UPDATE, UNIT_PORTRAIT_UPDATE, UNIT_INVENTORY_CHANGED, and PLAYER_GUILD_UPDATE. UNIT_COMBAT_GUID and other less frequent GUID events are still fired. Has no effect if Enable GUID Unit Events is disabled. This is a direct replacement for the 'Filter GUID Events' option in PerfBoost."] = "При включении подавляет высокочастотные события по GUID, создающие нагрузку в старых аддонах, — а именно UNIT_AURA, UNIT_HEALTH, UNIT_MANA и аналогичные события ниже UNIT_COMBAT, а также UNIT_NAME_UPDATE, UNIT_PORTRAIT_UPDATE, UNIT_INVENTORY_CHANGED и PLAYER_GUILD_UPDATE. UNIT_COMBAT_GUID и другие редкие события по GUID продолжают срабатывать. Не действует, если параметр «Включить события юнитов по GUID» отключён. Полностью заменяет параметр «Фильтровать события GUID» в PerfBoost.",
+
+		["Preserve Greater Demon Autocast"] = "Сохранять автоприменение больших демонов",
+		["Whether to remember and restore Felguard/Doomguard autocast preferences when swapping or resummoning those greater demons."] = "Запоминать и восстанавливать настройки автоприменения стража Скверны и стража рока при смене или повторном призыве этих больших демонов.",
+	},
 }
 
 local translation = TRANSLATIONS[GetLocale()] or {}

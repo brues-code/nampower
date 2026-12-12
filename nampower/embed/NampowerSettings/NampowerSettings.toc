@@ -3,6 +3,8 @@
 ## Notes: Settings for the Nampower mod, built into nampower.dll.
 ## Title-zhCN:|CFFEE7600[模组增强]|R |cff00ffffNampower设置|R
 ## Notes-zhCN: Nampower模组配套的设置工具，能够根据自己的网络和需要设置该模组内部的各种参数。
+## Title-ruRU:Nampower: настройки
+## Notes-ruRU: Настройки мода Nampower, встроенные в nampower.dll.
 ## SavedVariablesPerCharacter: NampowerSettingsDB
 
 Localization.lua
