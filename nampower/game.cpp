@@ -47,7 +47,16 @@ namespace game {
         return firstNode != 0 && (firstNode & 1) == 0;
     }
 
+    bool ObjectManagerExists() {
+        return *reinterpret_cast<void **>(Offsets::ObjectManager) != nullptr;
+    }
+
     uintptr_t *GetObjectPtr(std::uint64_t guid) {
+        // the client's lookup (0x464890) reads the manager without a null check for any nonzero GUID
+        if (!ObjectManagerExists()) {
+            return nullptr;
+        }
+
         uintptr_t *(__stdcall *getObjectPtr)(std::uint64_t) = reinterpret_cast<decltype(getObjectPtr)>(
                 Offsets::GetObjectPtr);
 
@@ -65,6 +74,10 @@ namespace game {
     }
 
     uintptr_t *ClntObjMgrObjectPtr(TypeMask typeMask, std::uint64_t guid) {
+        if (!ObjectManagerExists()) {
+            return nullptr;
+        }
+
         using ClntObjMgrObjectPtrT = uintptr_t* (__fastcall *)(TypeMask typeMask, const char *debugMessage, unsigned __int64 guid, int debugCode);
         auto const clntObjMgrObjectPtr = reinterpret_cast<ClntObjMgrObjectPtrT>(Offsets::ClntObjMgrObjectPtr);
 

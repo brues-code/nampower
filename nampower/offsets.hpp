@@ -33,6 +33,9 @@
 
 enum class Offsets : std::uint32_t {
 
+    // the client object manager (s_objectManager): null outside the world, and from when the client frees it at
+    // logout or a world change, which is before PLAYER_LOGOUT fires
+    ObjectManager = 0x00B41414,
     ClntObjMgrObjectPtr = 0x00468460,
     GetObjectPtr = 0x464870,
     GetActivePlayer = 0x468550,
