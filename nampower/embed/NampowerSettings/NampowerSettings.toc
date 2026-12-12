@@ -8,5 +8,7 @@
 ## SavedVariablesPerCharacter: NampowerSettingsDB
 
 Localization.lua
+Locales\zhCN.lua
+Locales\ruRU.lua
 settings.lua
 menu.lua
