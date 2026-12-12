@@ -272,7 +272,10 @@ namespace Nampower {
     uint64_t __fastcall GetGUIDFromNameHook(const char *nameStr) {
         auto const original = GetGUIDFromNameOriginal;
 
-        if (!nameStr || nameStr[0] == '\0') {
+        // Without the object manager no token names a unit. The client frees it before PLAYER_LOGOUT, and its
+        // lookup crashes on any nonzero GUID then, so a GUID string or a mark handed to a stock function such as
+        // UnitExists would crash the client at logout.
+        if (!nameStr || nameStr[0] == '\0' || !game::ObjectManagerExists()) {
             return 0;
         }
 

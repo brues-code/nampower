@@ -606,6 +606,10 @@ namespace game {
     CGPartyMemberInfo *GetPartyOrRaidMemberInfo(uint64_t guid);
     CGPartyMemberPetInfo *GetPartyOrRaidPetInfo(uint64_t guid);
 
+    // False outside the world, including while PLAYER_LOGOUT runs: no object can be looked up
+    bool ObjectManagerExists();
+
+    // the object a GUID names, or nullptr, also without an object manager
     uintptr_t *GetObjectPtr(std::uint64_t guid);
 
     // True when at least one frame is registered for the event
