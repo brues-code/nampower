@@ -92,7 +92,6 @@ enum class Offsets : std::uint32_t {
 
     MouseoverGuid = 0x00B4E2C8,
     // the GUID of the unit the interaction windows belong to
-    InteractionTargetGuid = 0x00B4E2D0,
 
     CGGameUI_GetPartyMember = 0X004E81A0,
     CGGameUI_GetPartyMemberPet = 0X004E81D0,
@@ -210,7 +209,6 @@ enum class Offsets : std::uint32_t {
 
     WowSysMessageOutputInitialize = 0x00409040,
 
-    UnitCombatParamFormat = 0x0084333c,
     StringParamFormat = 0X0082E280,
 
 

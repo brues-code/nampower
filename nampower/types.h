@@ -29,10 +29,6 @@ struct UserSettings {
     bool spamProtectionEnabled = true;
     bool preserveGreaterDemonAutocast = true;
 
-    bool enableUnitEventsPet = true;
-    bool enableUnitEventsParty = true;
-    bool enableUnitEventsRaid = true;
-    bool enableUnitEventsMouseover = true;
     bool enableUnitEventsGuid = true;
     bool enableUnitEventsGuidFiltering = false;
 

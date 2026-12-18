@@ -13,45 +13,11 @@ namespace Nampower {
     using SignalEventParamSingleStringT = int (__cdecl *)(uint32_t eventCode, const char *format, const char *str);
     using SendUnitSignalT = void (__fastcall *)(uint64_t *guid, uint32_t eventCode);
 
-    constexpr const char *UNIT_PLAYER   = "player";
-    constexpr const char *UNIT_PET      = "pet";
-    constexpr const char *UNIT_TARGET   = "target";
-    constexpr const char *UNIT_NPC      = "npc";
-    constexpr const char *UNIT_MOUSEOVER = "mouseover";
-
-    constexpr const char *UNIT_PARTY[4] = {
-        "party1", "party2", "party3", "party4"
-    };
-    constexpr const char *UNIT_PARTYPET[4] = {
-        "partypet1", "partypet2", "partypet3", "partypet4"
-    };
-    constexpr const char *UNIT_RAID[40] = {
-        "raid1",  "raid2",  "raid3",  "raid4",  "raid5",
-        "raid6",  "raid7",  "raid8",  "raid9",  "raid10",
-        "raid11", "raid12", "raid13", "raid14", "raid15",
-        "raid16", "raid17", "raid18", "raid19", "raid20",
-        "raid21", "raid22", "raid23", "raid24", "raid25",
-        "raid26", "raid27", "raid28", "raid29", "raid30",
-        "raid31", "raid32", "raid33", "raid34", "raid35",
-        "raid36", "raid37", "raid38", "raid39", "raid40"
-    };
-    constexpr const char *UNIT_RAIDPET[40] = {
-        "raidpet1",  "raidpet2",  "raidpet3",  "raidpet4",  "raidpet5",
-        "raidpet6",  "raidpet7",  "raidpet8",  "raidpet9",  "raidpet10",
-        "raidpet11", "raidpet12", "raidpet13", "raidpet14", "raidpet15",
-        "raidpet16", "raidpet17", "raidpet18", "raidpet19", "raidpet20",
-        "raidpet21", "raidpet22", "raidpet23", "raidpet24", "raidpet25",
-        "raidpet26", "raidpet27", "raidpet28", "raidpet29", "raidpet30",
-        "raidpet31", "raidpet32", "raidpet33", "raidpet34", "raidpet35",
-        "raidpet36", "raidpet37", "raidpet38", "raidpet39", "raidpet40"
-    };
-
     struct UnitNames {
         uint64_t guid = 0;
         bool player = false;
         bool pet = false;
         bool target = false;
-        bool npc = false;
         bool mouseover = false;
         int partyIndex = 0;     // 1-4 (party has no 5th slot), 0 = none
         int partyPetIndex = 0;  // 1-4, 0 = none
@@ -66,7 +32,6 @@ namespace Nampower {
     using UnitCombatLogDamageShieldT = void (__fastcall *)(uint64_t *victimGuid, uint64_t *unitGuid, uint32_t damage, uint32_t spellSchool);
 
     using CGGameUI_ShowCombatFeedbackT = void (__fastcall *)(uint64_t *guid, const char *action, int damage, int school, int hitInfo);
-    using SignalEventParamUnitCombatT  = int (__cdecl *)(uint32_t eventCode, const char *format, const char *unit, const char *action, const char *critIndicator, int damage, int school);
 
     SendUnitSignalT SendUnitSignalOriginal = nullptr;
     CGGameUI_ShowCombatFeedbackT CGGameUI_ShowCombatFeedbackOriginal = nullptr;
@@ -123,37 +88,10 @@ namespace Nampower {
                 }
             }
 
-            auto const npcGuid = *reinterpret_cast<uint64_t *>(Offsets::InteractionTargetGuid);
-            names.npc = npcGuid != 0 && guid == npcGuid;
-
             auto const mouseoverGuid = *reinterpret_cast<uint64_t *>(Offsets::MouseoverGuid);
             names.mouseover = mouseoverGuid != 0 && guid == mouseoverGuid;
 
             return names;
-        }
-
-        // Calls signal(token) for each unit token that names the unit and that the NP_EnableUnitEvents* settings
-        // let through, in the client's order (0x515C50). Like the client, player, pet, target and npc always pass.
-        template<typename Signal>
-        void ForEachUnitToken(const UnitNames &names, Signal signal) {
-            if (names.player)
-                signal(UNIT_PLAYER);
-            if (names.pet)
-                signal(UNIT_PET);
-            if (names.target)
-                signal(UNIT_TARGET);
-            if (names.partyIndex > 0 && gUserSettings.enableUnitEventsParty)
-                signal(UNIT_PARTY[names.partyIndex - 1]);
-            if (names.partyPetIndex > 0 && gUserSettings.enableUnitEventsParty && gUserSettings.enableUnitEventsPet)
-                signal(UNIT_PARTYPET[names.partyPetIndex - 1]);
-            if (names.raidIndex > 0 && gUserSettings.enableUnitEventsRaid)
-                signal(UNIT_RAID[names.raidIndex - 1]);
-            if (names.raidPetIndex > 0 && gUserSettings.enableUnitEventsRaid && gUserSettings.enableUnitEventsPet)
-                signal(UNIT_RAIDPET[names.raidPetIndex - 1]);
-            if (names.npc)
-                signal(UNIT_NPC);
-            if (names.mouseover && gUserSettings.enableUnitEventsMouseover)
-                signal(UNIT_MOUSEOVER);
         }
 
         // the nampower event that repeats a unit event with the unit's GUID, or Count for none
@@ -219,78 +157,47 @@ namespace Nampower {
         }
     }
 
-    // Replaces the client's unit signal, which fires the event once for each unit token naming the unit.
+    // Adds to the client's unit signal, which fires the event once for each unit token naming the unit: the event
+    // once more with the unit's GUID string as its token, and the event's UNIT_*_GUID form, which fires once per unit
     void __fastcall SendUnitSignalHook(uint64_t *guid, uint32_t eventCode) {
         if (!guid || *guid == 0) return;
 
-        // the roster search runs for every unit event in range, so skip it when no frame would hear the result
-        auto const signalTokens = game::EventHasListeners(eventCode);
-        auto const guidEvent = GuidEventFor(eventCode);
-        auto const fireGuidEvent = guidEvent != CustomEvent::Count && CustomEventHasListeners(guidEvent);
-        if (!signalTokens && !fireGuidEvent) return;
+        SendUnitSignalOriginal(guid, eventCode);
 
-        auto const names = GetUnitNames(*guid);
-
-        if (signalTokens) {
+        if (SignalsGuidToken(eventCode) && game::EventHasListeners(eventCode)) {
             auto const signalEvent = reinterpret_cast<SignalEventParamSingleStringT>(Offsets::SignalEventParam);
             auto const *format = reinterpret_cast<const char *>(Offsets::StringParamFormat);
-
-            ForEachUnitToken(names, [&](const char *token) { signalEvent(eventCode, format, token); });
-            if (SignalsGuidToken(eventCode)) {
-                GuidString const guidStr{names.guid};
-                signalEvent(eventCode, format, guidStr.c_str());
-            }
+            GuidString const guidStr{*guid};
+            signalEvent(eventCode, format, guidStr.c_str());
         }
 
-        if (fireGuidEvent) {
-            FireUnitGuidEvent(names, guidEvent);
+        // the roster search runs for every unit event in range, so skip it when no frame would hear the result
+        auto const guidEvent = GuidEventFor(eventCode);
+        if (guidEvent != CustomEvent::Count && CustomEventHasListeners(guidEvent)) {
+            FireUnitGuidEvent(GetUnitNames(*guid), guidEvent);
         }
     }
 
-    // Replaces the client's combat feedback, which fires UNIT_COMBAT once for each unit token naming the unit.
+    // Adds UNIT_COMBAT_GUID, once per unit, to the client's combat feedback, which fires UNIT_COMBAT once for each
+    // unit token naming the unit
     void __fastcall CGGameUI_ShowCombatFeedbackHook(uint64_t *guid,
                                          const char *action, int damage, int school, int hitInfo) {
         if (!guid || *guid == 0) return;
 
-        auto const signalTokens = game::EventHasListeners(game::UNIT_COMBAT);
-        auto const fireGuidEvent = CustomEventHasListeners(CustomEvent::UNIT_COMBAT_GUID);
-        if (!signalTokens && !fireGuidEvent) return;
+        CGGameUI_ShowCombatFeedbackOriginal(guid, action, damage, school, hitInfo);
+
+        if (!CustomEventHasListeners(CustomEvent::UNIT_COMBAT_GUID)) return;
 
         auto const names = GetUnitNames(*guid);
-
-        if (signalTokens) {
-            // derive critIndicator string from hitInfo bitfield (mirrors WoW internal logic)
-            auto lo = static_cast<uint8_t>(hitInfo);
-            auto hi = static_cast<uint8_t>(hitInfo >> 8);
-            const char *crit = "";
-            if (damage > 0) {
-                if (lo & 0x80) crit = "CRITICAL";
-                else if (hi & 0x40) crit = "GLANCING";
-                else if (hi & 0x80) crit = "CRUSHING";
-            } else {
-                if (lo & 0x20) crit = "ABSORB";
-                else if (hi & 0x08) crit = "BLOCK";
-                else if (lo & 0x40) crit = "RESIST";
-            }
-
-            auto const signalEvent = reinterpret_cast<SignalEventParamUnitCombatT>(Offsets::SignalEventParam);
-            auto const *format = reinterpret_cast<const char *>(Offsets::UnitCombatParamFormat);
-            ForEachUnitToken(names, [&](const char *token) {
-                signalEvent(game::UNIT_COMBAT, format, token, action, crit, damage, school);
-            });
-        }
-
-        if (fireGuidEvent) {
-            GuidString const guidStr{names.guid};
-            FireCustomEvent(CustomEvent::UNIT_COMBAT_GUID, guidStr.c_str(),
-                             action,
-                             damage,
-                             school,
-                             hitInfo,
-                             names.pet ? 1 : 0,
-                             names.partyIndex,
-                             names.raidIndex);
-        }
+        GuidString const guidStr{names.guid};
+        FireCustomEvent(CustomEvent::UNIT_COMBAT_GUID, guidStr.c_str(),
+                        action,
+                        damage,
+                        school,
+                        hitInfo,
+                        names.pet ? 1 : 0,
+                        names.partyIndex,
+                        names.raidIndex);
     }
 
     void __fastcall CGUnit_C_HandleEnvironmentDamageHook(uintptr_t *unit, void *dummy_edx,

@@ -15,6 +15,11 @@ Changes since v5.0.0.
 - When a queued targeting spell is cast, Nampower takes its circle down first, so the client's cast attempt no longer cancels it as a pending targeting spell.
 - When Nampower lets a cast follow one the server has not answered yet, it clears the client's in-flight spell through the client's own function instead of writing over it. `ACTIONBAR_UPDATE_STATE` and `CURRENT_SPELL_CAST_CHANGED` fire as they do when a cast result arrives, and a next-swing spell the client had saved behind the cast becomes the in-flight spell again.
 
+### Unit events
+
+- The client's own unit events (`UNIT_HEALTH`, `UNIT_MANA`, `UNIT_AURA`, `UNIT_COMBAT` and the rest) are fired by the client's functions again, for every unit token in the client's order. Nampower adds the GUID token and the `UNIT_*_GUID` events on top instead of replacing those functions, so another DLL that hooks the same functions runs too.
+- The CVars `NP_EnableUnitEventsPet`, `NP_EnableUnitEventsParty`, `NP_EnableUnitEventsRaid` and `NP_EnableUnitEventsMouseover` have no effect: the client's unit events fire for every unit token, as they do without Nampower. They stay registered so that `GetCVar` and `SetCVar` on them do not raise an error, and the settings menu no longer shows them.
+
 ### NampowerSettings
 
 - The settings menu and the addon's entry in the AddOns list are in Russian on a ruRU client.

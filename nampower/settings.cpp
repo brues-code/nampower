@@ -38,6 +38,7 @@ namespace Nampower {
          &ApplyToField<decltype(UserSettings::field), &UserSettings::field>}
 
         std::string Zero() { return "0"; }
+        std::string One() { return "1"; }
         std::string Empty() { return ""; }
 
         void ApplyMinBufferTime(const char *value) {
@@ -77,10 +78,6 @@ namespace Nampower {
             NP_SETTING("NP_QuickcastOnDoubleCast", quickcastOnDoubleCast),
             NP_SETTING("NP_SpamProtectionEnabled", spamProtectionEnabled),
             NP_SETTING("NP_PreserveGreaterDemonAutocast", preserveGreaterDemonAutocast),
-            NP_SETTING("NP_EnableUnitEventsPet", enableUnitEventsPet),
-            NP_SETTING("NP_EnableUnitEventsParty", enableUnitEventsParty),
-            NP_SETTING("NP_EnableUnitEventsRaid", enableUnitEventsRaid),
-            NP_SETTING("NP_EnableUnitEventsMouseover", enableUnitEventsMouseover),
             NP_SETTING("NP_EnableUnitEventsGuid", enableUnitEventsGuid),
             NP_SETTING("NP_EnableUnitEventsGuidFiltering", enableUnitEventsGuidFiltering),
             NP_SETTING("NP_PreventMountingWhenBuffCapped", preventMountingWhenBuffCapped),
@@ -116,6 +113,11 @@ namespace Nampower {
             {"NP_EnableSpellGoEvents", &Zero, nullptr},
             {"NP_EnableSpellHealEvents", &Zero, nullptr},
             {"NP_EnableSpellEnergizeEvents", &Zero, nullptr},
+            // no effect: the client fires its unit events for every unit token
+            {"NP_EnableUnitEventsPet", &One, nullptr},
+            {"NP_EnableUnitEventsParty", &One, nullptr},
+            {"NP_EnableUnitEventsRaid", &One, nullptr},
+            {"NP_EnableUnitEventsMouseover", &One, nullptr},
         };
 
 #undef NP_SETTING
