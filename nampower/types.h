@@ -135,8 +135,6 @@ struct CastData {
     bool normalSpellQueued;
     bool targetingSpellQueued;
 
-    uint32_t targetingSpellId;
-
     bool castingQueuedSpell;
     uint32_t numRetries;
 

@@ -765,7 +765,7 @@ namespace Nampower {
 
         auto const rpos = packet->m_read;
 
-        uint32_t previousVisualSpellId = 0;
+        uint32_t previousPendingSpellId = 0;
 
         if (opCode == 0x131) {
             // 8 + 8 + 4 + 2 + 4 but first 2 guids are packed
@@ -847,13 +847,13 @@ namespace Nampower {
                 // original handler runs so it plays the visual now. The start belongs to the oldest cast of
                 // the spell the server has not finished yet.
                 auto const startedCast = gCastHistory.findOldestWaitingForServerSpellId(spellId);
-                auto const visualSpellId = reinterpret_cast<uint32_t *>(Offsets::VisualSpellId);
+                auto const pendingSpellId = reinterpret_cast<uint32_t *>(Offsets::PendingCastSpellId);
                 if (serverCastTime > 0 && !isAutoRepeat && startedCast && startedCast->precastVisualSkipped &&
-                    *visualSpellId == spellId) {
+                    *pendingSpellId == spellId) {
                     DEBUG_LOG("Playing skipped precast visual for " << game::GetSpellName(spellId));
                     startedCast->precastVisualSkipped = false;
-                    *visualSpellId = 0;
-                    previousVisualSpellId = spellId;
+                    *pendingSpellId = 0;
+                    previousPendingSpellId = spellId;
                 }
             }
         }
@@ -862,9 +862,8 @@ namespace Nampower {
 
         auto result = spellStartHandler(unk, opCode, unk2, packet);
 
-        if (previousVisualSpellId > 0) {
-            auto currentSpellId = reinterpret_cast<uint32_t *>(Offsets::VisualSpellId);
-            *currentSpellId = previousVisualSpellId;
+        if (previousPendingSpellId > 0) {
+            *reinterpret_cast<uint32_t *>(Offsets::PendingCastSpellId) = previousPendingSpellId;
         }
 
         return result;

@@ -9,13 +9,15 @@
 #include "logging.hpp"
 #include "registration.hpp"
 
+#include <cstring>
+
 namespace Nampower {
     using SendCastT = void (__fastcall *)(game::SpellCast *, char unk);
     using CancelSpellT = void (__fastcall *)(bool, bool, game::SpellCastResult);
     using CancelNextSwingSpellsT = void (__cdecl *)();
     using CGGameUI_TargetT = void (__stdcall *)(uint64_t objectGUID);
     using Spell_C_HandleTerrainClickT = uint32_t (__fastcall *)(game::CTerrainClickEvent *event);
-    using CGWorldFrame_OnLayerTrackTerrainT = void (__fastcall *)(void *thisptr, int dummy_edx, int param_1);
+    using SetInFlightSpellT = void (__fastcall *)(uint32_t spellId, game::CGItem_C *item);
     using Spell_C_TargetSpellT = bool (__fastcall *)(
             uint32_t *player,
             uint32_t *spellId,
@@ -31,7 +33,6 @@ namespace Nampower {
     CancelNextSwingSpellsT CancelNextSwingSpellsOriginal = nullptr;
     Spell_C_TargetSpellT Spell_C_TargetSpellOriginal = nullptr;
     Spell_C_HandleTerrainClickT Spell_C_HandleTerrainClickOriginal = nullptr;
-    CGWorldFrame_OnLayerTrackTerrainT CGWorldFrame_OnLayerTrackTerrainOriginal = nullptr;
 
     uint64_t gNextCastId = 1;
     uint32_t gLastBufferDecreaseTimeMs;
@@ -39,8 +40,20 @@ namespace Nampower {
     bool __fastcall Spell_C_CastSpellHook(uintptr_t *casterUnit, uint32_t spellId, game::CGItem_C *item,
                                           std::uint64_t guid);
 
-    // Shows the targeting circle of a queued targeting spell, which is cast when the queue pops
+    // Shows the targeting circle of a queued targeting spell, which is cast when the queue pops. The pending cast
+    // is re-armed the way the cast result handler re-arms an auto-repeat spell (0x6E746A): cleared, then the
+    // spell with the player as its source and caster. The client's terrain tracking (CGWorldFrame
+    // OnLayerTrackTerrain) reads the pending cast for the circle's radius and range, and other DLLs read it for
+    // the spell the cursor shows.
     void EnableSpellTargeting(const game::SpellRec *spell) {
+        constexpr size_t kPendingSpellCastSize = 256;
+        auto const pendingCast = reinterpret_cast<game::SpellCast *>(Offsets::PendingSpellCast);
+        std::memset(pendingCast, 0, kPendingSpellCastSize);
+        auto const playerGuid = game::ClntObjMgrGetActivePlayerGuid();
+        pendingCast->casterUnit = playerGuid;
+        pendingCast->caster = playerGuid;
+        pendingCast->spellId = static_cast<int>(spell->Id);
+
         // the 16-bit word of target kinds the pending spell needs
         *reinterpret_cast<uint16_t *>(Offsets::SpellNeedsTargets) = static_cast<uint16_t>(spell->Targets);
 
@@ -50,7 +63,6 @@ namespace Nampower {
         reinterpret_cast<SetCursorModeT>(Offsets::SetCursorMode)(kCastCursor);
 
         gCastData.targetingSpellQueued = true;
-        gCastData.targetingSpellId = spell->Id;
     }
 
     // tells the server the player's selection (CMSG_SET_SELECTION), also when it has not changed
@@ -68,29 +80,6 @@ namespace Nampower {
             return handleTerrainClick(event);
         }
         return 0;
-    }
-
-    void __fastcall CGWorldFrame_OnLayerTrackTerrainHook(void *thisptr, int dummy_edx,
-                                              int param_1) {
-        auto originalSpellId = *reinterpret_cast<uint32_t *>(Offsets::VisualSpellId);
-        auto originalCasterGuid = *reinterpret_cast<uint64_t *>(Offsets::CasterGuid);
-
-        if (gCastData.targetingSpellQueued) {
-            // switch out visual spellid to the queued spell so that we get the correct radius/range
-            *reinterpret_cast<uint32_t *>(Offsets::VisualSpellId) = gCastData.targetingSpellId;
-            // set casterguid to active player so range checks work correctly
-            *reinterpret_cast<uint64_t *>(Offsets::CasterGuid) = game::ClntObjMgrGetActivePlayerGuid();
-        }
-
-        auto const onLayerTrackTerrain = CGWorldFrame_OnLayerTrackTerrainOriginal;
-        onLayerTrackTerrain(thisptr, dummy_edx, param_1);
-
-        if (gCastData.targetingSpellQueued) {
-            // switch back to originalSpellId
-            *reinterpret_cast<uint32_t *>(Offsets::VisualSpellId) = originalSpellId;
-            // restore original caster guid
-            *reinterpret_cast<uint64_t *>(Offsets::CasterGuid) = originalCasterGuid;
-        }
     }
 
     void TriggerQuickcast() {
@@ -250,7 +239,12 @@ namespace Nampower {
         if (params.spellId > 0) {
             DEBUG_LOG("Triggering queued cast of " << game::GetSpellName(params.spellId));
             gCastData.castingQueuedSpell = true;
-            gCastData.targetingSpellQueued = false; // make sure this is off so SendCast is allowed
+            if (gCastData.targetingSpellQueued) {
+                // take down the circle EnableSpellTargeting raised: the cast attempt would otherwise cancel it as
+                // a pending targeting spell (0x6E4D71), which fires SPELLCAST_FAILED, before it raises its own
+                *reinterpret_cast<uint16_t *>(Offsets::SpellNeedsTargets) = 0;
+            }
+            gCastData.targetingSpellQueued = false; // lets the quickcast's terrain click through
             gCastData.numRetries = params.numRetries;
             ReplayCast(params);
         } else {
@@ -306,13 +300,13 @@ namespace Nampower {
 
     }
 
+    // The client keeps a spell in flight until the server answers it and refuses every other cast meanwhile, so
+    // without this a spell without a cast time could not follow a cast until its result arrived. Pops the
+    // in-flight spell the way the cast result handler does (0x6E4AD0 with spell 0): the saved slot, a next-swing
+    // spell or nothing, becomes the in-flight one, and ACTIONBAR_UPDATE_STATE and CURRENT_SPELL_CAST_CHANGED fire.
     void clearCastingSpell() {
-        // clearing current casting spell id if needed
-        // this prevents client from failing to cast spells without a casttime
-        // due to not receiving spell result yet
-        auto const castingSpellId = reinterpret_cast<uint32_t *>(Offsets::CastingSpellId);
-        if (*castingSpellId > 0) {
-            *castingSpellId = 0;
+        if (*reinterpret_cast<uint32_t *>(Offsets::CastingSpellId) > 0) {
+            reinterpret_cast<SetInFlightSpellT>(Offsets::SetInFlightSpell)(0, nullptr);
         }
     }
 
@@ -789,6 +783,5 @@ namespace Nampower {
         {Offsets::CancelNextSwingSpells, &CancelNextSwingSpellsHook, &CancelNextSwingSpellsOriginal},
         {Offsets::Spell_C_TargetSpell, &Spell_C_TargetSpellHook, &Spell_C_TargetSpellOriginal},
         {Offsets::Spell_C_HandleTerrainClick, &Spell_C_HandleTerrainClickHook, &Spell_C_HandleTerrainClickOriginal},
-        {Offsets::CGWorldFrame_OnLayerTrackTerrain, &CGWorldFrame_OnLayerTrackTerrainHook, &CGWorldFrame_OnLayerTrackTerrainOriginal},
     };
 }

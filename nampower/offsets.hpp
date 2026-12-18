@@ -49,8 +49,10 @@ enum class Offsets : std::uint32_t {
     CastingSpellId = 0xCECA88,
     AutoRepeatingSpellId = 0xCEAC30,
     SpellNeedsTargets = 0X00CECAC0,
-    VisualSpellId = 0X00CEAC58,
-    CasterGuid = 0X00CEAC50,
+    // the 256-byte pending cast record (benilla-re s_pendingCast): the source GUID, the caster GUID at +0x08,
+    // the spell at +0x10, then the targets
+    PendingSpellCast = 0x00CEAC48,
+    PendingCastSpellId = 0x00CEAC58,
     BankGuid = 0X00BDD038,
     GetSpellSlotAndType = 0X004B3950,
     GetSpellSlotFromLua = 0X004B3EC0,
@@ -115,10 +117,11 @@ enum class Offsets : std::uint32_t {
     UnitCombatLogDispelled = 0x0062d480,
 
     Spell_C_CastSpell = 0x6E4B60,
+    // pushes a spell as in flight over the saved slot, or pops the saved slot back for spell 0
+    SetInFlightSpell = 0x006E4AD0,
     Spell_C_SpellFailed = 0x006E1A00,
     Spell_C_HandleTerrainClick = 0x006E60F0,
     Spell_C_CancelAura = 0x006E7040,
-    CGWorldFrame_OnLayerTrackTerrain = 0x004820F0,
     Spell_C_TargetSpell = 0x006E5250,
     Spell_C_GetSpellCooldown = 0X006E2EA0,
     Spell_C_IsSpellUsable = 0X006E3D60,

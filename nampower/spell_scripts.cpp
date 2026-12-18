@@ -39,8 +39,8 @@ namespace Nampower {
         auto const isCasting = RemainingMs(gCastData.castEndMs, GetTime()) > 0;
         auto const isChanneling = gCastData.channeling;
 
-        auto const visualSpellId = reinterpret_cast<uint32_t *>(Offsets::VisualSpellId);
-        lua_pushnumber(luaState, *visualSpellId);
+        auto const pendingSpellId = reinterpret_cast<uint32_t *>(Offsets::PendingCastSpellId);
+        lua_pushnumber(luaState, *pendingSpellId);
 
         auto const autoRepeatingSpellId = reinterpret_cast<uint32_t *>(Offsets::AutoRepeatingSpellId);
         lua_pushnumber(luaState, *autoRepeatingSpellId);

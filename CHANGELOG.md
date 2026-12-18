@@ -9,6 +9,12 @@ Changes since v5.0.0.
 - The CVars `NP_EnableAuraCastEvents`, `NP_EnableAutoAttackEvents`, `NP_EnableSpellStartEvents`, `NP_EnableSpellGoEvents`, `NP_EnableSpellHealEvents` and `NP_EnableSpellEnergizeEvents` are registered again, so `GetCVar` and `SetCVar` on them no longer raise an error. They have no effect: each event fires while a frame is registered for it.
 - The client no longer crashes (error 132) when an addon reads a unit during `PLAYER_LOGOUT`. The client frees its objects before it fires `PLAYER_LOGOUT`, and its object lookup crashes on any GUID then. Without the object manager, a GUID string or mark token now names no unit, in stock functions such as `UnitExists` as well, and Nampower's own functions find no object, also for `"player"`.
 
+### Spell queue
+
+- While a queued terrain-targeting spell shows its targeting circle, the client's pending cast holds that spell with the player as its caster, as it does for a spell the client targets itself. The client measures the circle's range and radius from the pending cast, so Nampower no longer swaps the pending spell in and out around the client's terrain tracking every frame. Other DLLs that read the pending cast see the spell the circle belongs to, and a circle left up after the queue was cleared casts that spell rather than the previous one.
+- When a queued targeting spell is cast, Nampower takes its circle down first, so the client's cast attempt no longer cancels it as a pending targeting spell.
+- When Nampower lets a cast follow one the server has not answered yet, it clears the client's in-flight spell through the client's own function instead of writing over it. `ACTIONBAR_UPDATE_STATE` and `CURRENT_SPELL_CAST_CHANGED` fire as they do when a cast result arrives, and a next-swing spell the client had saved behind the cast becomes the in-flight spell again.
+
 ### NampowerSettings
 
 - The settings menu and the addon's entry in the AddOns list are in Russian on a ruRU client.
