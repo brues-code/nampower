@@ -368,6 +368,13 @@ namespace Nampower {
     __fastcall Spell_C_CastSpellHook(uintptr_t *casterUnit, uint32_t spellId,
                           game::CGItem_C *item,
                           std::uint64_t guid) {
+        // the client has no active player during a loading screen, yet a click there still casts for it; the
+        // original refuses a null caster before reading anything
+        if (!casterUnit) {
+            auto const castSpell = Spell_C_CastSpellOriginal;
+            return castSpell(casterUnit, spellId, item, guid);
+        }
+
         // it is possible when spamming to attempt to cast before queues are processed
         processQueues();
 
